@@ -1,3 +1,4 @@
+import { translateUiLiteral, useUiLiteralLocale } from "@/i18n/LegacyLiteralLocalizer";
 import { useMutation } from "@tanstack/react-query";
 import { issuesApi } from "../api/issues";
 import { describeError } from "../api/errors";
@@ -475,7 +476,7 @@ function DivergenceDiagnosis({
             badge.className,
           )}
         >
-          {badge.label}
+          {translateUiLiteral(badge.label)}
         </Badge>
       </div>
       <div className="grid gap-2 sm:grid-cols-2">
@@ -596,7 +597,7 @@ function BreakGlassOverride({
           </div>
           <div className="flex items-center justify-between gap-2">
             <dt className="shrink-0 text-muted-foreground">Ancestry verdict</dt>
-            <dd className="font-medium">{verdictBadge.label}</dd>
+            <dd className="font-medium">{translateUiLiteral(verdictBadge.label)}</dd>
           </div>
         </dl>
         <div className="space-y-1">
@@ -1009,6 +1010,7 @@ export function IssueRecoveryActionCard({
   variant = "full",
   className,
 }: IssueRecoveryActionCardProps) {
+  useUiLiteralLocale();
   const { visible: workspaceIsolationControlsVisible } = useWorkspaceIsolationControls();
   const liveness = useMemo(() => ({ scheduledRetry }), [scheduledRetry]);
   const cardState: RecoveryCardCardState = forcedState ?? deriveRecoveryCardState(action, liveness);
@@ -1155,7 +1157,7 @@ export function IssueRecoveryActionCard({
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-(length:--text-micro) font-semibold uppercase tracking-(--tracking-eyebrow)">
-            <span className={tone.labelClass}>{tone.label}</span>
+            <span className={tone.labelClass}>{translateUiLiteral(tone.label)}</span>
             <span className="text-muted-foreground/60" aria-hidden>·</span>
             <code className="rounded bg-background/70 px-1.5 py-0.5 font-mono text-(length:--text-micro) tracking-normal text-muted-foreground">
               {KIND_LABEL[action.kind] ?? action.kind}
@@ -1382,8 +1384,8 @@ export function IssueRecoveryActionCard({
                         option.destructive ? "text-destructive" : null,
                       )}
                     >
-                      <span className="font-medium leading-5">{option.label}</span>
-                      <span className={cn("text-(length:--text-micro) leading-4 text-muted-foreground", ANALYTICS_MASK_CLASS)}>{option.description}</span>
+                      <span className="font-medium leading-5">{translateUiLiteral(option.label)}</span>
+                      <span className={cn("text-(length:--text-micro) leading-4 text-muted-foreground", ANALYTICS_MASK_CLASS)}>{translateUiLiteral(option.description)}</span>
                     </button>
                   ))}
                 </div>
@@ -1467,7 +1469,7 @@ export function IssueRecoveryActionCard({
                   {reissueVerdictBadge ? (
                     <div className="flex items-center justify-between gap-2">
                       <dt className="text-muted-foreground">Ancestry</dt>
-                      <dd className="font-medium">{reissueVerdictBadge.label}</dd>
+                      <dd className="font-medium">{translateUiLiteral(reissueVerdictBadge.label)}</dd>
                     </div>
                   ) : null}
                 </dl>

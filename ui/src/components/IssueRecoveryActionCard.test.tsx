@@ -1,5 +1,8 @@
 // @vitest-environment jsdom
 
+import { i18n } from "@/i18n";
+import { WebhookUrlWarning } from "./routine-triggers/WebhookUrlWarning";
+import { ResourceStatusChip } from "./ResourceStatusChip";
 import { canBoardConfirmOwnerStop } from "../lib/recovery-reconcile";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createRoot } from "react-dom/client";
@@ -1263,4 +1266,24 @@ describe("original-host controller containment in task recovery", () => {
     expect(node.querySelector("textarea")?.value).toBe("");
     expect(containmentApi.resolveRecoveryAction).not.toHaveBeenCalled();
   });
+});
+
+it("translates recovery and resource metadata and webhook warnings while preserving supplied labels", async () => {
+  const previous = i18n.language;
+  try {
+    await i18n.changeLanguage("zh-CN");
+    const node = render(<>
+      <IssueRecoveryActionCard action={buildAction()} onResolve={() => {}} />
+      <ResourceStatusChip variant="drifted" />
+      <ResourceStatusChip variant="ready" label="Ready (operator label)" />
+      <WebhookUrlWarning url="http://localhost:3100/hooks" />
+    </>);
+    expect(node.textContent).toContain("需要恢复");
+    expect(node.textContent).toContain("与默认配置不一致");
+    expect(node.textContent).toContain("Ready (operator label)");
+    expect(node.textContent).toContain("其他应用无法访问这个 localhost URL");
+    expect(node.textContent).toContain("GitHub 等服务无法通过它访问你电脑上的 Paperclip");
+  } finally {
+    await i18n.changeLanguage(previous);
+  }
 });
