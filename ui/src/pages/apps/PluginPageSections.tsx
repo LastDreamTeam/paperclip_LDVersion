@@ -1,3 +1,4 @@
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
 import type { ReactNode } from "react";
 import { ArrowUpRight, Check, Plug, TriangleAlert } from "lucide-react";
 import type { ConnectionMethodDef } from "@paperclipai/shared";
@@ -25,7 +26,9 @@ export function pluginHost(methods: readonly ConnectionMethodDef[] | undefined):
 /** Sign-in kinds a connector offers, in the order its definition lists them. */
 export function pluginSignIn(methods: readonly ConnectionMethodDef[] | undefined): string | null {
   const labels = [...new Set((methods ?? []).map((method) => AUTH_LABEL[method.auth]))];
-  return labels.length > 0 ? labels.join(" or ") : null;
+  if (!labels.length) return null;
+  return labels.map(label => translateUiLiteral(label)).reduce((first, next) =>
+    translateUiLiteral("{{value1}} or {{value2}}", [first, next]));
 }
 
 /** A labelled block on the plugin page: a quiet heading with an optional count over one grouped surface. */

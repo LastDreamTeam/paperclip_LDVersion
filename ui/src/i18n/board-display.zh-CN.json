@@ -272,5 +272,6 @@
   "Waking up": "正在唤醒",
   "Whose decisions": "决策人",
   "needing review": "待审核",
-  "{{value1}} navigation": "{{value1}}导航"
+  "{{value1}} navigation": "{{value1}}导航",
+  "{{value1}} or {{value2}}": "{{value1}} 或 {{value2}}"
 }

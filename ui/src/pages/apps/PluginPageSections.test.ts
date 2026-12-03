@@ -1,3 +1,4 @@
+import { i18n } from "@/i18n";
 import { describe, expect, it } from "vitest";
 import type { ConnectionMethodDef } from "@paperclipai/shared";
 import { pluginHost, pluginSignIn } from "./PluginPageSections";
@@ -16,5 +17,18 @@ describe("plugin page facts", () => {
     expect(pluginSignIn([method("oauth"), method("api_key"), method("oauth")])).toBe("OAuth or API key");
     expect(pluginSignIn([method("none")])).toBe("No sign-in");
     expect(pluginSignIn([])).toBeNull();
+  });
+
+  it("formats the listed sign-in methods in Chinese without changing their registry keys", async () => {
+    const methods = [method("oauth"), method("api_key"), method("oauth")];
+    const previous = i18n.language;
+    try {
+      await i18n.changeLanguage("zh-CN");
+      expect(pluginSignIn(methods)).toBe("OAuth 或 API 密钥");
+      expect(pluginSignIn([method("none")])).toBe("无需登录");
+      expect(methods.map(item => item.auth)).toEqual(["oauth", "api_key", "oauth"]);
+    } finally {
+      await i18n.changeLanguage(previous);
+    }
   });
 });
