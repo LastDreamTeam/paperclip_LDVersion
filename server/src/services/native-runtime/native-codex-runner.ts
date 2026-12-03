@@ -2,7 +2,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { createHash } from "node:crypto";
 import { accessSync, chmodSync, constants, mkdirSync } from "node:fs";
 import { access } from "node:fs/promises";
-import { dirname, isAbsolute, resolve } from "node:path";
+import { basename, dirname, isAbsolute, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { and, eq } from "drizzle-orm";
 
@@ -12,6 +12,7 @@ import type { Db } from "@paperclipai/db";
 import { agentSessionGoalActions, agentTaskSessions } from "@paperclipai/db";
 
 import { resolvePaperclipInstanceRoot } from "../../home-paths.js";
+import { localAgentRunnerTarget } from "../../lib/agent-runner-platform.js";
 import { failRunnerGoalAction } from "../runner-goals.js";
 import {
   BUNDLED_REMOTE_RUNNER_IDENTITY_MISMATCH,
@@ -180,6 +181,21 @@ function controllerPaperclipRunnerBinaryConfiguration(): string | undefined {
   return process.env.PAPERCLIP_RUNNER_BINARY;
 }
 
+// The npm executable for 2026.1202.0 requires glibc 2.39. Its matching
+// Bookworm image provides the same Runner protocol down to glibc 2.34.
+export function* localRunnerCandidates(configuredPath?: string, execution: "local" | "remote" = "local") {
+  if (configuredPath) yield configuredPath;
+  if (execution === "remote") return;
+  const host = localAgentRunnerTarget();
+  if (host.platform !== "linux" || host.architecture !== "x64" || host.libc !== "glibc"
+      || !/^2\.3[4-8](?:\.\d+)?$/.test(host.glibcVersion ?? "")) return;
+  const serverRoot = resolve(moduleDirectory, "../..");
+  const runnerRoot = basename(serverRoot) === "src"
+    ? resolve(serverRoot, "../../packages/paperclip-runner/dist")
+    : resolve(serverRoot, "vendor/paperclip-runner");
+  yield resolve(runnerRoot, "bin/ld-bookworm-x64/paperclip-runnerd");
+}
+
 export function assertPaperclipRunnerBinaryConfiguration(
   configuredPath = controllerPaperclipRunnerBinaryConfiguration(),
 ): void {
@@ -190,14 +206,15 @@ export function assertPaperclipRunnerBinaryConfiguration(
 
 export function resolvePaperclipRunnerBinary(
   configuredPath = controllerPaperclipRunnerBinaryConfiguration(),
+  execution: "local" | "remote" = "local",
 ): string {
   assertPaperclipRunnerBinaryConfiguration(configuredPath);
-  if (configuredPath) {
+  for (const candidate of localRunnerCandidates(configuredPath, execution)) {
     try {
-      accessSync(configuredPath, constants.R_OK | (process.platform === "win32" ? 0 : constants.X_OK));
-      return configuredPath;
+      accessSync(candidate, constants.R_OK | (process.platform === "win32" ? 0 : constants.X_OK));
+      return candidate;
     } catch {
-      // Preserve the existing fallback for an unavailable configured path.
+      // A source-only checkout or an upstream installation may lack the sidecar.
     }
   }
   const candidates = [
@@ -226,14 +243,15 @@ export function resolvePaperclipRunnerBinary(
 /** `resolvePaperclipRunnerBinary` without blocking the event loop (run paths). */
 export async function resolvePaperclipRunnerBinaryAsync(
   configuredPath = controllerPaperclipRunnerBinaryConfiguration(),
+  execution: "local" | "remote" = "local",
 ): Promise<string> {
   assertPaperclipRunnerBinaryConfiguration(configuredPath);
-  if (configuredPath) {
+  for (const candidate of localRunnerCandidates(configuredPath, execution)) {
     try {
-      await access(configuredPath, constants.R_OK | (process.platform === "win32" ? 0 : constants.X_OK));
-      return configuredPath;
+      await access(candidate, constants.R_OK | (process.platform === "win32" ? 0 : constants.X_OK));
+      return candidate;
     } catch {
-      // Preserve the existing fallback for an unavailable configured path.
+      // Keep looking for a packaged or locally compiled Runner.
     }
   }
   const candidates = [
@@ -277,7 +295,7 @@ export async function resolveRemotePaperclipRunnerBinary(input: {
   const controllerOverride = platform === process.platform && architecture === process.arch
     ? process.env.PAPERCLIP_RUNNER_BINARY : undefined;
   const binary = configured || (controllerOverride
-    ? await resolvePaperclipRunnerBinaryAsync(controllerOverride)
+    ? await resolvePaperclipRunnerBinaryAsync(controllerOverride, "remote")
     : await defaultCapabilityRunnerdBinaryAsync(platform, architecture));
   // The header names the target; reading the whole daemon here blocked the
   // event loop on every remote run.
