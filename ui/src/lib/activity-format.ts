@@ -43,6 +43,7 @@ const ACTIVITY_ROW_VERBS: Record<string, string> = {
   "issue.created": "created",
   "issue.updated": "updated",
   "issue.read_marked": "read",
+  "workspace_preferences.updated": "updated workspace preferences",
   "issue.read_unmarked": "marked unread",
   "issue.checked_out": "checked out",
   "issue.released": "released",

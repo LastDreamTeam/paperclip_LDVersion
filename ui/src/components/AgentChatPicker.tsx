@@ -1,3 +1,5 @@
+import { agentRoleLabel } from "@/lib/agent-role-label";
+import { useUiLiteralLocale } from "@/i18n/LegacyLiteralLocalizer";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Agent } from "@paperclipai/shared";
 import { AgentAvatar } from "@/components/AgentAvatar";
@@ -37,6 +39,7 @@ export function AgentChatPicker({ open, onOpenChange, trigger, ...props }: Agent
 }
 
 function AgentChatPickerResults({ agents, onSelect, onComplete, loading, error, onRetry, existingChatAgentIds, unreadMessageCounts, renderAgentIcon }: Omit<AgentChatPickerProps, "open" | "onOpenChange"> & { onComplete: () => void }) {
+  useUiLiteralLocale();
   const existingIds = useMemo(() => new Set(existingChatAgentIds), [existingChatAgentIds]);
   const mounted = useRef(false);
   const selection = useRef<AbortController | null>(null);
@@ -97,7 +100,7 @@ function AgentChatPickerResults({ agents, onSelect, onComplete, loading, error, 
                 <CommandItem
                   key={agent.id}
                   value={agent.id}
-                  keywords={[agent.name, agent.title ?? "", agent.role]}
+                  keywords={[agent.name, agent.title ?? "", agent.role, agentRoleLabel(agent.role)]}
                   onSelect={() => { void selectAgent(agent); }}
                   disabled={openingId !== null}
                   className="gap-3 px-3 py-3"
@@ -105,7 +108,7 @@ function AgentChatPickerResults({ agents, onSelect, onComplete, loading, error, 
                   {renderAgentIcon ? renderAgentIcon(agent) : <AgentAvatar agent={agent} size={32} />}
                   <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                     <span className="truncate font-medium">{agent.name}</span>
-                    <span className="truncate text-xs text-muted-foreground">{agent.title ?? agent.role}</span>
+                    <span className="truncate text-xs text-muted-foreground">{agent.title ?? agentRoleLabel(agent.role, agent.role)}</span>
                   </span>
                   {unreadCount > 0 && <Badge variant="ghost" aria-label={`${unreadCount} unread ${unreadCount === 1 ? "message" : "messages"} from ${agent.name}`} className="shrink-0 bg-primary font-mono tabular-nums text-primary-foreground">{unreadCount}</Badge>}
                   {existingChatAgentIds && <span className="shrink-0 text-xs text-muted-foreground">{existingIds.has(agent.id) ? "Open chat" : "New chat"}</span>}

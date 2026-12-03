@@ -7,6 +7,7 @@ import legacyZhCNOverrides from "./legacy-zh-CN.overrides.json";
 import agentDisplay from "./agent-display.zh-CN.json";
 import boardDisplay from "./board-display.zh-CN.json";
 import displayCopy from "./display-copy.zh-CN.json";
+import connectorDescriptions from "./connector-descriptions.zh-CN.json";
 import en from "./locales/en.json";
 import zhCN from "./locales/zh-CN.json";
 
@@ -37,6 +38,7 @@ const translations = {
   ...(legacyZhCN as LegacyTranslations),
   ...(legacyZhCNOverrides as LegacyTranslations),
   ...displayCopy,
+  ...connectorDescriptions,
   ...boardDisplay,
   ...agentDisplay,
 };

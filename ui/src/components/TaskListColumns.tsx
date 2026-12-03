@@ -1,3 +1,4 @@
+import { translateUiLiteral, useUiLiteralLocale } from "@/i18n/LegacyLiteralLocalizer";
 import { createContext, useContext, useId, type CSSProperties, type ReactNode } from "react";
 import { DndContext, PointerSensor, closestCenter, pointerWithin, useSensor, useSensors } from "@dnd-kit/core";
 import { SortableContext, horizontalListSortingStrategy, useSortable } from "@dnd-kit/sortable";
@@ -72,6 +73,7 @@ function SortableColumnHeader({ id, label, start, sort, onSortChange, onColumnOr
   onColumnOrderChange?: (columns: readonly TaskListColumnId[]) => void;
   helpId: string;
 }) {
+  useUiLiteralLocale();
   const { columns, order } = useContext(ColumnContext);
   const sortable = useSortable({ id, disabled: !onColumnOrderChange, transition: null });
   const active = sort?.column === id;
@@ -96,7 +98,7 @@ function SortableColumnHeader({ id, label, start, sort, onSortChange, onColumnOr
           {...sortable.listeners}
           type="button" variant="ghost" size="sm" className="task-list-sort-button"
           data-active={active || undefined} data-reorderable={Boolean(onColumnOrderChange)}
-          aria-label={onSortChange ? `${label}: sort ${direction}` : label}
+          aria-label={onSortChange ? translateUiLiteral(direction === "ascending" ? "{{value1}}: sort ascending" : "{{value1}}: sort descending", [label]) : label}
           aria-describedby={onColumnOrderChange ? helpId : undefined}
           aria-keyshortcuts={onColumnOrderChange ? "Alt+ArrowLeft Alt+ArrowRight" : undefined}
           onClick={() => onSortChange?.({ column: id, direction })}

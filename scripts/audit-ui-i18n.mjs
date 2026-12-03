@@ -233,6 +233,12 @@ const files = scanRoots.flatMap(walkFiles)
   .filter((filePath) => !skippedFilePatterns.some((pattern) => pattern.test(filePath)))
   .sort();
 const findings = files.flatMap(scanFile);
+const definitions = path.join(repoRoot, "packages", "shared", "src", "app-definitions");
+for (const name of fs.readdirSync(definitions).filter(name => name.endsWith(".json"))) {
+  const file = path.join(definitions, name);
+  const { description } = JSON.parse(fs.readFileSync(file, "utf8"));
+  if (typeof description === "string") findings.push({ file: path.relative(repoRoot, file), line: 1, kind: "connector-description", text: description });
+}
 const unique = new Map();
 
 for (const finding of findings) {
@@ -264,6 +270,7 @@ if (checkMode) {
     ...JSON.parse(fs.readFileSync(path.join(uiRoot, "i18n", "legacy-zh-CN.json"), "utf8")),
     ...JSON.parse(fs.readFileSync(path.join(uiRoot, "i18n", "legacy-zh-CN.overrides.json"), "utf8")),
     ...JSON.parse(fs.readFileSync(path.join(uiRoot, "i18n", "display-copy.zh-CN.json"), "utf8")),
+    ...JSON.parse(fs.readFileSync(path.join(uiRoot, "i18n", "connector-descriptions.zh-CN.json"), "utf8")),
     ...JSON.parse(fs.readFileSync(path.join(uiRoot, "i18n", "board-display.zh-CN.json"), "utf8")),
     ...JSON.parse(fs.readFileSync(path.join(uiRoot, "i18n", "agent-display.zh-CN.json"), "utf8")),
   };
