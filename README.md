@@ -347,7 +347,7 @@ Paperclip is a full control plane, not a wrapper. Before you build any of this y
 
 本 fork 整合了上游 [简体中文 PR #11251](https://github.com/paperclipai/paperclip/pull/11251)。首次进入时会根据浏览器语言选择中文或英文。登录页、首次设置向导和账户菜单都可以切换语言，选择保存在当前浏览器。
 
-Linux 原生托管 npm 部署可从 [2026.1202.0 中文稳定版 LD2](https://github.com/LastDreamTeam/paperclip_LDVersion/releases/tag/ld-2026.1202.0-zh.2) 下载升级包和 `SHA256SUMS`。校验后按包内 `UPGRADE.zh-CN.md` 操作。当前运行官方 `2026.1202.0` 或 LD1 时，停服后仅需替换前端。由官方 `2026.1117.0` 升级时，请先准备新版本、备份并验证恢复点，再激活版本和迁移数据库。
+Linux 原生 managed npm 部署可使用 [LD3 中文正式发行包](https://github.com/LastDreamTeam/paperclip_LDVersion/releases/tag/ld-2026.1202.0-zh.3)。它修复了 Debian 12 x86-64 上 Dot Runner 无法启动和本地 Codex ACP 误选旧 CLI 的问题。新机安装、从官方 `2026.1117.0`、`2026.1202.0` 或 LD1/LD2 升级，以及回滚步骤见[原生部署指南](https://github.com/LastDreamTeam/paperclip_LDVersion/blob/ld-2026.1202.0-zh.3/scripts/zh-native/UPGRADE.zh-CN.md)。
 
 原生 npm 部署需要搭配相同后端版本的中文前端。官方稳定版 `2026.1202.0` 对应分支 [ld-zh-stable-20261202](https://github.com/LastDreamTeam/paperclip_LDVersion/tree/ld-zh-stable-20261202)。本次 `master` 的后端基线为 `4363be606`，对应官方 `2026.1203.0-canary.883400`。从源码构建界面或维护翻译请参阅 [UI 本地化说明](ui/src/i18n/README.md)。
 
