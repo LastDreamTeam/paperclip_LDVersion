@@ -11,12 +11,40 @@ const CACHE_NAME = `paperclip-public-assets-${BUILD_ID}`;
 const privateRequests = new Set();
 const privateCacheControl = /(?:^|,)\s*(?:no-store|private)(?:\s*(?:,|=)|\s*$)/i;
 
+const offlineCopy = {
+  en: {
+    title: "Paperclip is offline",
+    help: "Check your connection, then reload this page to try again.",
+    reload: "Reload page",
+  },
+  "zh-CN": {
+    title: "Paperclip 已离线",
+    help: "请检查网络连接，然后重新加载此页再试。",
+    reload: "重新加载页面",
+  },
+};
+
+function offlineBrowserLocale() {
+  // Match the board's supported browser locales even when the app cannot load.
+  for (const candidate of [...(self.navigator?.languages ?? []), self.navigator?.language]) {
+    if (!candidate) continue;
+    const [language, ...subtags] = candidate.toLowerCase().replaceAll("_", "-").split("-");
+    if (language === "en") return "en";
+    if (language === "zh" && (subtags.includes("hans") || !subtags.some((tag) => ["hant", "tw", "hk", "mo"].includes(tag)))) {
+      return "zh-CN";
+    }
+  }
+  return "en";
+}
+
 // Static recovery only: never cache or embed authenticated page content here.
 function offlineNavigationResponse() {
+  const locale = offlineBrowserLocale();
+  const copy = offlineCopy[locale];
   return new Response(`<!doctype html>
-<html lang="en">
+<html lang="${locale}">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="dark"><title>Paperclip is offline</title>
+<meta name="color-scheme" content="dark"><title>${copy.title}</title>
 <style>${OFFLINE_STYLES}</style></head>
 <body class="paperclip-offline"><main aria-labelledby="offline-title">
 <div class="paperclip-offline-message">
@@ -67,12 +95,28 @@ function offlineNavigationResponse() {
 </g>
 </g>
 </svg>
-<h1 id="offline-title">Paperclip is offline</h1>
+<h1 id="offline-title">${copy.title}</h1>
 </div>
-<p>Check your connection, then reload this page to try again.</p>
+<p id="offline-help">${copy.help}</p>
 </div>
-<button type="button" onclick="window.location.reload()">Reload page</button>
-</main></body></html>`, {
+<button id="offline-reload" type="button" onclick="window.location.reload()">${copy.reload}</button>
+</main>
+<script>
+  // The saved board preference lives in document storage, outside worker scope.
+  try {
+    const selected = window.localStorage.getItem("paperclip.locale");
+    if ((selected === "en" || selected === "zh-CN") && selected !== document.documentElement.lang) {
+      const copy = ${JSON.stringify(offlineCopy)}[selected];
+      document.documentElement.lang = selected;
+      document.title = copy.title;
+      document.getElementById("offline-title").textContent = copy.title;
+      document.getElementById("offline-help").textContent = copy.help;
+      document.getElementById("offline-reload").textContent = copy.reload;
+    }
+  } catch {
+    // The rendered browser locale still works when storage is unavailable.
+  }
+</script></body></html>`, {
     status: 503,
     headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
   });
