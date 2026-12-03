@@ -1,3 +1,4 @@
+import { openingQuestionDisplay } from "@/lib/onboarding-opening-copy";
 import { Children, createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Agent } from "@paperclipai/shared";
 import { AlertTriangle, ArrowUpRight, Bot, Check, CheckCircle2, ChevronDown, ChevronRight, CircleDashed, Clock, ExternalLink, FileText, GitBranch, ImagePlus, KeyRound, Loader2, Lock, MessageSquareQuote, MinusCircle, ShieldAlert, ThumbsUp, TriangleAlert, Wrench, X, XCircle } from "lucide-react";
@@ -1263,7 +1264,8 @@ function AskUserQuestionsCard({
     );
   }, [interaction.result?.answers]);
 
-  const questions = interaction.payload.questions;
+  const displayPayload = openingQuestionDisplay(interaction);
+  const questions = displayPayload.questions;
   const requiredQuestions = questions.filter((question) => question.required);
   const canSubmit = requiredQuestions.every(
     (question) =>
@@ -1622,7 +1624,7 @@ function AskUserQuestionsCard({
                       Submitting...
                     </>
                   ) : (
-                    interaction.payload.submitLabel ?? "Submit answers"
+                    displayPayload.submitLabel ?? "Submit answers"
                   )}
                 </Button>
               </div>

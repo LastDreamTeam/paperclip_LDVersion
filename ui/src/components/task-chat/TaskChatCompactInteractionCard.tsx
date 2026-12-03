@@ -1,3 +1,4 @@
+import { openingQuestionDisplay } from "@/lib/onboarding-opening-copy";
 import { itemVerdictHref } from "@/lib/item-verdict-links";
 import { Link } from "@/lib/router";
 import {
@@ -739,14 +740,15 @@ function ReceiptDisclosure({
 function questionSetForInteraction(
   interaction: AskUserQuestionsInteraction,
 ): PaperclipQuestionSet {
-  if (interaction.payload.questionSet) return interaction.payload.questionSet;
+  const payload = openingQuestionDisplay(interaction);
+  if (payload.questionSet) return payload.questionSet;
   return {
     schema: "paperclip.question_set.v1",
     ...(interaction.title ? { title: interaction.title } : {}),
-    ...(interaction.payload.submitLabel
-      ? { submitLabel: interaction.payload.submitLabel }
+    ...(payload.submitLabel
+      ? { submitLabel: payload.submitLabel }
       : {}),
-    questions: interaction.payload.questions.map((question) => {
+    questions: payload.questions.map((question) => {
       const freeText = question.options.find(
         (option) => option.freeText === true,
       );

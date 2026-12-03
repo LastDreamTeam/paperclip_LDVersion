@@ -1,3 +1,4 @@
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "@/lib/router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -1723,6 +1724,17 @@ function toPreparation(skill: CatalogTeamSkillRequirement): CatalogTeamSkillPrep
   };
 }
 
+// Names can be edited on imported teams. Only the original title of each
+// shipped template is eligible for localization in the installation preview.
+const starterTaskTitles: Record<string, string> = {
+  "paperclipai:bundled:company-defaults:core-exec-team": "First Heartbeat Review",
+  "paperclipai:bundled:software-development:product-engineering": "Weekly Engineering Sync",
+  "paperclipai:bundled:product:product-design": "Weekly Design Review",
+  "paperclipai:optional:content:content-machine": "Weekly Content Review",
+};
+
+const planActionLabels: Record<string, string> = { create: "Create", update: "Update", skip: "Skip" };
+
 const PLAN_ACTION_TONE: Record<string, string> = {
   create: "text-emerald-600 dark:text-emerald-300 border-emerald-500/30",
   update: "text-amber-600 dark:text-amber-300 border-amber-500/30",
@@ -1749,7 +1761,7 @@ function PlanRow({
   return (
     <li className="flex items-center gap-2 px-3 py-2 text-sm">
       <Badge variant="outline" className={cn("text-(length:--text-nano) uppercase", PLAN_ACTION_TONE[action] ?? "border-border")}>
-        {action}
+        {translateUiLiteral(planActionLabels[action] ?? action)}
       </Badge>
       <span className={cn("font-mono text-xs", action === "skip" && "line-through opacity-60")}>{slug}</span>
       <ArrowRight className="h-3 w-3 text-muted-foreground" />
@@ -1762,7 +1774,7 @@ function PlanRow({
       ) : (
         <span className="font-mono text-xs">{plannedName}</span>
       )}
-      {reason && <span className="ml-auto text-(length:--text-micro) text-muted-foreground">{reason}</span>}
+      {reason && <span className="ml-auto text-(length:--text-micro) text-muted-foreground">{translateUiLiteral(reason)}</span>}
     </li>
   );
 }
@@ -1913,7 +1925,9 @@ export function StepPreview({
       {plan.issuePlans.length > 0 && (
         <PreviewSection title={`Starter tasks · ${plan.issuePlans.length}`}>
           {plan.issuePlans.map((p) => (
-            <PlanRow key={p.slug} slug={p.slug} action={p.action} plannedName={p.plannedTitle} reason={p.reason} canRename={false} />
+            <PlanRow key={p.slug} slug={p.slug} action={p.action} plannedName={p.plannedTitle === starterTaskTitles[team.id]
+                ? translateUiLiteral(p.plannedTitle)
+                : p.plannedTitle} reason={p.reason} canRename={false} />
           ))}
         </PreviewSection>
       )}

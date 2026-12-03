@@ -11,6 +11,8 @@ import type {
   PaperclipQuestionSet,
 } from "@paperclipai/adapter-utils";
 import type { MentionOption } from "@/components/MarkdownEditor";
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
+import { useTranslation } from "@/i18n";
 import { DecisionCardFooter } from "@/components/DecisionCardFooter";
 import { NeedsYouPanel } from "@/components/coordinator/NeedsYouCardKit";
 import { MarkdownBody } from "@/components/MarkdownBody";
@@ -78,27 +80,27 @@ function answerError(
   answer: Answer | undefined,
 ): string | null {
   if (question.required && !answerHasValue(answer))
-    return "This question is required.";
+    return translateUiLiteral("This question is required.");
   if (
     question.answerMode !== "text" &&
     answer?.customText !== undefined &&
     !answer.customText.trim()
   ) {
-    return "Enter a custom answer.";
+    return translateUiLiteral("Enter a custom answer.");
   }
   const value =
     question.answerMode === "text" ? answer?.text : answer?.customText;
   if (value == null || value.length === 0) return null;
   const validation = question.textValidation;
   if (validation?.minLength != null && value.length < validation.minLength)
-    return `Enter at least ${validation.minLength} characters.`;
+    return translateUiLiteral("Enter at least {{value1}} characters.", [String(validation.minLength)]);
   if (validation?.maxLength != null && value.length > validation.maxLength)
-    return `Enter no more than ${validation.maxLength} characters.`;
+    return translateUiLiteral("Enter no more than {{value1}} characters.", [String(validation.maxLength)]);
   if (validation?.pattern) {
     const result = matchSafeQuestionValidationPattern(validation.pattern, value);
     if (result === "unsupported")
-      return "This question has an unsupported validation pattern.";
-    if (result === "no_match") return "Use the requested format.";
+      return translateUiLiteral("This question has an unsupported validation pattern.");
+    if (result === "no_match") return translateUiLiteral("Use the requested format.");
   }
   if (
     validation?.inputType === "number" ||
@@ -109,12 +111,12 @@ function answerError(
       !Number.isFinite(numeric) ||
       (validation.inputType === "integer" && !Number.isInteger(numeric))
     ) {
-      return `Enter a valid ${validation.inputType}.`;
+      return translateUiLiteral(validation.inputType === "integer" ? "Enter a valid integer." : "Enter a valid number.");
     }
     if (validation.minimum != null && numeric < validation.minimum)
-      return `Enter a value of at least ${validation.minimum}.`;
+      return translateUiLiteral("Enter a value of at least {{value1}}.", [String(validation.minimum)]);
     if (validation.maximum != null && numeric > validation.maximum)
-      return `Enter a value no greater than ${validation.maximum}.`;
+      return translateUiLiteral("Enter a value no greater than {{value1}}.", [String(validation.maximum)]);
   }
   return null;
 }
@@ -323,6 +325,7 @@ function QuestionFormForRequest({
   }, [answers, customActive, draftKey, page]);
 
   const question = questionSet.questions[page];
+  const { i18n } = useTranslation();
   const validationErrors = useMemo(
     () =>
       Object.fromEntries(
@@ -331,7 +334,7 @@ function QuestionFormForRequest({
           answerError(candidate, answers[candidate.id]),
         ]),
       ),
-    [answers, questionSet.questions],
+    [answers, questionSet.questions, i18n.resolvedLanguage],
   );
   if (!question)
     return (
@@ -413,7 +416,7 @@ function QuestionFormForRequest({
       // question and say so rather than dropping the send.
       setPage(invalidIndex);
       setError({
-        message: `Question ${invalidIndex + 1} needs an answer before you can send.`,
+        message: translateUiLiteral("Question {{value1}} needs an answer before you can send.", [String(invalidIndex + 1)]),
         fromMissingAnswer: true,
       });
       return;
@@ -432,7 +435,7 @@ function QuestionFormForRequest({
         message:
           cause instanceof Error
             ? cause.message
-            : "The answers could not be submitted.",
+            : translateUiLiteral("The answers could not be submitted."),
       });
     } finally {
       setWorking(null);
@@ -451,7 +454,7 @@ function QuestionFormForRequest({
         message:
           cause instanceof Error
             ? cause.message
-            : "The questions could not be cancelled.",
+            : translateUiLiteral("The questions could not be cancelled."),
       });
     } finally {
       setWorking(null);
@@ -494,7 +497,9 @@ function QuestionFormForRequest({
           <ChevronLeft aria-hidden />
         </Button>
         <span className="min-w-10 text-center tabular-nums">
-          {page + 1} of {questionSet.questions.length}
+          {i18n.resolvedLanguage === "zh-CN"
+            ? `第 ${page + 1} 题，共 ${questionSet.questions.length} 题`
+            : `${page + 1} of ${questionSet.questions.length}`}
         </span>
         <Button
           type="button"
