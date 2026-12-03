@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Install, stage, activate or roll back LD3 in a Linux managed npm installation."""
+"""Install, stage, activate or roll back LD4 in a Linux managed npm installation."""
 
 import argparse
 from contextlib import contextmanager
@@ -19,7 +19,7 @@ import tempfile
 
 BASE = "2026.1202.0"
 OLD = "2026.1117.0"
-RELEASE = "ld-2026.1202.0-zh.3"
+RELEASE = "ld-2026.1202.0-zh.4"
 SERVER_COMMIT = "1ffe1fecb0d2dab06987d89069fe502842f75d9b"
 RUNNER_SHA256 = "762aa38ca9839cf1be799e719c4895b0edacfc5bc91f64e5b709c750788e2566"
 RUNNER = "server/dist/vendor/paperclip-runner/bin/ld-bookworm-x64/paperclip-runnerd"
@@ -155,7 +155,7 @@ def active_version(store):
 def stage_server(installs):
     payload = installs / BASE
     if not payload.exists():
-        with tempfile.TemporaryDirectory(dir=installs, prefix=".ld3-npm-") as temp:
+        with tempfile.TemporaryDirectory(dir=installs, prefix=".ld4-npm-") as temp:
             candidate = Path(temp) / "payload"
             subprocess.run(["npm", "install", "--prefix", str(candidate), "--save-exact", "--no-fund",
                             "--no-audit", "--registry=https://registry.npmjs.org",
@@ -249,11 +249,11 @@ def prepare(bundle, payload, area, wanted):
                 "The unactivated staging area changed. Preserve it before preparing again.")
         if payload_inventory(payload) == state["inventory"]:
             return
-    require(previous["revision"] != wanted["revision"] + "\n", "LD3 is installed without its rollback record.")
+    require(previous["revision"] != wanted["revision"] + "\n", "LD4 is installed without its rollback record.")
     live = package_roots(payload)["server"] / "ui-dist"
     require(worker_id(live) != wanted["worker"], "The changed board must have a fresh service worker build ID.")
     original_inventory = payload_inventory(payload)
-    with tempfile.TemporaryDirectory(dir=area.parent, prefix=".ld3-stage-") as temp:
+    with tempfile.TemporaryDirectory(dir=area.parent, prefix=".ld4-stage-") as temp:
         stage = Path(temp) / "release"
         stage.mkdir(mode=0o700)
         swap = stage / "swap"
@@ -290,8 +290,8 @@ def prepare(bundle, payload, area, wanted):
 def install_lock(store):
     # Participate in the official CLI's exclusive hard-link lock protocol.
     lock = store / ".install.lock"
-    with tempfile.NamedTemporaryFile(dir=store, prefix=".ld3-lock-") as tmp:
-        token = f"{os.getpid()}:ld3:{Path(tmp.name).name}\n"
+    with tempfile.NamedTemporaryFile(dir=store, prefix=".ld4-lock-") as tmp:
+        token = f"{os.getpid()}:ld4:{Path(tmp.name).name}\n"
         tmp.write(token.encode())
         tmp.flush()
         while True:
@@ -334,7 +334,7 @@ def check_stopped(args):
 def bootstrap(home, cli):
     require(cli == Path.home() / ".local/bin/paperclipai", "The official installer uses ~/.local/bin/paperclipai.")
     store = home / "cli"
-    receipt = store / ".ld3-bootstrap"
+    receipt = store / ".ld4-bootstrap"
     require(not os.path.lexists(home / "instances"), "An instance already exists. Use prepare and apply.")
     if os.path.lexists(store):
         require(store.resolve() == store and receipt.resolve() == receipt and receipt.is_file()
@@ -412,7 +412,7 @@ def run(args):
                     check_stopped(args)
                 if state["from_version"] is None:
                     if not activating:
-                        print("LD3 has not been activated.")
+                        print("LD4 has not been activated.")
                         return
                     require(payload_inventory(payload) == state["inventory"],
                             "The npm installation changed after prepare. Run prepare again.")
@@ -444,4 +444,4 @@ if __name__ == "__main__":
     try:
         run(parser.parse_args())
     except (ValueError, OSError, KeyError, subprocess.CalledProcessError) as error:
-        sys.exit(f"LD3: {error}")
+        sys.exit(f"LD4: {error}")
