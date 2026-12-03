@@ -12,7 +12,7 @@ import re
 import tarfile
 import tempfile
 
-from manage import (BASE, CODEX, CONTROLLER, EXECUTOR, RELEASE, RUNNER, RUNNER_SHA256, RUNTIME,
+from manage import (BASE, CODEX, CONTROLLER, EXECUTOR, PLATFORM, RELEASE, RUNNER, RUNNER_SHA256, RUNTIME,
                     SERVER_COMMIT, digest, require, runtime_manifest, tree_manifest, worker_id)
 
 
@@ -37,6 +37,7 @@ def pack(dist, revision, runner, output):
     require(digest(runner) == RUNNER_SHA256, "Unexpected Bookworm Runner binary.")
     require("bin/ld-bookworm-x64/paperclip-runnerd" in runtime[CONTROLLER].read_text("utf-8")
             and 'resolvePaperclipRunnerBinaryAsync(undefined, "remote")' in runtime[EXECUTOR].read_text("utf-8")
+            and "/lib64/ld-linux-x86-64.so.2" in runtime[PLATFORM].read_text("utf-8")
             and "resolveCodexAcpCli" in runtime[CODEX].read_text("utf-8"), "Rebuild both LD4 runtime packages first.")
     runtime_files = runtime_manifest(runtime)
     info = {"release": RELEASE, "version": BASE, "backend": SERVER_COMMIT, "revision": revision,

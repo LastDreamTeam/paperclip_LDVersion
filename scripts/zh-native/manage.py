@@ -26,7 +26,8 @@ RUNNER = "server/dist/vendor/paperclip-runner/bin/ld-bookworm-x64/paperclip-runn
 CONTROLLER = "server/dist/services/native-runtime/native-codex-runner.js"
 EXECUTOR = "server/dist/services/native-runtime/native-session-executor.js"
 CODEX = "adapter/dist/server/acp.js"
-RUNTIME = (RUNNER, CONTROLLER, CONTROLLER + ".map", EXECUTOR, EXECUTOR + ".map", CODEX, CODEX + ".map")
+PLATFORM = "server/dist/lib/agent-runner-platform.js"
+RUNTIME = (RUNNER, PLATFORM, PLATFORM + ".map", CONTROLLER, CONTROLLER + ".map", EXECUTOR, EXECUTOR + ".map", CODEX, CODEX + ".map")
 
 
 def require(condition, message):

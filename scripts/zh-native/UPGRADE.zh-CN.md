@@ -154,6 +154,8 @@ curl --fail --silent --show-error --retry 12 --retry-connrefused --retry-delay 2
 
 最初修复时，运维在一台 Debian 12 原生实例上核对摘要和 ELF 依赖，以服务账号验证二进制，等所有在途任务结束，将它单独存入持久化目录，用 systemd drop-in 设置绝对路径 `PAPERCLIP_RUNNER_BINARY`，然后仅重启 Paperclip。一次新的真实 Dot 聊天通过了下列三项。系统 glibc、官方 npm Runner、数据库和已有 OAuth 绑定均得到保留。
 
+LD4 启动时先用 `getconf GNU_LIBC_VERSION` 判断 glibc。在 Linux x86-64 上，如果这条命令超时或无法执行，会再异步查询本机 GNU 动态加载器的版本。两次探测都有超时限制。若都未能识别，可将 `PAPERCLIP_RUNNER_BINARY` 指向已验证的独立 Runner 并按下方三步验收。
+
 LD4 为 Linux x86-64、glibc 2.34 至 2.38 的本地 Controller 优先选择独立的 Bookworm Runner。已有明确指定的 `PAPERCLIP_RUNNER_BINARY` 继续优先，包括已生效的运维热修复。排查时先核对服务实际使用的路径、文件摘要、可执行权限及是否存在显式覆盖。切换 Runner 会影响该服务下使用本机 Runner 的所有 Agent。
 
 1. 在 Dot 新建真实聊天并发送一条要求简短回复的消息，在 Paperclip 确认收到此次消息。

@@ -9,6 +9,15 @@ type LocalRunnerTarget = {
   glibcVersion?: string;
 };
 
+function probeLibcCommand(command: string, args: string[], env?: NodeJS.ProcessEnv): Promise<string | undefined> {
+  return new Promise(resolve => {
+    execFile(command, args, {
+      encoding: "utf8", timeout: 1_000, killSignal: "SIGKILL", maxBuffer: 1_024,
+      ...(env ? { env } : {}),
+    }, (error, output) => resolve(error ? undefined : output));
+  });
+}
+
 async function detectLocalRunnerTarget(): Promise<LocalRunnerTarget> {
   const target: LocalRunnerTarget = {
     driver: "local", platform: process.platform, architecture: process.arch,
@@ -16,12 +25,15 @@ async function detectLocalRunnerTarget(): Promise<LocalRunnerTarget> {
   if (target.platform !== "linux") return target;
   target.libc = "unknown";
   try {
-    const stdout = await new Promise<string>((resolve, reject) => {
-      execFile("getconf", ["GNU_LIBC_VERSION"], {
-        encoding: "utf8", timeout: 1_000, killSignal: "SIGKILL", maxBuffer: 1_024,
-      }, (error, output) => error ? reject(error) : resolve(output));
-    });
-    const version = /^glibc\s+(\d+\.\d+(?:\.\d+)?)$/.exec(stdout.trim())?.[1];
+    const stdout = await probeLibcCommand("getconf", ["GNU_LIBC_VERSION"]);
+    let version = /^glibc\s+(\d+\.\d+(?:\.\d+)?)$/.exec(stdout?.trim() ?? "")?.[1];
+    if (stdout === undefined && target.architecture === "x64") {
+      // On a cold start getconf may time out. The x86-64 system loader reports
+      // the ABI it implements, including when getconf is absent from PATH.
+      const loader = await probeLibcCommand("/lib64/ld-linux-x86-64.so.2", ["--version"], { LC_ALL: "C" });
+      const firstLine = loader?.split("\n", 1)[0]?.trimEnd() ?? "";
+      version = /^ld\.so \((?:GNU libc|[^()]*\bGLIBC [0-9][^()]*)\) stable release version (\d+\.\d+(?:\.\d+)?)\.$/.exec(firstLine)?.[1];
+    }
     if (version) {
       target.libc = "glibc";
       target.glibcVersion = version;
