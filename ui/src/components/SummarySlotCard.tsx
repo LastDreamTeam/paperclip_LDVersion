@@ -321,7 +321,6 @@ export function SummarySlotCard({
     queryKey: queryKeys.agents.detail(authorId ?? "__none__"),
     queryFn: () => agentsApi.get(authorId!, companyId!),
     enabled: Boolean(authorId && companyId && !builtInAuthor),
-    retry: false,
   });
   const generatingIssue = slotQuery.data?.generatingIssue ?? null;
   const isGenerating = slotQuery.data?.slot?.status === "generating"
