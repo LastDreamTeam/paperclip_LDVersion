@@ -1,3 +1,5 @@
+import { useSettingsBreadcrumbLabel } from "@/i18n/use-settings-breadcrumb-label";
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import type {
@@ -496,6 +498,7 @@ function generateReadmeFromSelection(
   lines.push("");
   lines.push("---");
   lines.push(`Exported from [Paperclip](https://paperclip.ing) on ${new Date().toISOString().split("T")[0]}`);
+
   lines.push("");
 
   return lines.join("\n");
@@ -627,9 +630,19 @@ function previewErrorMessage(error: unknown): string {
   return describeError(error).body;
 }
 
+function exportWarningText(warning: { code: string; message: string }) {
+  if (!["approvals_not_exported", "cost_history_not_exported", "activity_history_not_exported"].includes(warning.code)) {
+    return warning.message;
+  }
+  const count = /^(\d+) /.exec(warning.message);
+  if (!count) return warning.message;
+  return translateUiLiteral(warning.message.replace(count[0], "{{value1}} "), [count[1]]);
+}
+
 export function CompanyExport() {
   const { selectedCompanyId, selectedCompany } = useCompany();
   const { setBreadcrumbs } = useBreadcrumbs();
+  const settingsLabel = useSettingsBreadcrumbLabel();
   const { pushToast } = useToastActions();
   const navigate = useNavigate();
   const location = useLocation();
@@ -734,11 +747,11 @@ export function CompanyExport() {
 
   useEffect(() => {
     setBreadcrumbs([
-      { label: selectedCompany?.name ?? "Organization", href: "/dashboard" },
-      { label: "Settings", href: "/company/settings" },
-      { label: "Export" },
+      { label: selectedCompany?.name ?? settingsLabel("organization"), href: "/dashboard" },
+      { label: settingsLabel("settings"), href: "/company/settings" },
+      { label: settingsLabel("export") },
     ]);
-  }, [selectedCompany?.name, setBreadcrumbs]);
+  }, [selectedCompany?.name, setBreadcrumbs, settingsLabel]);
 
   const exportPreviewMutation = useMutation({
     mutationFn: ({ includeIssues: withIssues, includeSkills, signal }: ExportPreviewMutationInput) =>
@@ -1137,7 +1150,7 @@ export function CompanyExport() {
                 warning.severity === "blocker" ? "font-medium text-destructive" : "text-amber-500",
               )}
             >
-              {warning.message}
+              {exportWarningText(warning)}
             </div>
           ))}
         </div>

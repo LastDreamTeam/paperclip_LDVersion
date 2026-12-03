@@ -1,4 +1,24 @@
 {
+  "settingsBreadcrumb": {
+    "systemPlugins": "System plugins",
+    "organization": "Organization",
+    "company": "Company",
+    "settings": "Settings",
+    "members": "Members",
+    "connections": "Connections",
+    "experimental": "Experimental",
+    "environments": "Environments",
+    "access": "Access",
+    "import": "Import",
+    "export": "Export",
+    "plugins": "Plugins",
+    "profile": "Profile",
+    "adapters": "Adapters",
+    "general": "General",
+    "secrets": "Secrets",
+    "addEnvironment": "Add environment",
+    "editEnvironment": "Edit environment"
+  },
   "app": {
     "noCompanies": {
       "title": "Create your first organization",
@@ -1411,7 +1431,7 @@
       "title": "Not Found",
       "companyNotFound": "Organization not found",
       "pageNotFound": "Page not found",
-      "noCompanyMatchesPrefix": "unknown",
+      "noCompanyMatchesPrefix": "No organization matches prefix \"{{prefix}}\".",
       "unknown": "unknown",
       "routeDoesNotExist": "This route does not exist.",
       "requestedPath": "Requested path:",

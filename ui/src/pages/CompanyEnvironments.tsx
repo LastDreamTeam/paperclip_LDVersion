@@ -1,3 +1,4 @@
+import { useSettingsBreadcrumbLabel } from "@/i18n/use-settings-breadcrumb-label";
 import {
   useCallback,
   useEffect,
@@ -1338,6 +1339,7 @@ export function CompanyEnvironments({ mode = "list" }: CompanyEnvironmentsProps)
   const { selectedCompanyId } = useCompany();
   const tailscaleConnections = useTailscaleConnections(selectedCompanyId);
   const { setBreadcrumbs } = useBreadcrumbs();
+  const settingsLabel = useSettingsBreadcrumbLabel();
   const { pushToast } = useToast();
   const queryClient = useQueryClient();
   const isEnvironmentFormPage = mode === "create" || mode === "edit";
@@ -1362,15 +1364,15 @@ export function CompanyEnvironments({ mode = "list" }: CompanyEnvironmentsProps)
 
   useEffect(() => {
     const crumbs = [
-      { label: "Settings", href: "/company/settings" },
+      { label: settingsLabel("settings"), href: "/company/settings" },
       isEnvironmentFormPage
-        ? { label: "Environments", href: ENVIRONMENTS_PATH }
-        : { label: "Environments" },
+        ? { label: settingsLabel("environments"), href: ENVIRONMENTS_PATH }
+        : { label: settingsLabel("environments") },
     ];
-    if (mode === "create") crumbs.push({ label: "Add environment" });
-    if (mode === "edit") crumbs.push({ label: "Edit environment" });
+    if (mode === "create") crumbs.push({ label: settingsLabel("addEnvironment") });
+    if (mode === "edit") crumbs.push({ label: settingsLabel("editEnvironment") });
     setBreadcrumbs(crumbs);
-  }, [isEnvironmentFormPage, mode, setBreadcrumbs]);
+  }, [isEnvironmentFormPage, mode, setBreadcrumbs, settingsLabel]);
 
   const { data: instanceSettings } = useQuery({
     queryKey: queryKeys.instance.settings,

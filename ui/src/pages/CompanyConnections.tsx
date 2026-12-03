@@ -1,3 +1,4 @@
+import { useSettingsBreadcrumbLabel } from "@/i18n/use-settings-breadcrumb-label";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link2 } from "lucide-react";
@@ -12,6 +13,7 @@ import { PromptInjectionPreventionSettingsSection } from "../components/prompt-i
 export function CompanyConnections() {
   const { selectedCompany, selectedCompanyId } = useCompany();
   const { setBreadcrumbs } = useBreadcrumbs();
+  const settingsLabel = useSettingsBreadcrumbLabel();
   const { enabled } = useFastResponsesEnabled();
   const [trialFastResponseCompanyId, setTrialFastResponseCompanyId] = useState<string | null>(null);
   const fastResponseQuery = useQuery({
@@ -31,11 +33,11 @@ export function CompanyConnections() {
 
   useEffect(() => {
     setBreadcrumbs([
-      { label: selectedCompany?.name ?? "Company", href: "/dashboard" },
-      { label: "Settings", href: "/company/settings" },
-      { label: "Connections" },
+      { label: selectedCompany?.name ?? settingsLabel("company"), href: "/dashboard" },
+      { label: settingsLabel("settings"), href: "/company/settings" },
+      { label: settingsLabel("connections") },
     ]);
-  }, [setBreadcrumbs, selectedCompany?.name]);
+  }, [setBreadcrumbs, selectedCompany?.name, settingsLabel]);
 
   if (!selectedCompanyId) {
     return (

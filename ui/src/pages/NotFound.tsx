@@ -34,8 +34,8 @@ export function NotFoundPage({ scope = "global", requestedPrefix }: NotFoundPage
     : t("pages.notFound.pageNotFound", { defaultValue: "Page not found" });
   const description =
     scope === "invalid_company_prefix"
-      ? `No organization matches prefix "${normalizedPrefix ?? "unknown"}".`
-      : "This route does not exist.";
+      ? t("pages.notFound.noCompanyMatchesPrefix", { prefix: normalizedPrefix ?? t("pages.notFound.unknown") })
+      : t("pages.notFound.routeDoesNotExist");
 
   return (
     <div className="mx-auto max-w-2xl py-10">

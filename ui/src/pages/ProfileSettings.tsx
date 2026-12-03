@@ -1,3 +1,5 @@
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
+import { useSettingsBreadcrumbLabel } from "@/i18n/use-settings-breadcrumb-label";
 import { useTranslation } from "@/i18n";
 import { useEffect, useId, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -26,6 +28,7 @@ function deriveInitials(name: string) {
 
 export function ProfileSettings() {
   const { setBreadcrumbs } = useBreadcrumbs();
+  const settingsLabel = useSettingsBreadcrumbLabel();
   const { t } = useTranslation();
   const { selectedCompanyId, selectedCompany } = useCompany();
   const queryClient = useQueryClient();
@@ -46,10 +49,10 @@ export function ProfileSettings() {
 
   useEffect(() => {
     setBreadcrumbs([
-      { label: "Settings", href: "/company/settings" },
-      { label: "Profile" },
+      { label: settingsLabel("settings"), href: "/company/settings" },
+      { label: settingsLabel("profile") },
     ]);
-  }, [setBreadcrumbs, t]);
+  }, [setBreadcrumbs, t, settingsLabel]);
 
   useEffect(() => {
     setName(null);
@@ -156,8 +159,8 @@ export function ProfileSettings() {
   const initials = deriveInitials(currentName);
   const isSavingProfile = updateMutation.isPending || uploadAvatarMutation.isPending || removeAvatarMutation.isPending;
   const uploadHint = selectedCompany
-    ? `Stored in Paperclip file storage for ${selectedCompany.name}.`
-    : "Select an organization to upload an avatar into Paperclip storage.";
+    ? translateUiLiteral("Stored in Paperclip file storage for {{value1}}.", [selectedCompany.name])
+    : translateUiLiteral("Select an organization to upload an avatar into Paperclip storage.");
 
   return (
     <div className="min-w-0 max-w-6xl space-y-6">

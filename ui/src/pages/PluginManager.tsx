@@ -1,3 +1,4 @@
+import { useSettingsBreadcrumbLabel } from "@/i18n/use-settings-breadcrumb-label";
 import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
 /**
  * @fileoverview Plugin Manager page — admin UI for discovering,
@@ -91,6 +92,7 @@ function ExperimentalBadge() {
 export function PluginManager() {
   const { selectedCompany } = useCompany();
   const { setBreadcrumbs } = useBreadcrumbs();
+  const settingsLabel = useSettingsBreadcrumbLabel();
   const queryClient = useQueryClient();
   const { pushToast } = useToastActions();
 
@@ -102,11 +104,11 @@ export function PluginManager() {
 
   useEffect(() => {
     setBreadcrumbs([
-      { label: selectedCompany?.name ?? "Organization", href: "/dashboard" },
-      { label: "Settings", href: "/company/settings" },
-      { label: "System plugins" },
+      { label: selectedCompany?.name ?? settingsLabel("organization"), href: "/dashboard" },
+      { label: settingsLabel("settings"), href: "/company/settings" },
+      { label: settingsLabel("systemPlugins") },
     ]);
-  }, [selectedCompany?.name, setBreadcrumbs]);
+  }, [selectedCompany?.name, setBreadcrumbs, settingsLabel]);
 
   const pluginsQuery = useQuery({
     queryKey: queryKeys.plugins.all,
@@ -305,7 +307,7 @@ export function PluginManager() {
                   <div className="flex items-center gap-4 px-4 py-3">
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-medium">{bundledPlugin.displayName}</span>
+                        <span className="font-medium">{translateUiLiteral(bundledPlugin.displayName)}</span>
                         <Badge variant="outline">
                           {bundledPlugin.tag === "first-party" ? "First-party" : "Example"}
                         </Badge>
@@ -393,7 +395,14 @@ export function PluginManager() {
         ) : (
           <Card className="block py-0">
           <ul className="divide-y">
-            {installedPlugins.map((plugin) => (
+            {installedPlugins.map((plugin) => {
+              const bundled = bundledByPackageName.get(plugin.packageName);
+              const name = plugin.manifestJson.displayName ?? plugin.packageName;
+              const displayName = name === bundled?.displayName ? translateUiLiteral(name) : name;
+              const description = plugin.manifestJson.description;
+              const displayDescription = !description ? translateUiLiteral("No description provided.")
+                : description === bundled?.description ? translateUiLiteral(description) : description;
+              return (
               <li key={plugin.id}>
                 <div className="flex items-start gap-4 px-4 py-3">
                   <div className="min-w-0 flex-1">
@@ -401,9 +410,9 @@ export function PluginManager() {
                       <Link
                         to={`/company/settings/instance/plugins/${plugin.id}`}
                         className="font-medium hover:underline truncate block"
-                        title={plugin.manifestJson.displayName ?? plugin.packageName}
+                        title={displayName}
                       >
-                        {plugin.manifestJson.displayName ?? plugin.packageName}
+                        {displayName}
                       </Link>
                       {bundledByPackageName.has(plugin.packageName) && (
                         <Badge variant="outline">
@@ -424,8 +433,8 @@ export function PluginManager() {
                         {plugin.packageName} · v{plugin.manifestJson.version ?? plugin.version}
                       </p>
                     </div>
-                    <p className="text-sm text-muted-foreground truncate mt-0.5" title={plugin.manifestJson.description}>
-                      {translateUiLiteral(plugin.manifestJson.description || "No description provided.")}
+                    <p className="text-sm text-muted-foreground truncate mt-0.5" title={displayDescription}>
+                      {displayDescription}
                     </p>
                     {plugin.status === "error" && (
                       <div className="mt-3 rounded-md border border-red-500/25 bg-red-500/[0.06] px-3 py-2">
@@ -512,7 +521,8 @@ export function PluginManager() {
                   </div>
                 </div>
               </li>
-            ))}
+              );
+            })}
           </ul>
           </Card>
         )}
