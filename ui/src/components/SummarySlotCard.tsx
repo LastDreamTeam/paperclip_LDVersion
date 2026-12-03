@@ -27,6 +27,7 @@ import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, Sele
 import { queryKeys } from "@/lib/queryKeys";
 import { cn, formatDateTime, relativeTime } from "@/lib/utils";
 import { translateUiLiteral, useUiLiteralLocale } from "@/i18n/LegacyLiteralLocalizer";
+import type displayCopy from "@/i18n/display-copy.zh-CN.json";
 
 const SUMMARIZER_KEY = "summarizer";
 const TERMINAL_ISSUE_STATUSES = new Set(["done", "cancelled", "blocked"]);
@@ -47,15 +48,26 @@ function issueLabel(issue: SummarySlotIssueRef) {
   return issue.identifier ? `${issue.identifier}: ${issue.title}` : issue.title;
 }
 
+const diagnosticTemplates = [
+  "Summary generation task {{value1}} is blocked before writing a summary. Open the task for details.",
+  "Summary generation task {{value1}} was cancelled before writing a summary.",
+  "Summary generation task {{value1}} finished without writing a summary.",
+  "Summary generation run failed{{value1}} before writing a summary. Open the generation task for details.",
+  "Summary generation run timed out{{value1}} before writing a summary. Open the generation task for details.",
+  "Summary generation run cancelled{{value1}} before writing a summary. Open the generation task for details.",
+  "Summary generation run interrupted{{value1}} before writing a summary. Open the generation task for details.",
+] as const satisfies readonly (keyof typeof displayCopy)[];
+
 /** Translate server-owned diagnostics while preserving opaque task labels and provider error codes. */
 function generationFailureMessage(reason: string | null | undefined): string {
   if (!reason) return translateUiLiteral("The generation task ended before writing a summary.");
-  const issue = /^Summary generation task (.+) (is blocked before writing a summary\. Open the task for details\.|was cancelled before writing a summary\.|finished without writing a summary\.)$/s.exec(reason);
-  if (issue) return translateUiLiteral(`Summary generation task {{value1}} ${issue[2]}`, [issue[1]!]);
-  const run = /^Summary generation run (failed|timed out|cancelled|interrupted)( \([a-z0-9_]+\))? before writing a summary\. Open the generation task for details\.$/.exec(reason);
-  if (run) return translateUiLiteral(`Summary generation run ${run[1]}{{value1}} before writing a summary. Open the generation task for details.`, [run[2] ?? ""]);
-  const wake = /^The summary generation wake was (skipped|cancelled|failed) before execution\. Open the generation task for details\.$/.exec(reason);
-  if (wake) return translateUiLiteral(`The summary generation wake was ${wake[1]} before execution. Open the generation task for details.`);
+  for (const template of diagnosticTemplates) {
+    const [prefix, suffix] = template.split("{{value1}}");
+    if (prefix && suffix && reason.startsWith(prefix) && reason.endsWith(suffix)) {
+      return translateUiLiteral(template, [reason.slice(prefix.length, -suffix.length)]);
+    }
+  }
+  // Fixed wake diagnostics use exact catalog entries; unknown backend messages pass through.
   return translateUiLiteral(reason);
 }
 
