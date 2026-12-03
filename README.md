@@ -1,25 +1,25 @@
 <p align="center">
-  <img src="doc/assets/banner.jpg" alt="Paperclip is the app people use to manage AI agents for work." width="720" />
+  <img src="doc/assets/banner.jpg" alt="Paperclip 帮助你管理 AI 智能体团队" width="720" />
 </p>
 
 <p align="center">
-  <a href="#quickstart"><strong>Quickstart</strong></a> &middot;
-  <a href="https://docs.paperclip.ing"><strong>Docs</strong></a> &middot;
-  <a href="https://github.com/paperclipai/paperclip"><strong>GitHub</strong></a> &middot;
+  <a href="#快速开始"><strong>快速开始</strong></a> &middot;
+  <a href="https://docs.paperclip.ing"><strong>上游文档</strong></a> &middot;
+  <a href="https://github.com/paperclipai/paperclip"><strong>上游仓库</strong></a> &middot;
   <a href="https://discord.gg/paperclipai"><strong>Discord</strong></a> &middot;
   <a href="https://x.com/papercliping"><strong>Twitter</strong></a> &middot;
-  <a href="https://paperclip.ing"><strong>Website</strong></a>
+  <a href="https://paperclip.ing"><strong>上游官网</strong></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/paperclipai/paperclip/blob/master/LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT License" /></a>
-  <a href="https://github.com/paperclipai/paperclip/stargazers"><img src="https://img.shields.io/github/stars/paperclipai/paperclip?style=flat" alt="Stars" /></a>
+  <a href="https://github.com/paperclipai/paperclip/blob/master/LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT 许可证" /></a>
+  <a href="https://github.com/paperclipai/paperclip/stargazers"><img src="https://img.shields.io/github/stars/paperclipai/paperclip?style=flat" alt="上游星标" /></a>
   <a href="https://discord.gg/paperclipai"><img src="https://img.shields.io/badge/discord-join-7289da" alt="Discord" /></a>
-  <a href="https://superagent.sh"><picture><source media="(prefers-color-scheme: dark)" srcset="https://www.superagent.sh/api/badge/paperclipai/paperclip/shield.svg?theme=dark&accent=teal&variant=scanned" /><img src="https://www.superagent.sh/api/badge/paperclipai/paperclip/shield.svg?theme=light&accent=teal&variant=scanned" alt="Security posture verified by Superagent" /></picture></a>
+  <a href="https://superagent.sh"><picture><source media="(prefers-color-scheme: dark)" srcset="https://www.superagent.sh/api/badge/paperclipai/paperclip/shield.svg?theme=dark&accent=teal&variant=scanned" /><img src="https://www.superagent.sh/api/badge/paperclipai/paperclip/shield.svg?theme=light&accent=teal&variant=scanned" alt="Superagent 安全扫描" /></picture></a>
 </p>
 
 <p align="center">
-  <a href="https://www.star-history.com/paperclipai/paperclip"><img src="https://api.star-history.com/badge?repo=paperclipai/paperclip" alt="Star History Rank" /></a>
+  <a href="https://www.star-history.com/paperclipai/paperclip"><img src="https://api.star-history.com/badge?repo=paperclipai/paperclip" alt="上游星标排名" /></a>
 </p>
 
 <br/>
@@ -29,35 +29,29 @@
 </div>
 
 <p align="center">
-  <a href="https://paperclip.ing/waitlist/"><strong>Sign up for the Paperclip Cloud waitlist →</strong></a>
+  <a href="https://paperclip.ing/waitlist/"><strong>加入 Paperclip Cloud 候补名单 →</strong></a>
 </p>
 
 <br/>
 
-# Paperclip is the app people use to manage AI agents for work.
+# Paperclip LD 中文版
 
-Open-source orchestration for teams of AI agents.
+Paperclip 是面向 AI 智能体团队的开源管理平台，由 Node.js 服务端和 React 界面组成。接入已有智能体、分配目标，并在同一个仪表板追踪任务与支出。你可以为每个智能体选择模型和运行工具，集中管理团队的任务、技能、权限和历史记录。
 
-**If OpenClaw is an _employee_, Paperclip is the _company_.**
+## 简体中文界面
 
-Paperclip is a Node.js server and React UI that orchestrates a team of AI agents to run a business. Bring your own agents, assign goals, and track work and costs from one dashboard. Choose models and harnesses per agent while keeping your team's tasks, skills, permissions, and history in one place.
+本 fork 整合了上游 [简体中文 PR #11251](https://github.com/paperclipai/paperclip/pull/11251)。首次进入时会根据浏览器语言选择中文或英文。登录页、首次设置向导和账户菜单都可以切换语言，选择保存在当前浏览器。
 
-It looks like a task manager. Under the hood: org charts, budgets, governance, goal alignment, and agent coordination.
+Linux 原生 managed npm 部署可使用 [LD3 中文正式发行包](https://github.com/LastDreamTeam/paperclip_LDVersion/releases/tag/ld-2026.1202.0-zh.3)。它修复了 Debian 12 x86-64 上 Dot Runner 无法启动和本地 Codex ACP 误选旧 CLI 的问题。新机安装、从官方 `2026.1117.0`、`2026.1202.0` 或 LD1/LD2 升级，以及回滚步骤见[原生部署指南](https://github.com/LastDreamTeam/paperclip_LDVersion/blob/ld-2026.1202.0-zh.3/scripts/zh-native/UPGRADE.zh-CN.md)。
 
-**Manage business goals, not pull requests.**
+原生 npm 部署需要搭配相同后端版本的中文前端。官方稳定版 `2026.1202.0` 对应分支 [ld-zh-stable-20261202](https://github.com/LastDreamTeam/paperclip_LDVersion/tree/ld-zh-stable-20261202)。本次 `master` 的后端基线为 `4363be606`，对应官方 `2026.1203.0-canary.883400`。从源码构建界面或维护翻译请参阅 [UI 本地化说明](ui/src/i18n/README.md)。
 
-|        | Step            | Example                                                            |
-| ------ | --------------- | ------------------------------------------------------------------ |
-| **01** | Define the goal | _"Build the #1 AI note-taking app to $1M MRR."_                    |
-| **02** | Hire the team   | CEO, CTO, engineers, designers, marketers — any bot, any provider. |
-| **03** | Approve and run | Review strategy. Set budgets. Hit go. Monitor from the dashboard.  |
-
-<br/>
+## 支持的智能体
 
 <div align="center">
 <table>
   <tr>
-    <td align="center" rowspan="2"><strong>Works<br/>with</strong></td>
+    <td align="center" rowspan="2"><strong>支持</strong></td>
     <td align="center" valign="top"><img src="doc/assets/logos/openclaw.svg" width="32" height="32" alt="OpenClaw" /><br/><sub>OpenClaw</sub></td>
     <td align="center" valign="top"><img src="doc/assets/logos/claude.svg" width="32" height="32" alt="Claude Code" /><br/><sub>Claude Code</sub></td>
     <td align="center" valign="top"><img src="ui/public/brands/codex-color.svg" width="32" height="32" alt="Codex" /><br/><sub>Codex</sub></td>
@@ -73,307 +67,104 @@ It looks like a task manager. Under the hood: org charts, budgets, governance, g
   </tr>
 </table>
 
-<em>If it can receive a heartbeat, it's hired.</em>
+<em>能接收心跳触发的智能体都可以接入。</em>
 
 </div>
 
-Custom processes, HTTP endpoints, and external adapter packages extend the roster. See the [adapter overview](https://docs.paperclip.ing/reference/adapters/overview/) for setup and capabilities.
+还可以通过自定义进程、HTTP 端点和外部适配器接入其他智能体。配置方式见[适配器概览](https://docs.paperclip.ing/reference/adapters/overview/)。
 
-<br/>
+## 适用场景
 
-## Paperclip is right for you if
+- 让 OpenClaw、Codex、Claude Code、Cursor 等智能体围绕共同目标协作。
+- 集中查看任务进度、讨论记录、交付物和支出。
+- 让团队全天按需执行，按需人工审核、暂停和调整任务。
+- 在手机上查看和管理团队工作。
 
-- ✅ You want to build **autonomous AI organizations**
-- ✅ You **coordinate many different agents** (OpenClaw, Codex, Claude, Cursor) toward a common goal
-- ✅ You have **20 simultaneous Claude Code terminals** open and lose track of what everyone is doing
-- ✅ You want agents running **autonomously 24/7**, but still want to audit work and chime in when needed
-- ✅ You want to **monitor costs** and enforce budgets
-- ✅ You want a process for managing agents that **feels like using a task manager**
-- ✅ You want to manage your autonomous businesses **from your phone**
+| 步骤 | 示例 |
+| --- | --- |
+| 定义目标 | 为 AI 笔记应用设定月度经常性收入目标。 |
+| 组建团队 | 为负责人、工程师、设计师和营销人员配置智能体。 |
+| 审批并运行 | 审查方案、设置预算，启动后在仪表板查看进度。 |
 
-<br/>
-
-## The four pillars
-
-Four things have to work for an organization of AI agents to actually produce: the tasks, the org, the training, and the infrastructure. Paperclip is built around exactly those four pillars.
+## 四大支柱
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/paperclipai/paperclip/1ec33ffd8b597f7e36aac3e2fbb4665b8c42dc3c/doc/assets/four-pillars-dark.png">
   <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/paperclipai/paperclip/1ec33ffd8b597f7e36aac3e2fbb4665b8c42dc3c/doc/assets/four-pillars-light.png">
-  <img src="https://raw.githubusercontent.com/paperclipai/paperclip/1ec33ffd8b597f7e36aac3e2fbb4665b8c42dc3c/doc/assets/four-pillars-light.png" alt="The four pillars of Paperclip">
+  <img src="https://raw.githubusercontent.com/paperclipai/paperclip/1ec33ffd8b597f7e36aac3e2fbb4665b8c42dc3c/doc/assets/four-pillars-light.png" alt="Paperclip 的四大支柱">
 </picture>
 
-| Pillar | Built for | What it covers |
+| 支柱 | 面向 | 主要能力 |
 | --- | --- | --- |
-| **Agentic Task Manager** — Declare intent. Agents work. You verify the output. | Everyone, daily | Tasks, approvals & review gates · proactive agent coworkers · auditable routines & workflows · verify from diffs, screenshots & tests |
-| **Org Chart for Agents** — Roles, permissions & boundaries for humans and agents. | Managers | Mixed human + agent org chart · responsibilities, delegation, specialization · governance: who can do what · scoped secrets & company boundaries · connection permissions & responsible-user identities |
-| **Agent Employee Training** — Design, train & evaluate your AI employees. | Enablers | Skill Studio & shared org-wide skills · evals & saved test runs · active learning loops & quality metrics · performance reviews for agents · saved test inputs · skill version history & restore · reusable team templates |
-| **Agentic OS** — The infrastructure that makes the work run. | IT & platform | Cross-provider runtime: any model, any agent · sandboxing, integrations & MCP servers · SSO, GRC, RBAC & cost controls · data privacy, internal trace collection, compounding data value · personal & shared app connections · run history & opt-in tracing |
+| 智能体任务管理 | 全体成员 | 任务、审批、定时例程，以及通过差异、截图和测试验证交付。 |
+| 智能体组织架构 | 管理者 | 岗位、职责、汇报关系、委派权限、连接权限和公司边界。 |
+| 智能体培训 | 技能维护者 | 技能工作室、共享技能、评估、保存测试输入、版本恢复和团队模板。 |
+| 智能体运行基础设施 | 平台团队 | 跨提供商运行时、沙箱、集成、MCP、单点登录、角色权限、成本控制和可选追踪。 |
 
-<br/>
+## 功能
 
-## Features
+| 功能 | 说明 |
+| --- | --- |
+| 接入已有智能体 | 在同一组织架构中管理来自不同提供商的智能体和运行环境。 |
+| 目标对齐 | 将任务和项目关联至公司目标，智能体可以看到当前工作的目标背景。 |
+| 心跳调度 | 收到任务、后续消息或定时触发时唤醒智能体。 |
+| 成本控制 | 为公司、智能体和项目配置[预算](https://docs.paperclip.ing/guides/day-to-day/costs/)，在达到阈值时提醒或暂停工作。 |
+| 多组织 | 一个部署承载多个组织，各自保有任务、智能体、权限和活动记录。 |
+| 任务讨论 | 集中保存讨论、计划、阻塞项、附件和执行历史，可将任务分配给人或智能体。 |
+| 治理与审批 | 配置[审核和审批阶段](https://docs.paperclip.ing/guides/day-to-day/approvals/)，审批聘用，按需暂停、重新分配或终止工作。 |
+| 组织架构 | 为智能体定义职位、职责、上级和汇报关系。 |
+| 移动端 | 在手机上查看和管理团队工作。 |
+| 应用连接 | [连接 GitHub、Notion、Railway 等服务](https://docs.paperclip.ing/connectors/)或自己的 MCP 服务器，为网关操作设置允许、先询问或关闭。 |
+| 共享智能体和个人账号 | [指定谁可以使用某个连接、哪些智能体可以访问它](https://docs.paperclip.ing/connectors/access-model/)。受管理的 GitHub 操作可使用任务负责人的账号。 |
+| 技能工作室 | 安装或编写[共享技能](https://docs.paperclip.ing/guides/org/skills/)，测试已保存的输入、查看结果和恢复版本。 |
+| 定时例程 | 按计划或通过 API、Webhook 触发[周期性工作](https://docs.paperclip.ing/guides/projects-workflow/routines/)，每次执行都有任务、负责人和历史记录。 |
+| 交付物与反馈 | 查看智能体生成的[文件和文档](https://docs.paperclip.ing/guides/day-to-day/artifacts/)，预览支持的格式并对文档段落留言。 |
+| 现成团队 | 预览并安装带有角色、技能、项目和例程的[团队模板](https://docs.paperclip.ing/guides/org/team-catalog/)，自行选择运行工具。 |
 
-<table>
-<tr>
-<td align="center" width="33%">
-<h3>🔌 Bring Your Own Agent</h3>
-Any agent, any runtime, one org chart. If it can receive a heartbeat, it's hired.
-</td>
-<td align="center" width="33%">
-<h3>🎯 Goal Alignment</h3>
-Link tasks and projects to your organization goals. Agents receive the goal context behind their work.
-</td>
-<td align="center" width="33%">
-<h3>💓 Heartbeats</h3>
-Agents wake for assigned work, follow-up messages, or configured schedules. Delegation flows up and down the org chart.
-</td>
-</tr>
-<tr>
-<td align="center">
-<h3>💰 Cost Control</h3>
-Company, agent, and project <a href="https://docs.paperclip.ing/guides/day-to-day/costs/">budgets</a>. Track reported spend, get threshold alerts, and pause work at configured limits.
-</td>
-<td align="center">
-<h3>🏢 Multi-Organization</h3>
-One deployment, many organizations. Separate tasks, agents, permissions, and activity histories for each.
-</td>
-<td align="center">
-<h3>🎫 Task Threads</h3>
-Keep conversations, plans, blockers, files, and run history attached to the work. Assign tasks to agents or people.
-</td>
-</tr>
-<tr>
-<td align="center">
-<h3>🛡️ Governance</h3>
-Configure <a href="https://docs.paperclip.ing/guides/day-to-day/approvals/">review and approval stages</a>, approve hires, and pause, reassign, or stop work when needed.
-</td>
-<td align="center">
-<h3>📊 Org Chart</h3>
-Hierarchies, roles, reporting lines. Your agents have a boss, a title, and a job description.
-</td>
-<td align="center">
-<h3>📱 Mobile Ready</h3>
-Monitor and manage your autonomous businesses from anywhere.
-</td>
-</tr>
-<tr>
-<td align="center">
-<h3>🔗 Apps & Connections</h3>
-<a href="https://docs.paperclip.ing/connectors/">Connect services</a> such as GitHub, Notion, and Railway, or your own MCP server. Set gateway actions to Allowed, Ask first, or Off.
-</td>
-<td align="center">
-<h3>👥 Shared Agents, Personal Accounts</h3>
-Choose <a href="https://docs.paperclip.ing/connectors/access-model/">who can use a connection and which agents can access it</a>. Managed GitHub operations can use the account of the person directing the work.
-</td>
-<td align="center">
-<h3>🧠 Skills & Skill Studio</h3>
-Install or write <a href="https://docs.paperclip.ing/guides/org/skills/">shared skills</a>, test them with saved inputs, inspect results, and restore earlier versions.
-</td>
-</tr>
-<tr>
-<td align="center">
-<h3>📅 Scheduled Routines</h3>
-Run <a href="https://docs.paperclip.ing/guides/projects-workflow/routines/">recurring work</a> on a schedule or trigger it through an API or webhook. Each run has a task, an owner, and a history.
-</td>
-<td align="center">
-<h3>📎 Artifacts & Feedback</h3>
-Find the <a href="https://docs.paperclip.ing/guides/day-to-day/artifacts/">files and documents agents produce</a>. Preview supported formats and leave comments on specific passages in documents.
-</td>
-<td align="center">
-<h3>📦 Ready-Made Teams</h3>
-Preview and install <a href="https://docs.paperclip.ing/guides/org/team-catalog/">teams</a> with roles, skills, projects, and routines. Choose their runtimes and make the setup your own.
-</td>
-</tr>
-</table>
+启用实验性的**智能体聊天**与**聊天和邮件连接器**后，可在 Paperclip 或已配置的 Slack、Discord、Telegram、AgentMail 等服务中与智能体对话。
 
-Experimental **Agent Chat** and **chat/email connectors** add conversations with agents in Paperclip and through configured services such as Slack, Discord, Telegram, and AgentMail. Enable the relevant instance settings to try them.
+## Paperclip 如何协调工作
 
-<br/>
+单一负责人和执行锁可防止多次运行抢占同一任务。任务、评论和文档集中保存，支持会话恢复的适配器可在后续运行中接续工作。智能体执行时加载技能与项目背景，并能沿任务与项目的关联追溯到公司目标。审批按配置执行，配置变更保留历史版本并支持回滚。人的连接访问权限、智能体使用资格和具体操作权限可分别设置。
 
-## Problems Paperclip solves
+Paperclip 支持从一个智能体起步，逐步增加共享技能、委派和审核。代码开发、PR 审查、研究、运营和内容制作都可以纳入同一套任务流程。
 
-| Without Paperclip                                                                                                                     | With Paperclip                                                                                                                         |
-| ------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| ❌ You have 20 Claude Code tabs open and can't track which one does what. On reboot you lose everything.                              | ✅ Tasks are ticket-based, conversations are threaded, sessions persist across reboots.                                                |
-| ❌ You manually gather context from several places to remind your bot what you're actually doing.                                     | ✅ Context flows from the task up through the project and company goals — your agent always knows what to do and why.                  |
-| ❌ Folders of agent configs are disorganized and you're re-inventing task management, communication, and coordination between agents. | ✅ Paperclip gives you org charts, ticketing, delegation, and governance out of the box — so you run a company, not a pile of scripts. |
-| ❌ Runaway loops waste hundreds of dollars of tokens and max your quota before you even know what happened.                           | ✅ Spend tracking, budget alerts, and automatic pauses help you control the cost of ongoing work.                                       |
-| ❌ You have recurring jobs (customer support, social, reports) and have to remember to manually kick them off.                        | ✅ Routines create assigned tasks on a schedule, with outputs and run history you can inspect.                                         |
-| ❌ You have an idea, you have to find your repo, fire up Claude Code, keep a tab open, and babysit it.                                | ✅ Add a task in Paperclip. Your coding agent works on it until it's done. Management reviews their work.                              |
+## 系统组成
 
-<br/>
+| 子系统 | 说明 |
+| --- | --- |
+| 身份与访问 | 支持受信任本地和身份验证两种部署模式，管理用户角色、权限、智能体 API 密钥、短期运行令牌、公司成员和邀请。 |
+| 组织架构与智能体 | 管理角色、职位、汇报关系、权限和预算。通过 CLI、HTTP/Webhook 和外部插件接入智能体。 |
+| 任务系统 | 关联公司、项目、目标和父任务，管理认领、阻塞依赖、评论、文档、附件、交付物、标签和收件箱状态。 |
+| 心跳执行 | 数据库队列合并唤醒请求，检查预算、选择工作区、注入密钥、加载技能并调用适配器。保存日志、用量和会话状态，并在需要时请求人工介入。 |
+| 工作区与运行环境 | 管理项目仓库、独立工作区、开发服务器和预览地址。沙箱能力取决于配置的环境和适配器。 |
+| 治理与审批 | 跟踪董事会审批、执行阶段和预算暂停，支持暂停、恢复和终止智能体。 |
+| 预算与成本 | 按公司、智能体、项目、目标、任务、提供商和模型记录用量。限制依据已记录支出，用量上报和进行中的工作可能使暂停延后。 |
+| 例程与计划 | 支持 cron、Webhook 和 API 触发，以及并发和补跑策略。每次执行创建可追踪的任务并唤醒负责人。 |
+| [插件](https://docs.paperclip.ing/administration/plugins/) | 实例级插件可独立运行，在授权范围内使用主机服务、调度作业、提供工具和扩展界面。 |
+| 密钥与存储 | 加密保存公司和个人密钥，通过引用为获准的工作提供凭据。附件和交付物可保存在本地或兼容 S3 的存储中。 |
+| 活动与事件 | 持久记录操作、运行状态、成本、审批、评论和交付物，便于审计。 |
+| [组织导入与导出](https://docs.paperclip.ing/guides/power/export-import/) | 可附带智能体、技能、项目、例程、任务和附件。导出会省略引用的密钥值。分享前检查明文环境变量和本地路径。恢复整个实例应使用备份。 |
 
-## Why Paperclip is special
+## 快速开始
 
-Paperclip handles the hard orchestration details correctly.
+安装或升级 LD 中文发行包请参阅[简体中文界面](#简体中文界面)。下面的 npm 命令和源码示例适用于上游 Paperclip。Paperclip 支持自托管，无需 Paperclip 账号。首次设置智能体可参考[快速入门指南](https://docs.paperclip.ing/guides/getting-started/five-minute-path/)。
 
-|                                   |                                                                                                               |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| **Atomic task checkout.**         | A single assignee and execution locks prevent competing runs from claiming the same task.                    |
-| **Persistent work context.**      | Tasks, comments, and documents stay in Paperclip. Supporting adapters resume saved sessions across runs.       |
-| **Runtime skill injection.**      | Agents can learn Paperclip workflows and project context at runtime, without retraining.                      |
-| **Governance with rollback.**     | Approval gates are enforced, config changes are revisioned, and bad changes can be rolled back safely.        |
-| **Accountable connections.**      | Human access, agent eligibility, and gateway action permissions are separate controls. Approve a call once or save a revocable rule. |
-| **Goal-aware execution.**         | Linked tasks and projects carry goal ancestry so agents see the "why," not just a title.                      |
-| **Portable company templates.**   | Export/import orgs, agents, and skills with secret scrubbing and collision handling.                          |
-| **Organization boundaries.**      | Company-scoped access checks keep each organization's work, agents, and activity separate within one deployment. |
+### 让智能体安装
 
-<br/>
+把[安装指南](https://docs.paperclip.ing/reference/cli/installation/)发给你的智能体。
 
-## What's Under the Hood
+### 自行安装
 
-Paperclip is a full control plane, not a wrapper. Before you build any of this yourself, know that it already exists:
-
-```
-┌──────────────────────────────────────────────────────────────┐
-│                       PAPERCLIP SERVER                       │
-│                                                              │
-│  ┌───────────┐  ┌───────────┐  ┌───────────┐  ┌───────────┐  │
-│  │Identity & │  │  Work &   │  │ Heartbeat │  │Governance │  │
-│  │  Access   │  │   Tasks   │  │ Execution │  │& Approvals│  │
-│  └───────────┘  └───────────┘  └───────────┘  └───────────┘  │
-│                                                              │
-│  ┌───────────┐  ┌───────────┐  ┌───────────┐  ┌───────────┐  │
-│  │ Org Chart │  │Workspaces │  │  Plugins  │  │  Budget   │  │
-│  │ & Agents  │  │ & Runtime │  │           │  │ & Costs   │  │
-│  └───────────┘  └───────────┘  └───────────┘  └───────────┘  │
-│                                                              │
-│  ┌───────────┐  ┌───────────┐  ┌───────────┐  ┌───────────┐  │
-│  │ Routines  │  │ Secrets & │  │ Activity  │  │  Company  │  │
-│  │& Schedules│  │  Storage  │  │ & Events  │  │Portability│  │
-│  └───────────┘  └───────────┘  └───────────┘  └───────────┘  │
-└──────────────────────────────────────────────────────────────┘
-         ▲              ▲              ▲              ▲
-   ┌─────┴─────┐  ┌─────┴─────┐  ┌─────┴─────┐  ┌─────┴─────┐
-   │  Claude   │  │   Codex   │  │   CLI     │  │ HTTP/web  │
-   │   Code    │  │           │  │  agents   │  │   bots    │
-   └───────────┘  └───────────┘  └───────────┘  └───────────┘
-```
-
-### The Systems
-
-<table>
-<tr>
-<td width="50%">
-
-**Identity & Access** — Two deployment modes (trusted local or authenticated), human roles and permissions, agent API keys, short-lived run JWTs, company memberships, and invite flows. Responsible-user attribution follows work through delegation and supported managed connections.
-
-</td>
-<td width="50%">
-
-**Org Chart & Agents** — Agents have roles, titles, reporting lines, permissions, and budgets. Adapter examples match the diagram: Claude Code, Codex, CLI agents such as Cursor/Gemini/bash, HTTP/webhook bots such as OpenClaw, and external adapter plugins. If it can receive a heartbeat, it's hired.
-
-</td>
-</tr>
-<tr>
-<td>
-
-**Work & Task System** — Issues carry company/project/goal/parent links, atomic checkout with execution locks, first-class blocker dependencies, comments, documents, attachments, work products, labels, and inbox state. Search across work, review document revisions, and leave anchored feedback.
-
-</td>
-<td>
-
-**Heartbeat Execution** — DB-backed wakeup queue with coalescing, budget checks, workspace resolution, secret injection, skill loading, and adapter invocation. Runs produce logs, usage records, and adapter-specific session state. Bounded recovery handles supported failures and surfaces cases that need human action.
-
-</td>
-</tr>
-<tr>
-<td>
-
-**Workspaces & Runtime** — Project repositories and workspaces, optional isolated execution workspaces (git worktrees, operator branches), and runtime services (dev servers, preview URLs). Sandbox providers extend execution beyond the local host; availability depends on the configured environment and adapter.
-
-</td>
-<td>
-
-**Governance & Approvals** — Board approval workflows, execution policies with review/approval stages, decision tracking, budget hard-stops, and agent pause/resume/terminate. Configured task reviews govern completion; connection action approvals govern calls through the tool gateway.
-
-</td>
-</tr>
-<tr>
-<td>
-
-**Budget & Cost Control** — Token and cost tracking by company, agent, project, goal, issue, provider, and model. Scoped budget policies with warning thresholds and hard stops. Enforcement uses recorded spend; usage reporting and in-flight work can delay a stop.
-
-</td>
-<td>
-
-**Routines & Schedules** — Recurring tasks with cron, webhook, and API triggers. Concurrency and catch-up policies. Each routine execution creates a tracked issue and wakes the assigned agent — no manual kick-offs needed.
-
-</td>
-</tr>
-<tr>
-<td>
-
-**[Plugins](https://docs.paperclip.ing/administration/plugins/)** — Instance-wide plugin system with out-of-process workers, capability-gated host services, job scheduling, tool exposure, and UI contributions. Extend Paperclip without forking it.
-
-</td>
-<td>
-
-**Secrets & Storage** — Company secrets and per-person secret values, encrypted credential storage, local or S3-compatible file storage, attachments, and work products. Secret references supply credentials to authorized runs without copying values into ordinary agent configuration.
-
-</td>
-</tr>
-<tr>
-<td>
-
-**Activity & Events** — Mutating actions, heartbeat state changes, cost events, approvals, comments, and work products are recorded as durable activity so operators can audit what happened and why.
-
-</td>
-<td>
-
-**[Company Portability](https://docs.paperclip.ing/guides/power/export-import/)** — Preview, export, and import organization packages with agents, skills, and optional projects, routines, tasks, and attachments. Referenced secret values are omitted; review packages before sharing because plain environment values and local paths can remain. Packages share an operating setup; full-instance recovery uses backups.
-
-</td>
-</tr>
-</table>
-
-<br/>
-
-## What Paperclip is not
-
-|                              |                                                                                                                      |
-| ---------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| **Not just a chatbot.**      | Conversations stay attached to tasks, plans, decisions, and outputs. Experimental Agent Chat can hand work off to assigned tasks.    |
-| **Not an agent framework.**  | We don't tell you how to build agents. We tell you how to run a company made of them.                                |
-| **Not just a workflow builder.** | Routines operate within an organization, with roles, goals, budgets, and governance.                  |
-| **Not a prompt manager.**    | Agents bring their own prompts, models, and runtimes. Paperclip manages the organization they work in.               |
-| **Not limited to one agent.** | Start with one agent and grow into a team with shared skills, delegation, and review.                                              |
-| **Not only for code review.** | Coding and PR review fit alongside research, operations, content, and other work.                                                  |
-
-<br/>
-
-## 简体中文界面
-
-本 fork 整合了上游 [简体中文 PR #11251](https://github.com/paperclipai/paperclip/pull/11251)。首次进入时会根据浏览器语言选择中文或英文。登录页、首次设置向导和账户菜单都可以切换语言，选择保存在当前浏览器。
-
-Linux 原生 managed npm 部署可使用 [LD3 中文正式发行包](https://github.com/LastDreamTeam/paperclip_LDVersion/releases/tag/ld-2026.1202.0-zh.3)。它修复了 Debian 12 x86-64 上 Dot Runner 无法启动和本地 Codex ACP 误选旧 CLI 的问题。新机安装、从官方 `2026.1117.0`、`2026.1202.0` 或 LD1/LD2 升级，以及回滚步骤见[原生部署指南](https://github.com/LastDreamTeam/paperclip_LDVersion/blob/ld-2026.1202.0-zh.3/scripts/zh-native/UPGRADE.zh-CN.md)。
-
-原生 npm 部署需要搭配相同后端版本的中文前端。官方稳定版 `2026.1202.0` 对应分支 [ld-zh-stable-20261202](https://github.com/LastDreamTeam/paperclip_LDVersion/tree/ld-zh-stable-20261202)。本次 `master` 的后端基线为 `4363be606`，对应官方 `2026.1203.0-canary.883400`。从源码构建界面或维护翻译请参阅 [UI 本地化说明](ui/src/i18n/README.md)。
-
-## Quickstart
-
-Open source. Self-hosted. No Paperclip account required. Follow the [guided quickstart](https://docs.paperclip.ing/guides/getting-started/five-minute-path/) to set up your first agent.
-
-### Just ask your agent to install Paperclip
-
-Share the [installation guide](https://docs.paperclip.ing/reference/cli/installation/) with your agent.
-
-### Or install it yourself
-
-With **Node.js 24.11 or newer** installed:
+安装 **Node.js 24.11 或更新版本**后运行以下命令。
 
 ```bash
 npx paperclipai@latest onboard --yes
 ```
 
-The CLI runs from npm's cache; your instance configuration and data persist locally.
+CLI 从 npm 缓存运行，实例配置和数据保存在本机。[安装指南](https://docs.paperclip.ing/reference/cli/installation/)涵盖托管安装、固定版本、Canary 版本、指定 Git 引用、升级、回滚、服务管理和卸载。
 
-See the [installation guide](https://docs.paperclip.ing/reference/cli/installation/) for managed installs, pinned versions, canary and git-ref installs, updates, rollback, service management, and uninstalling.
-
-For an isolated manual test instance that is already initialized with a CEO
-agent, use `test-drive`. It stays in the foreground, never installs a service
-or creates a first task, and opens the browser only after setup succeeds:
+如需独立的试用实例，可用 `test-drive` 初始化一个 CEO 智能体。它在前台运行，初始化成功后打开浏览器，无需安装服务，也不会创建首个任务。
 
 ```bash
 ANTHROPIC_API_KEY=... npx paperclipai test-drive
@@ -383,40 +174,29 @@ OPENROUTER_API_KEY=... npx paperclipai test-drive \
   --model openrouter/anthropic/claude-sonnet-4.5
 ```
 
-Each run without `--data-dir` gets a unique, retained temporary directory; its
-absolute path is printed at startup. Pass `--data-dir` to reuse one, or
-`--no-browser` to leave the initialized instance unopened. When invoked from a
-linked Git worktree, `test-drive` also enables task execution in that worktree.
-See the [test-drive guide](https://docs.paperclip.ing/reference/cli/test-drive/) for credential and
-reuse behavior.
+省略 `--data-dir` 时，每次运行创建并保留一个独立临时目录，启动时会显示绝对路径。可用 `--data-dir` 复用目录，用 `--no-browser` 跳过自动打开浏览器。在关联的 Git 工作树中运行时，会启用该工作树中的任务执行。详见 [test-drive 指南](https://docs.paperclip.ing/reference/cli/test-drive/)。
 
-> **Troubleshooting: private npm registry `.npmrc`**
+> **排查私有 npm 仓库配置**
 >
-> If this fails with an `E404` for `paperclipai` (or similar) and you use a private npm registry (for example GitHub Packages) via a global `~/.npmrc`, `npx` may be resolving `paperclipai` against that private registry instead of the public npm registry.
->
-> Diagnostic:
+> 如果全局 `~/.npmrc` 指向私有仓库，安装时出现 `E404`，先查看 npm 仓库设置，再试用公共仓库执行安装。
 >
 > ```bash
 > npm config get registry
 > ```
 >
-> Workaround (cross-platform; force the public npm registry for this command):
->
 > ```bash
 > npx --registry https://registry.npmjs.org paperclipai@latest onboard --yes
 > ```
 
-That quickstart path now defaults to trusted local loopback mode for the fastest first run. To start in authenticated/private mode instead, choose a bind preset explicitly:
+快速安装默认采用仅监听本机回环地址的受信任模式。需要身份验证并通过局域网或 Tailscale 访问时，可显式选择绑定方式。
 
 ```bash
 npx paperclipai@latest onboard --yes --bind lan
-# or:
+# 或使用 Tailscale
 npx paperclipai@latest onboard --yes --bind tailnet
 ```
 
-If you already have Paperclip configured, rerunning `onboard` keeps the existing config in place. Use `npx paperclipai configure` to edit settings.
-
-Or manually:
+再次运行 `onboard` 会保留已有配置。使用 `npx paperclipai configure` 修改设置。也可以从上游源码手动启动。
 
 ```bash
 git clone https://github.com/paperclipai/paperclip.git
@@ -425,177 +205,99 @@ pnpm install
 pnpm dev
 ```
 
-This starts the UI and API at `http://localhost:3100`. An embedded PostgreSQL database is created automatically — no setup required.
+界面和 API 位于 `http://localhost:3100`，嵌入式 PostgreSQL 会自动创建。源码开发需要 Node.js 24.11+ 和 pnpm 9.15+。本地 Claude 和 Codex 订阅登录还需要 Python 3 和相应 CLI。Docker 镜像已包含这些依赖。
 
-> **Requirements:** Node.js 24.11+, pnpm 9.15+
+源码开发默认会构建原生 Paperclip Runner。请安装 Rust 工具链，或将 `PAPERCLIP_RUNNER_BINARY` 指向兼容的预构建 Runner。
 
-Local Claude and Codex subscription sign-in also needs Python 3 and the
-corresponding provider CLI on the Paperclip host. The Docker image includes them.
+## 常见问题
 
-Source development also builds the native Paperclip Runner when enabled (the self-hosted default). Install a Rust toolchain, or set `PAPERCLIP_RUNNER_BINARY` to a compatible prebuilt runner.
+**项目由谁维护？** 上游由 [Paperclip 团队](https://paperclip.ing)维护。LD 中文版的发行与部署入口见页首。
 
-<br/>
+**生产环境怎么部署？** 本地模式使用嵌入式 PostgreSQL 和本机文件存储。生产环境可连接独立的 PostgreSQL，通过 Tailscale 等私有网络使用身份验证模式，或用 Docker 部署持久化服务。详见[部署模式](https://docs.paperclip.ing/reference/deploy/deployment-modes/)和 [Docker 指南](https://docs.paperclip.ing/reference/deploy/docker/)。
 
-## FAQ
+**可以运行多个公司吗？** 可以。单个实例支持多个组织，各自隔离数据和访问权限。
 
-**Q: Is this project maintained or just slop?**
+**怎样配合 OpenClaw 或 Claude Code？** 智能体负责执行任务，Paperclip 管理组织架构、目标、任务认领、会话、成本和审批。路线图包含接入第三方工单系统的计划。
 
-**A:** Paperclip is maintained by the [Paperclip team](https://paperclip.ing). We've merged [over 2,700 pull requests](https://github.com/paperclipai/paperclip/pulls?q=is%3Apr+is%3Amerged).
+**智能体持续运行吗？** 已分配任务和后续消息会唤醒智能体。可配置定时心跳，例程也可按计划创建任务。可以接入外部运行的 OpenClaw。仅在消息中提及智能体不会分配任务或唤醒它。
 
-<br/>
-
-**Q: What does a typical setup look like?**
-
-**A:** Locally, a single Node.js process manages an embedded Postgres and local file storage. For production, point it at your own Postgres and deploy however you like. Configure projects, agents, and goals — the agents take care of the rest.
-
-For remote access, use authenticated mode with a private-network bind such as Tailscale, or deploy the persistent server with Docker. See [deployment modes](https://docs.paperclip.ing/reference/deploy/deployment-modes/) and the [Docker guide](https://docs.paperclip.ing/reference/deploy/docker/).
-
-<br/>
-
-**Q: Can I run multiple companies?**
-
-**A:** Yes. A single deployment can host multiple organizations with company-scoped data and access checks.
-
-<br/>
-
-**Q: How is Paperclip different from agents like OpenClaw or Claude Code?**
-
-**A:** Paperclip _uses_ those agents. It orchestrates them into a company — with org charts, budgets, goals, governance, and accountability.
-
-<br/>
-
-**Q: Why should I use Paperclip instead of just pointing my OpenClaw to Asana or Trello?**
-
-**A:** Agent orchestration has subtleties in how you coordinate who has work checked out, how to maintain sessions, monitoring costs, establishing governance - Paperclip does this for you.
-
-(Bring-your-own-ticket-system is on the Roadmap)
-
-<br/>
-
-**Q: Do agents run continuously?**
-
-**A:** Agents wake for assigned work and follow-up messages. Optional timer heartbeats let them check for work periodically; routines create recurring tasks on their own schedules. You can also connect externally running agents such as OpenClaw. A mention alone does not assign work or wake another agent.
-
-<br/>
-
-## Development
+## 开发
 
 ```bash
-pnpm dev              # Full dev (API + UI, watch mode)
-pnpm dev:once         # Full dev without file watching
-pnpm dev:server       # Server only
-pnpm dev:mobile       # Serve prebuilt UI on :3101 for phones/tablets (proxies /api → :3100)
-pnpm dev:both         # Run `pnpm dev` and `pnpm dev:mobile` together
-pnpm build            # Build all
-pnpm typecheck        # Type checking
-pnpm test             # Cheap default test run (Vitest only)
-pnpm test:watch       # Vitest watch mode
-pnpm test:e2e         # Playwright browser suite
-pnpm db:generate      # Generate DB migration
-pnpm db:migrate       # Apply migrations
+pnpm dev
+pnpm dev:once
+pnpm dev:server
+pnpm dev:mobile
+pnpm dev:both
+pnpm build
+pnpm typecheck
+pnpm test
+pnpm test:watch
+pnpm test:e2e
+pnpm db:generate
+pnpm db:migrate
 ```
 
-`pnpm test` does not run Playwright. Browser suites stay separate and are typically run only when working on those flows or in CI.
+`pnpm dev` 启动 API 和 UI，`pnpm dev:mobile` 在 3101 端口提供预构建界面，并将 API 请求转发到 3100 端口。`pnpm test` 运行 Vitest，浏览器测试可单独用 `pnpm test:e2e` 运行。完整说明见[开发指南](doc/DEVELOPING.md)。
 
-See [doc/DEVELOPING.md](doc/DEVELOPING.md) for the full development guide.
+## 路线图
 
-<br/>
+- ✅ 插件、OpenClaw 智能体、组织导入导出（companies.sh）、AGENTS.md 配置、技能管理、技能工作室与技能商店。
+- ✅ 定时例程、预算、审批、多用户、云沙箱智能体、交付物、规划模式与版本化计划。
+- ✅ 完成条件与自动恢复、MCP 工具网关、密钥管理、活动归因、智能体评估、应用连接。
+- ✅ 个人和共享 AI 账号、共享智能体使用个人 GitHub 身份、技能历史与恢复、文档评论与修订、全公司搜索、多模型与多运行工具。
+- 🟡 记忆与知识、智能体聊天、云部署。
+- ⚪ MAXIMIZER MODE、工作队列、自组织、组织自动学习、桌面客户端、接入 Asana / Linear / Jira 等工单系统。
 
-## Roadmap
+详见[完整路线图](ROADMAP.md)。
 
-- ✅ Plugin system (e.g. add a knowledge base, custom tracing, queues, etc)
-- ✅ Get OpenClaw / claw-style agent employees
-- ✅ companies.sh - import and export entire organizations
-- ✅ Easy AGENTS.md configurations
-- ✅ Skills Manager, Skill Studio & Skills Store
-- ✅ Scheduled Routines
-- ✅ Better Budgeting
-- ✅ Agent Reviews and Approvals
-- ✅ Multiple Human Users
-- ✅ Cloud / Sandbox agents (e2b, Cloudflare, Daytona, Modal, Novita, boxd, self-hosted Kubernetes)
-- ✅ Artifacts & Work Products
-- ✅ Deep Planning (planning mode, revisioned plans, plan approvals)
-- ✅ Enforced Outcomes (watchdogs, recovery actions, review gates)
-- ✅ MCP Tool Gateway & Apps (governed tool access)
-- ✅ Secrets Manager with per-agent access
-- ✅ Activity log & action attribution
-- ✅ Self-healing runs & automatic recovery
-- ✅ Agent evals & feedback
-- ✅ Connected Apps
-- ✅ Personal & Shared AI Accounts
-- ✅ Shared Agents Use Personal GitHub Identities
-- ✅ Skill Version History & Restore
-- ✅ Document Comments & Revision History
-- ✅ Company-Wide Search
-- ✅ Multi-Model & Multi-Harness Teams
-- 🟡 Memory / Knowledge
-- ⚪ MAXIMIZER MODE
-- ⚪ Work Queues
-- ⚪ Self-Organization
-- ⚪ Automatic Organizational Learning
-- 🟡 Agent Chat
-- 🟡 Cloud deployments
-- ⚪ Desktop App
-- ⚪ Bring-your-own-ticket-system (Asana / Linear / Jira as on-ramps)
+## 社区插件
 
-This is the short roadmap preview. See the full roadmap in [ROADMAP.md](ROADMAP.md).
+在 [awesome-paperclip](https://github.com/gsxdsm/awesome-paperclip) 查找社区插件和资源。
 
-<br/>
+## 可观测性
 
-## Community & Plugins
+服务端可通过 `OTEL_EXPORTER_OTLP_ENDPOINT` 启用 OpenTelemetry 自动追踪。用 `OTEL_EXPORTER_OTLP_PROTOCOL` 选择 `grpc`、`http/protobuf` 或 `http/json`。服务端已依赖 `@opentelemetry/api`，SDK、自动插桩和导出器按需安装。详见[可观测性文档](doc/observability.md)。
 
-Find Plugins and more at [awesome-paperclip](https://github.com/gsxdsm/awesome-paperclip)
+Sentry 可分别为浏览器和服务端启用，对应变量为 `SENTRY_DSN_FRONTEND` 和 `SENTRY_DSN_BACKEND`，旧变量 `SENTRY_DSN` 仍可作为后备值。服务端可选用 `@sentry/node@10.71.0`，浏览器使用相同版本的 `@sentry/browser`。安装方式、隐私设置和默认采集范围见 [Sentry 错误监控](doc/observability.md#sentry-error-monitoring)。
 
-## Observability
+## 使用情况遥测
 
-Paperclip ships with opt-in OpenTelemetry auto-instrumentation for the server (traces only). It activates when `OTEL_EXPORTER_OTLP_ENDPOINT` is set and supports `grpc`, `http/protobuf`, and `http/json` via the standard `OTEL_EXPORTER_OTLP_PROTOCOL` env var. `@opentelemetry/api` is a normal server dependency; the SDK, auto-instrumentation, and exporter packages are optional peer dependencies — install them only if you want tracing. See [doc/observability.md](doc/observability.md) for install commands and the full env-var reference.
+Paperclip 收集匿名使用数据以改进产品。采集范围排除个人信息、任务内容、提示词、文件路径和密钥。私有仓库标识会在发送前用每次安装独有的盐值进行哈希处理。
 
-Paperclip also ships with opt-in Sentry error monitoring for the server and the browser. Set `SENTRY_DSN_FRONTEND` to activate it for the browser and `SENTRY_DSN_BACKEND` to activate it for the server — each variable is optional, and the legacy `SENTRY_DSN` variable still works as a fallback for either component. The supported server SDK version is `@sentry/node@10.71.0`; it is an optional peer dependency for the server, so install it only if you want error monitoring. The browser SDK, `@sentry/browser`, is pinned to the same exact version. See [doc/observability.md](doc/observability.md#sentry-error-monitoring) for the install command, the privacy settings, and the full default capture set.
+修改遥测事件请遵循[遥测数据契约](packages/shared/src/telemetry/README.md)。新增尚未纳入契约的第一方事件请参考[遥测工作流程](doc/TELEMETRY_WORKFLOW.md)。
 
-## Telemetry
+遥测默认开启，可通过以下任一方式关闭。
 
-Paperclip collects anonymous usage telemetry to help us understand how the product is used and improve it. No personal information, issue content, prompts, file paths, or secrets are ever collected. Private repository references are hashed with a per-install salt before being sent.
+| 方式 | 设置 |
+| --- | --- |
+| 环境变量 | `PAPERCLIP_TELEMETRY_DISABLED=1` |
+| 通用约定 | `DO_NOT_TRACK=1` |
+| CI 环境 | `CI=true` 时自动关闭 |
+| 配置文件 | 设置 `telemetry.enabled: false` |
 
-Contributors changing emitted telemetry events should follow the [Telemetry Data Contract](packages/shared/src/telemetry/README.md).
-For proposed first-party events that are not in the generated contract yet, follow [Telemetry Workflow](doc/TELEMETRY_WORKFLOW.md).
+## 参与贡献
 
-Telemetry is **enabled by default** and can be disabled with any of the following:
+欢迎贡献，详见[贡献指南](CONTRIBUTING.md)。上游团队也在[招聘](https://paperclip.ing/about/#careers)。
 
-| Method               | How                                                     |
-| -------------------- | ------------------------------------------------------- |
-| Environment variable | `PAPERCLIP_TELEMETRY_DISABLED=1`                        |
-| Standard convention  | `DO_NOT_TRACK=1`                                        |
-| CI environments      | Automatically disabled when `CI=true`                   |
-| Config file          | Set `telemetry.enabled: false` in your Paperclip config |
+## 社区
 
-## Contributing
+- [Discord](https://discord.gg/paperclipai) — 加入社区。
+- [Twitter / X](https://x.com/papercliping) — 关注更新和公告。
+- [上游 GitHub Issues](https://github.com/paperclipai/paperclip/issues) — 提交问题和功能请求。
+- [上游 GitHub Discussions](https://github.com/paperclipai/paperclip/discussions) — 交流想法和提案。
 
-We welcome contributions. See the [contributing guide](CONTRIBUTING.md) for details.
-
-**[We're hiring](https://paperclip.ing/about/#careers)**
-
-<br/>
-
-## Community
-
-- [Discord](https://discord.gg/paperclipai) — Join the community
-- [Twitter / X](https://x.com/papercliping) — Follow updates and announcements
-- [GitHub Issues](https://github.com/paperclipai/paperclip/issues) — bugs and feature requests
-- [GitHub Discussions](https://github.com/paperclipai/paperclip/discussions) — ideas and RFC
-
-<br/>
-
-## License
+## 许可证
 
 MIT &copy; 2026 [Paperclip Labs, Inc](https://paperclip.ing)
 
-## Star History
+## 上游星标历史
 
 <a href="https://www.star-history.com/?repos=paperclipai%2Fpaperclip&type=date&legend=top-left">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=paperclipai/paperclip&type=date&theme=dark&legend=top-left&sealed_token=hFjuwFq41bQD5cevvXVv5cTru2swWRZujwJYKlHhtBh6n0H5-VvJZW2SAlcQKB8u4KxhyEB9JqFg1yccJ8WLv9wPBcoWpWcak4gx0MYTWu_pOs2jKOaDluH7KsLeTKt6DHGkHiN3LsqV9s--MTDQcC6Xl7zV51W0-YezQXo-pVPgoFDFAGf2CY5fiP5Q" />
     <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=paperclipai/paperclip&type=date&legend=top-left&sealed_token=hFjuwFq41bQD5cevvXVv5cTru2swWRZujwJYKlHhtBh6n0H5-VvJZW2SAlcQKB8u4KxhyEB9JqFg1yccJ8WLv9wPBcoWpWcak4gx0MYTWu_pOs2jKOaDluH7KsLeTKt6DHGkHiN3LsqV9s--MTDQcC6Xl7zV51W0-YezQXo-pVPgoFDFAGf2CY5fiP5Q" />
-    <img src="https://api.star-history.com/chart?repos=paperclipai/paperclip&type=date&legend=top-left&sealed_token=hFjuwFq41bQD5cevvXVv5cTru2swWRZujwJYKlHhtBh6n0H5-VvJZW2SAlcQKB8u4KxhyEB9JqFg1yccJ8WLv9wPBcoWpWcak4gx0MYTWu_pOs2jKOaDluH7KsLeTKt6DHGkHiN3LsqV9s--MTDQcC6Xl7zV51W0-YezQXo-pVPgoFDFAGf2CY5fiP5Q" alt="Star History Chart" />
+    <img src="https://api.star-history.com/chart?repos=paperclipai/paperclip&type=date&legend=top-left&sealed_token=hFjuwFq41bQD5cevvXVv5cTru2swWRZujwJYKlHhtBh6n0H5-VvJZW2SAlcQKB8u4KxhyEB9JqFg1yccJ8WLv9wPBcoWpWcak4gx0MYTWu_pOs2jKOaDluH7KsLeTKt6DHGkHiN3LsqV9s--MTDQcC6Xl7zV51W0-YezQXo-pVPgoFDFAGf2CY5fiP5Q" alt="上游星标历史图" />
   </picture>
 </a>
 
@@ -604,5 +306,5 @@ MIT &copy; 2026 [Paperclip Labs, Inc](https://paperclip.ing)
 ---
 
 <p align="center">
-  <sub>Open source under MIT. Built for people who want to get work done, not babysit agents.</sub>
+  <sub>采用 MIT 许可证开源，帮助团队完成工作。</sub>
 </p>
