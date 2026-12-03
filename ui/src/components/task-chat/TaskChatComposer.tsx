@@ -1,3 +1,4 @@
+import { translateUiLiteral, useUiLiteralLocale } from "@/i18n/LegacyLiteralLocalizer";
 import { createUuid } from "@/lib/uuid";
 import { useCurrentAccountGuard } from "@/hooks/useAccountBoundMutation";
 import { ComposerFileDropTarget } from "./ComposerFileDropTarget";
@@ -269,17 +270,17 @@ function AssigneeIdentityAvatar({
 /** v7 per-mode placeholder copy; `{agent}` is the pending assignee's name. */
 function modePlaceholder(mode: IssueWorkMode, agentName: string, mobile: boolean): string {
   if (mobile) {
-    if (mode === "planning") return `Plan with ${agentName}…`;
-    if (mode === "ask") return `Ask ${agentName}…`;
-    return `Work with ${agentName}`;
+    if (mode === "planning") return translateUiLiteral("Plan with {{value1}}…", [agentName]);
+    if (mode === "ask") return translateUiLiteral("Ask {{value1}}…", [agentName]);
+    return translateUiLiteral("Work with {{value1}}", [agentName]);
   }
   switch (mode) {
     case "planning":
-      return `Plan with ${agentName} — shapes the plan doc, no code changes…`;
+      return translateUiLiteral("Plan with {{value1}} — shapes the plan doc, no code changes…", [agentName]);
     case "ask":
-      return `Ask ${agentName} a question — read-only, nothing runs…`;
+      return translateUiLiteral("Ask {{value1}} a question — read-only, nothing runs…", [agentName]);
     default:
-      return `Work with ${agentName}`;
+      return translateUiLiteral("Work with {{value1}}", [agentName]);
   }
 }
 
@@ -377,6 +378,7 @@ export function TaskChatComposer({
   onRunnerGoalCommand,
   onRunnerGoalReassign,
 }: TaskChatComposerProps) {
+  useUiLiteralLocale();
   const streamlined = useStreamlinedTaskChatPresentation();
   const submitKey = useComposerSubmitKey();
   const stopControl = useComposerStop(onStop, stopPending, confirmedStoppedRunIds);
@@ -630,12 +632,11 @@ export function TaskChatComposer({
   const showSwarmHint = !creation && !queuedEdit && !conversationMode && assigneeValue.startsWith("agent:") &&
     antigravitySwarmAvailable(modelAgents?.get(assigneeValue.slice(6)), swarmSetting, pendingMode) &&
     Boolean(parseSwarmCommand(body)?.request);
-  const assigneeLabel =
-    reassignOptions?.find((o) => o.id === assigneeValue)?.label ?? "Unassigned";
-  const assigneeName =
-    assigneeLabel === "Unassigned" ? "the agent" : assigneeLabel;
+  const assignedOption = assigneeValue ? reassignOptions?.find((o) => o.id === assigneeValue) : undefined;
+  const assigneeLabel = assignedOption?.label ?? translateUiLiteral("Unassigned");
+  const assigneeName = assignedOption?.label ?? translateUiLiteral("the agent");
   const effectivePlaceholder = queuedEdit
-    ? "Edit queued message…"
+    ? translateUiLiteral("Edit queued message…")
     : (placeholder ?? modePlaceholder(pendingMode, assigneeName, mobile));
   const planCommandOption: ActionCommandOption = {
     id: "action:plan",
@@ -1663,7 +1664,7 @@ export function TaskChatComposer({
                 options={reassignOptions ?? []}
                 placeholder="Assignee"
                 mobileTitle="Select assignee"
-                noneLabel="No assignee"
+                noneLabel={translateUiLiteral("No assignee")}
                 searchPlaceholder="Search assignees…"
                 emptyMessage="No matches."
                 onChange={updatePendingAssignee}
@@ -1743,7 +1744,7 @@ export function TaskChatComposer({
                       ? "Waiting for upload to finish"
                       : uploadFailed
                         ? "Remove the failed attachment to send"
-                        : `${creation?.submitLabel ?? "Send"} (${submitKey === "mod-enter" ? "⌘/Ctrl+Enter" : "Enter"})`
+                        : `${creation?.submitLabel ?? translateUiLiteral("Send")} (${submitKey === "mod-enter" ? "⌘/Ctrl+Enter" : "Enter"})`
               }
               aria-label={
                 showStop
@@ -1754,7 +1755,7 @@ export function TaskChatComposer({
                     ? queuedEdit.stale
                       ? "Queue as new message"
                       : "Save queued message"
-                    : creation?.submitLabel ?? "Send"
+                    : creation?.submitLabel ?? translateUiLiteral("Send")
               }
               aria-busy={submitting}
               className={cn(

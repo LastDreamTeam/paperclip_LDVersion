@@ -1423,6 +1423,7 @@ export function AgentOverview({
 }) {
   const agentRef = agentRouteRef(agent);
   const { openNewIssue } = useDialogActions();
+  useTranslation();
   const taskSuggestions = [
     "Research a topic and summarize the key findings",
     "Create a step-by-step plan for a project",
@@ -1521,15 +1522,15 @@ export function AgentOverview({
           <div className="flex flex-col gap-3">
             <p className="text-sm text-muted-foreground">Start with a suggested task</p>
             <ul className="overflow-hidden rounded-lg border border-border bg-(--agent-detail-tile) divide-y divide-dashed divide-border" aria-label="Suggested tasks">
-              {taskSuggestions.map((title) => (
-                <li key={title}>
+              {taskSuggestions.map((draftTitle) => (
+                <li key={draftTitle}>
                   <button
                     type="button"
                     className="flex w-full items-center gap-3 px-4 py-4 text-left text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:bg-muted focus-visible:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-                    onClick={() => openNewIssue({ title, assigneeAgentId: agent.id })}
+                    onClick={() => openNewIssue({ title: draftTitle, assigneeAgentId: agent.id })}
                   >
                     <Paperclip className="size-4 shrink-0" aria-hidden />
-                    <span className="min-w-0 flex-1">{title}</span>
+                    <span className="min-w-0 flex-1">{translateUiLiteral(draftTitle)}</span>
                     <ChevronRight className="size-4 shrink-0" aria-hidden />
                   </button>
                 </li>

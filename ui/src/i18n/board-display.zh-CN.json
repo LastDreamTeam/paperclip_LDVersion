@@ -273,5 +273,14 @@
   "Whose decisions": "决策人",
   "needing review": "待审核",
   "{{value1}} navigation": "{{value1}}导航",
-  "{{value1}} or {{value2}}": "{{value1}} 或 {{value2}}"
+  "{{value1}} or {{value2}}": "{{value1}} 或 {{value2}}",
+  "asked to delete stored content from": "已请求删除以下来源的已存内容",
+  "cancelled sign-in for": "已取消以下连接的登录",
+  "confirmed Google access ended for": "已确认以下连接的 Google 访问权限已终止",
+  "deleted connected app content from": "已删除以下来源的已连接应用内容",
+  "deleted stored content from": "已删除以下来源的已存内容",
+  "partly deleted connected app content from": "已删除以下来源的部分已连接应用内容",
+  "started deleting stored content from": "已开始删除以下来源的已存内容",
+  "stopped trying to end Google access for": "已停止尝试终止以下连接的 Google 访问权限",
+  "This harness is not available on Paperclip Cloud": "Paperclip Cloud 暂不支持此 Harness"
 }

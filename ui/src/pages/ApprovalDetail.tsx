@@ -1,3 +1,4 @@
+import { Trans } from "react-i18next";
 import { useTranslation } from "@/i18n";
 import { describeError } from "../api/errors";
 import { AgentIdentity } from "@/components/AgentIdentity";
@@ -290,10 +291,7 @@ export function ApprovalDetail() {
           )}
           {isBudgetApproval && approval.status === "pending" && (
             <p className="text-sm text-muted-foreground">
-              {t("pages.approvalDetail.budgetStopResolve", {
-                defaultValue: "Resolve this budget stop from the budget controls on {{link}}.",
-                link: <Link to="/costs" className="underline underline-offset-2">/costs</Link>,
-              })}
+              <Trans i18nKey="pages.approvalDetail.budgetStopResolve" values={{ link: "/costs" }} components={{ costLink: <Link to="/costs" className="underline underline-offset-2" /> }} />
             </p>
           )}
           {approval.status === "pending" && (

@@ -1,3 +1,5 @@
+import { Trans } from "react-i18next";
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
 import { companyProjectsQuery } from "@/lib/company-projects-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { t, useTranslation } from "@/i18n";
@@ -618,18 +620,13 @@ export function Search() {
                   className="inline-flex items-center gap-1 rounded-full border border-border bg-muted px-2 py-0.5 hover:bg-accent/60"
                 >
                   <span className="font-mono text-(length:--text-micro)">{suggestion.token}</span>
-                  <span className="hidden text-(length:--text-micro) sm:inline">{suggestion.description}</span>
+                  <span className="hidden text-(length:--text-micro) sm:inline">{translateUiLiteral(suggestion.description)}</span>
                 </button>
               ))}
             </div>
           ) : (
             <span className="truncate">
-              {t("pages.search.tryHint", {
-                defaultValue: "Try {{first}}, {{second}}, or {{third}}.",
-                first: <code className="rounded bg-muted px-1 py-0.5 text-(length:--text-micro)">status:todo</code>,
-                second: <code className="rounded bg-muted px-1 py-0.5 text-(length:--text-micro)">assignee:me</code>,
-                third: <code className="rounded bg-muted px-1 py-0.5 text-(length:--text-micro)">updated:&gt;7d</code>,
-              })}
+              <Trans i18nKey="pages.search.tryHint" values={{ first: "status:todo", second: "assignee:me", third: "updated:>7d" }} components={{ tipCode: <code className="rounded bg-muted px-1 py-0.5" /> }} />
             </span>
           )}
         </div>
@@ -804,10 +801,7 @@ function SearchTabContent({
         <ul className="space-y-1 text-xs text-muted-foreground">
           <li>
             <span className="font-medium text-foreground">{t("pages.search.tipIdentifierLookupLabel", { defaultValue: "Identifier lookup" })}:</span>{" "}
-            {t("pages.search.tipIdentifierLookupBody", {
-              defaultValue: "type {{code}} to jump straight to a task.",
-              code: <code className="rounded bg-muted px-1 py-0.5 text-(length:--text-micro)">PAP-123</code>,
-            })}
+            <Trans i18nKey="pages.search.tipIdentifierLookupBody" values={{ code: "PAP-123" }} components={{ tipCode: <code className="rounded bg-muted px-1 py-0.5" /> }} />
           </li>
           <li>
             <span className="font-medium text-foreground">{t("pages.search.tipQuotedPhrasesLabel", { defaultValue: "Quoted phrases" })}:</span>{" "}
@@ -899,10 +893,7 @@ function SearchTabContent({
         <ul className="mt-2 space-y-0.5 text-xs text-muted-foreground">
           <li>{t("pages.search.tipFewerTokens", { defaultValue: "Try fewer tokens or a single distinctive term." })}</li>
           <li>
-            {t("pages.search.tipIdentifierShortcut", {
-              defaultValue: "Use an identifier shortcut like {{code}}.",
-              code: <code className="rounded bg-muted px-1 py-0.5">PAP-123</code>,
-            })}
+            <Trans i18nKey="pages.search.tipIdentifierShortcut" values={{ code: "PAP-123" }} components={{ tipCode: <code className="rounded bg-muted px-1 py-0.5" /> }} />
           </li>
           <li>{t("pages.search.tipWrapPhrases", { defaultValue: "Wrap multi-word phrases in quotes." })}</li>
         </ul>

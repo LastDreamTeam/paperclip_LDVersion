@@ -1,4 +1,3 @@
-import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
 import { connectionRemovalToast, GOOGLE_CONTENT_DELETION_NOTICE } from "@/features/connections/googleAccessRemoval";
 import { AGGREGATOR_NAMES, aggregatorManagementUrl, isAppAggregator, type AggregatorAppSnapshot, type AggregatorAppsResponse } from "@paperclipai/shared/aggregator-apps";
 import type { CatalogSource } from "./CatalogSourceFilters";
@@ -134,6 +133,9 @@ import {
 } from "./connection-owner";
 import { ANALYTICS_MASK_CLASS } from "@/lib/analytics/privacy";
 import { cn } from "@/lib/utils";
+import { useTranslation } from "@/i18n";
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
+import connectorDescriptions from "@/i18n/connector-descriptions.zh-CN.json";
 
 export type ConnectorRowModel = {
   key: string;
@@ -171,6 +173,19 @@ function rowCategory(row: ConnectorRowModel): PluginCategoryId {
 }
 
 const NOTEWORTHY_PLUGIN_SLUGS = ["cloudflare", "mixpanel", "clickup", "pagerduty", "calendly", "telegram"];
+
+function connectorDisplayName(row: ConnectorRowModel) {
+  return row.entry && row.slug === "local" && row.name === "Local endpoint" ? translateUiLiteral("Local endpoint") : row.name;
+}
+
+function connectorDescription(row: ConnectorRowModel) {
+  if (row.entry && Object.hasOwn(connectorDescriptions, row.description) &&
+      getConnectableAppDefinition(row.slug)?.description === row.description) {
+    return translateUiLiteral(row.description);
+  }
+  if (row.key.startsWith("native-chat:") || row.key === "network:tailscale") return translateUiLiteral(row.description);
+  return row.description;
+}
 
 type ConnectionState = {
   kind: "connected" | "attention" | "paused" | "draft";
@@ -453,6 +468,7 @@ function accountActionHref(
  * account; unconnected providers retain the same catalog setup flows.
  */
 export function Browse({ renderAccountDetails = (connection) => connection.connectionPurpose === "ai" && !aiConnectionRouterPluginKey(connection) ? <ManagedAiConnectionRow connection={connection} /> : null }: { renderAccountDetails?: (connection: ToolConnection) => ReactNode } = {}) {
+  const { i18n } = useTranslation();
   const navigate = useNavigate();
   const { pluginKey, categoryId: categoryParam } = useParams<{ pluginKey?: string; categoryId?: string }>();
   const categoryId = isPluginCategoryId(categoryParam) ? categoryParam : null;
@@ -1018,14 +1034,14 @@ export function Browse({ renderAccountDetails = (connection) => connection.conne
     return scoped.filter((row) => {
       // Search reads titles only: the name, its slug and other names the same app goes by.
       // The Installed list also shows account names, so those match there.
-      const text = normalizeConnectionQuery([row.name, row.slug, ...(row.aggregatorApp?.aliases ?? []),
+      const text = normalizeConnectionQuery([row.name, connectorDisplayName(row), row.slug, ...(row.aggregatorApp?.aliases ?? []),
         ...(source === "installed" && !categoryId ? [...row.connections.map((connection) => connection.name),
           ...(row.networkConnections ?? []).map(connection => connection.name),
           ...(row.upstreamApps ?? []).flatMap(app => app.accounts.map(account => account.alias)),
           ...row.chatEndpoints.map((endpoint) => endpoint.assignedAgentName)] : [])].join(" "));
       return terms.every((term) => text.includes(term));
     });
-  }, [rows, trimmed, source, categoryId]);
+  }, [rows, trimmed, source, categoryId, i18n.resolvedLanguage]);
   const installedRows = visibleRows.filter(isInstalled);
   const catalogRows = visibleRows.filter(row => !isInstalled(row));
   const pageCount = Math.max(1, Math.ceil(catalogRows.length / CATALOG_PAGE_SIZE));
@@ -1110,7 +1126,7 @@ export function Browse({ renderAccountDetails = (connection) => connection.conne
     if (row.networkConnections || !setupEnabledFor(row)) return null;
     const action = connectorAction(row, chatProviderVisible(row.slug, chatConnectorsEnabled), preselectedChatAgentId);
     return {
-      label: action.label,
+      label: translateUiLiteral(action.label),
       title: action.title,
       disabled: !action.href && !row.aggregatorApp,
       oneClickHref: !isInstalled(row) && !row.aggregatorApp && action.href?.startsWith("/apps/connect?source=") && isOneClickOAuthApp(row.entry) ? action.href : null,
@@ -1133,8 +1149,8 @@ export function Browse({ renderAccountDetails = (connection) => connection.conne
       <PluginTile
         key={row.key}
         slug={row.slug}
-        name={row.name}
-        description={row.description}
+        name={connectorDisplayName(row)}
+        description={connectorDescription(row)}
         brandKey={row.brandKey}
         logoUrl={row.logoUrl}
         darkLogoUrl={row.darkLogoUrl}
@@ -1228,9 +1244,9 @@ export function Browse({ renderAccountDetails = (connection) => connection.conne
                 Plugins
               </Button>
               <PluginPageHeader
-                name={openRow.name}
+                name={connectorDisplayName(openRow)}
                 kind={`Connector · ${translateUiLiteral(PLUGIN_CATEGORIES[rowCategory(openRow)].label)}`}
-                description={openRow.description}
+                description={connectorDescription(openRow)}
                 brandKey={openRow.brandKey}
                 logoUrl={openRow.logoUrl}
                 darkLogoUrl={openRow.darkLogoUrl}
@@ -1249,8 +1265,8 @@ export function Browse({ renderAccountDetails = (connection) => connection.conne
                 <div role="list" aria-label="Connector list">{renderConnectorCard(openRow, "page")}</div>
               </section>
             ) : null}
-            {openRow.networkConnections ? null : <PluginConnector name={openRow.name} host={pluginHost(openRow.entry?.methods)} signIn={pluginSignIn(openRow.entry?.methods)} />}
-            <PluginSkills companyId={selectedCompanyId} slug={openRow.slug} name={openRow.name} connectionIds={openRow.connections.map((connection) => connection.id)} onNavigate={navigate} />
+            {openRow.networkConnections ? null : <PluginConnector name={connectorDisplayName(openRow)} host={pluginHost(openRow.entry?.methods)} signIn={pluginSignIn(openRow.entry?.methods)} />}
+            <PluginSkills companyId={selectedCompanyId} slug={openRow.slug} name={connectorDisplayName(openRow)} connectionIds={openRow.connections.map((connection) => connection.id)} onNavigate={navigate} />
             <PluginPermissions
               companyId={selectedCompanyId}
               connections={openRow.connections}
@@ -1445,6 +1461,8 @@ export function ConnectorCard({
     return connection ? snapshot.accounts.map((account, index) => ({ connection, account, snapshot,
       name: account.alias || (snapshot.accounts.length > 1 ? `${row.name} account ${index + 1}` : `${row.name} account`) })) : [];
   });
+  const actionLabel = translateUiLiteral(action.label);
+  const displayName = connectorDisplayName(row);
   const listedUpstreamAccounts = row.upstreamCatalogApp ? upstreamAccounts : [];
   const connectionCount = row.connections.length + listedUpstreamAccounts.length + row.chatEndpoints.length;
   const attentionCount = row.connections.filter(connection => ["attention", "draft"].includes(connectionState(connection).kind)).length
@@ -1481,12 +1499,12 @@ export function ConnectorCard({
         />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <h2 className="text-sm font-semibold text-foreground">{row.name}</h2>
+            <h2 className="text-sm font-semibold text-foreground">{displayName}</h2>
             {row.aggregatorApp?.routes.map((route) => {
               const providerName = AGGREGATOR_NAMES[route.provider];
               const managedSnapshot = row.upstreamApps?.find(app => (app.provider ?? "composio") === route.provider && app.accounts.length > 0);
               const managed = Boolean(managedSnapshot);
-              const label = `${managed ? "Manage" : "Connect"} ${row.name} through ${providerName}, a third-party service`;
+              const label = translateUiLiteral(managed ? "Manage {{value1}} through {{value2}}, a third-party service" : "Connect {{value1}} through {{value2}}, a third-party service", [displayName, providerName]);
               return <Tooltip key={route.provider}><TooltipTrigger asChild>
                 <button type="button" aria-label={label} onClick={() => managed ? onManageAggregator?.(row.aggregatorApp!, managedSnapshot?.connectionId) : onConnectAggregator?.(row.aggregatorApp!)} className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                   <AppLogo name={providerName} brandKey={route.provider} size={16} compact />
@@ -1495,7 +1513,7 @@ export function ConnectorCard({
             })}
           </div>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            {row.aggregatorApp && row.upstreamApps?.some(app => app.accounts.length > 0) ? `Accounts managed in ${[...new Set(row.upstreamApps?.map(app => AGGREGATOR_NAMES[app.provider ?? "composio"]))].join(" and ")}.` : row.description}
+            {row.aggregatorApp && row.upstreamApps?.some(app => app.accounts.length > 0) ? `Accounts managed in ${[...new Set(row.upstreamApps?.map(app => AGGREGATOR_NAMES[app.provider ?? "composio"]))].join(", ")}.` : connectorDescription(row)}
           </p>
         </div>
         {setupEnabled && <Button
@@ -1505,9 +1523,9 @@ export function ConnectorCard({
           disabled={!action.href && !row.aggregatorApp}
           title={action.title}
           onClick={onPrimaryAction}
-          aria-label={`${action.label} ${row.name}`}
+          aria-label={`${actionLabel} ${displayName}`}
         >
-          {action.label}
+          {actionLabel}
         </Button>}
       </div>}
 
@@ -1671,9 +1689,9 @@ export function ConnectorCard({
           ) : null}
           {variant === "page" && setupEnabled ? (
             <div className="flex h-12 items-center px-2">
-              <Button type="button" variant="ghost" size="sm" disabled={!action.href && !row.aggregatorApp} title={action.title} aria-label={`${action.label} ${row.name}`} onClick={onPrimaryAction}>
+              <Button type="button" variant="ghost" size="sm" disabled={!action.href && !row.aggregatorApp} title={action.title} aria-label={`${actionLabel} ${displayName}`} onClick={onPrimaryAction}>
                 <Plus aria-hidden />
-                {action.label}
+                {actionLabel}
               </Button>
             </div>
           ) : null}

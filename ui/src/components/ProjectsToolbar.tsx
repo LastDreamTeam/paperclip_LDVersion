@@ -1,3 +1,4 @@
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
 import { ArrowUpDown, Check, Plus } from "lucide-react";
 import { ToolbarSearch } from "./ToolbarSearch";
 import { Button } from "./ui/button";
@@ -22,7 +23,7 @@ export function ProjectsToolbar({ query, onQueryChange, sortField, sortDir, onSo
   onSortChange: (field: ProjectSortField, direction: ProjectSortDir) => void;
   onNewProject: () => void;
 }) {
-  const sortLabel = PROJECT_SORT_OPTIONS.find(option => option.field === sortField)?.label ?? "Name";
+  const sortLabel = translateUiLiteral(PROJECT_SORT_OPTIONS.find(option => option.field === sortField)?.label ?? "Name");
   return <div data-canonical-toolbar="projects" role="toolbar" aria-label="Projects controls" className="flex flex-wrap items-center gap-4">
     <ToolbarSearch query={query} onQueryChange={onQueryChange} label="Search projects" placeholder="Search projects…" />
     <Popover>
@@ -49,7 +50,7 @@ export function ProjectsToolbar({ query, onQueryChange, sortField, sortDir, onSo
                   : (option.field === "name" || option.field === "targetDate" ? "asc" : "desc"));
               }}
             >
-              <span>{option.label}</span>
+              <span>{translateUiLiteral(option.label)}</span>
               {sortField === option.field ? (
                 <span className="flex items-center gap-1 text-xs text-muted-foreground">
                   <Check className="h-3 w-3" />

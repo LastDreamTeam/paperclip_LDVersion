@@ -3,7 +3,7 @@ export type AstNode = { type: string; start: number; end: number; [key: string]:
 
 export const translatableAttribute = /^(?:alt|aria-description|aria-label|help|error|tooltip|heading|subtitle|title|description|hint|message|placeholder|label|disabledReason|itemLabelPlural|[a-z][A-Za-z]*(?:Label|Placeholder|Hint|Tooltip|Heading|Message|DisabledReason)|mobileTitle|helpText|emptyText|errorText)$/;
 export const displayField = /^(?:label|title|subtitle|description|heading|ariaLabel|tooltip|hint|helpText|placeholder|emptyText|emptyMessage|caption|summary|buttonLabel|actionLabel|tabLabel|badgeLabel)$/;
-export const labelMapName = /(?:labels?|titles?|descriptions?|_text)$/i;
+export const labelMapName = /(?:labels?|titles?|descriptions?|_verbs|_text)$/i;
 export function isDisplayAttribute(name: string, element?: unknown) {
   return translatableAttribute.test(name) ||
     (name === "action" && typeof element === "string" && ["QueryErrorState", "QueryView", "Viewer"].includes(element));
