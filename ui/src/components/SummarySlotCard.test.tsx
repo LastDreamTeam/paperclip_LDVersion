@@ -389,6 +389,58 @@ describe("SummarySlotCard", () => {
       .not.toContain("border");
   });
 
+  it.each(["failed", "idle"] as const)("settles a Generate click as %s and stops polling", async (status) => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    try {
+      let response: GetSummarySlotResponse = { slot: null, document: null, generatingIssue: null };
+      mockSummarySlotsApi.get.mockImplementation(async () => response);
+      mockSummarySlotsApi.generate.mockImplementationOnce(async () => {
+        response = {
+          slot: slot({ status: "generating", generatingIssueId: "issue-1" }),
+          document: null,
+          generatingIssue: issue({ status: "in_progress" }),
+        };
+        return { slot: response.slot!, generatingIssue: response.generatingIssue!, alreadyGenerating: false };
+      });
+      root = renderCard(container);
+      await flushQueries();
+      const generate = [...container.querySelectorAll<HTMLButtonElement>("button")].find(
+        (button) => button.textContent === "Generate summary",
+      );
+      expect(generate).toBeDefined();
+      await act(async () => { generate!.click(); });
+      await flushQueries();
+      expect(container.textContent).toContain("Generating summary");
+      expect(mockSummarySlotsApi.generate).toHaveBeenCalledWith({
+        companyId: "company-1", scopeKind: "project", scopeId: "project-1", slotKey: "header",
+      });
+
+      response = status === "failed"
+        ? {
+            slot: slot({ status, generatingIssueId: "issue-1", failureReason: "Summary generation is blocked. Open the task for details." }),
+            document: null,
+            generatingIssue: issue({ status: "blocked" }),
+          }
+        : {
+            slot: slot({ status, documentId: "doc-1" }),
+            document: summaryDocument({ body: "# Project status\nReview the completed change." }),
+            generatingIssue: null,
+          };
+      await act(async () => { await vi.advanceTimersByTimeAsync(3_000); });
+      await flushQueries();
+      expect(container.textContent).not.toContain("Generating summary");
+      expect(container.textContent).toContain(status === "failed"
+        ? "Summary generation is blocked. Open the task for details."
+        : "Review the completed change.");
+      const settledReadCount = mockSummarySlotsApi.get.mock.calls.length;
+      await act(async () => { await vi.advanceTimersByTimeAsync(9_000); });
+      await flushQueries();
+      expect(mockSummarySlotsApi.get).toHaveBeenCalledTimes(settledReadCount);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("renders the latest generated markdown", async () => {
     mockSummarySlotsApi.get.mockResolvedValue({
       slot: slot({ documentId: "doc-1" }),

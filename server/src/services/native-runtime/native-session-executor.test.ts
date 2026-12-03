@@ -834,6 +834,29 @@ describe("remote controller restart adoption", () => {
     expect((state.createTransport.mock.calls.at(-1)![0] as { recoverSemanticToolInput?: unknown }).recoverSemanticToolInput)
       .toEqual(expect.any(Function));
   });
+  it.each(["agent", "service", "path"])("keeps the selected local Codex CLI during native upgrade (%s)", async source => {
+    const directory = await mkdtemp(join(tmpdir(), "paperclip-native-codex-cli-"));
+    const binary = join(directory, "codex");
+    const previousPath = process.env.PATH;
+    const previousOverride = process.env.CODEX_PATH;
+    const previousState = process.env.PAPERCLIP_RUNNER_STATE_DIR;
+    try {
+      await writeFile(binary, "#!/bin/sh\nprintf 'codex-cli 0.173.0\\n'\n", { mode: 0o755 });
+      process.env.PATH = directory;
+      process.env.PAPERCLIP_RUNNER_STATE_DIR = join(directory, "state");
+      delete process.env.CODEX_PATH;
+      if (source === "service") process.env.CODEX_PATH = binary;
+      await createRunnerdBackend({ db: leaseDb(execution), execution, runnerInstanceId: `local-cli-${source}`,
+        runnerEnvironment: source === "agent" ? { CODEX_PATH: binary } : {} });
+      state.createBackend.mock.calls.at(-1)![1].codexTransportFactory!();
+      expect(state.createTransport.mock.calls.at(-1)![0]).toMatchObject({ codexCommand: binary });
+    } finally {
+      if (previousPath === undefined) delete process.env.PATH; else process.env.PATH = previousPath;
+      if (previousOverride === undefined) delete process.env.CODEX_PATH; else process.env.CODEX_PATH = previousOverride;
+      if (previousState === undefined) delete process.env.PAPERCLIP_RUNNER_STATE_DIR; else process.env.PAPERCLIP_RUNNER_STATE_DIR = previousState;
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
   it("rejects a replaced sandbox before reading or mutating it", async () => {
     const { execute, target } = fixture();
     target.sandboxLeaseAcquisition.providerLeaseId = "replacement";

@@ -3,7 +3,7 @@ import { lstat, mkdir, mkdtemp, open, realpath, rm, stat, writeFile } from "node
 import { tmpdir } from "node:os";
 import { join, posix } from "node:path";
 import { CODEX_CHATGPT_MODEL_REJECTION_RE, codexChatGptRetirementHint } from "@paperclipai/adapter-codex-local";
-import { copyBackCodexAuth } from "@paperclipai/adapter-codex-local/server";
+import { copyBackCodexAuth, resolveCodexLocalCli } from "@paperclipai/adapter-codex-local/server";
 import type { AdapterEnvironmentTestContext, AdapterEnvironmentTestResult } from "@paperclipai/adapter-utils";
 import { ADAPTER_AUTH_MISSING_CHECK_CODE } from "@paperclipai/shared";
 import { NativeEnvironmentProbeCleanupError, probeNativeRunnerEnvironment, resolveSourceCodexHome } from "../../vendor/paperclip-runner/index.js";
@@ -250,7 +250,10 @@ export async function testNativeRunnerAuthentication(context: AdapterEnvironment
         return { runtimeDirectory: runtimeDirectory!, provider, model, environment, timeoutMs,
           ...(provider === "codex" && typeof effort === "string" && effort ? { reasoningEffort: effort } : {}),
           onCleanupConfirmed: async () => { await rm(runtimeDirectory!, { recursive: true, force: true }); },
-          transportOptions: { runnerBinary, sourceCodexHome: probeSourceCodexHome, externallySandboxed: false },
+          transportOptions: { runnerBinary, sourceCodexHome: probeSourceCodexHome, externallySandboxed: false,
+            ...(provider === "codex" ? { codexCommand: await resolveCodexLocalCli(
+              configured && typeof configured === "object" && !Array.isArray(configured) ? configured as Record<string, unknown> : {}, false,
+            ) } : {}) },
           ...(credentialRefreshAuthPath ? { onCodexCredentialRefresh: async (filename: string) => {
             if (filename !== join(runtimeDirectory!, "codex-home", "auth.json")) throw new Error("The native Codex credential refresh handoff is invalid.");
             await copyBackCodexAuth({ hostAuthPath: credentialRefreshAuthPath!, log: () => {}, readSandboxAuth: async () => Buffer.from(await readLocalAiCredentialFile(filename)) });

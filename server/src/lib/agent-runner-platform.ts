@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
 import { paperclipRunnerSupportsPlatform } from "@paperclipai/shared";
+import { bookwormRunnerCandidate, bookwormRunnerQualificationCurrent, qualifyBookwormRunner } from "./local-bookworm-runner.js";
 
 type LocalRunnerTarget = {
   driver: "local";
@@ -30,7 +31,20 @@ async function detectLocalRunnerTarget(): Promise<LocalRunnerTarget> {
   return target;
 }
 
-const localTarget = await detectLocalRunnerTarget();
+let localTarget = await detectLocalRunnerTarget();
+let qualifiedBookwormRunner = await qualifyBookwormRunner(localTarget);
+let selectionRecovery: Promise<void> | undefined;
+
+/** Recover one failed startup probe after adapter loading, without polling. */
+export function ensureLocalAgentRunnerPlatformReady(): Promise<void> {
+  if (selectionRecovery) return selectionRecovery;
+  if (localTarget.libc !== "unknown" && (!bookwormRunnerCandidate(localTarget) || qualifiedBookwormRunner)) return Promise.resolve();
+  selectionRecovery = (async () => {
+    localTarget = await detectLocalRunnerTarget();
+    qualifiedBookwormRunner = await qualifyBookwormRunner(localTarget);
+  })();
+  return selectionRecovery;
+}
 
 export function localAgentRunnerTarget(): LocalRunnerTarget {
   return { ...localTarget };
@@ -38,5 +52,15 @@ export function localAgentRunnerTarget(): LocalRunnerTarget {
 
 export function localPaperclipRunnerSupported(): boolean {
   const target = localAgentRunnerTarget();
-  return paperclipRunnerSupportsPlatform("codex_local", target.platform, target.architecture, target.libc, target.glibcVersion);
+  return paperclipRunnerSupportsPlatform("codex_local", target.platform, target.architecture, target.libc, target.glibcVersion)
+    || localBookwormCodexRunnerSupported(target);
+}
+
+export function localBookwormCodexRunnerSupported(target: {
+  driver: string; platform?: string; architecture?: string; libc?: string; glibcVersion?: string;
+}): boolean {
+  return target.driver === "local" && !!bookwormRunnerCandidate(target)
+    && target.platform === localTarget.platform && target.architecture === localTarget.architecture
+    && target.libc === localTarget.libc && target.glibcVersion === localTarget.glibcVersion
+    && bookwormRunnerQualificationCurrent(qualifiedBookwormRunner);
 }

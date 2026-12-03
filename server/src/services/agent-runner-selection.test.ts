@@ -204,6 +204,39 @@ describe("server-owned Codex runner selection", () => {
     expect(resolveNewAgentRunner(resolved)).toEqual(resolved);
     expect(input.adapterConfig).toHaveProperty("search", false);
   });
+  it("uses a verified local Bookworm runner without weakening remote or adapter gates", async () => {
+    const local = { driver: "local", platform: "linux", architecture: "x64", libc: "glibc", glibcVersion: "2.36" } as const;
+    vi.spyOn(localPlatform, "localAgentRunnerTarget").mockReturnValue(local);
+    vi.spyOn(localPlatform, "localBookwormCodexRunnerSupported").mockReturnValue(true);
+    expect(agentRunnerAvailability("codex_local", local).defaultRunner).toBe("paperclip");
+    expect((await resolveNewAgentRunnerForCompany({} as never, "company", { adapterType: "codex_local", runner: "paperclip" })).adapterType).toBe("paperclip_runner");
+    for (const driver of ["ssh", "sandbox"]) expect(agentRunnerAvailability("codex_local", { ...local, driver }).supportedRunners).toEqual(["legacy"]);
+    expect(agentRunnerAvailability("claude_local", local).supportedRunners).toEqual(["legacy"]);
+    state.disabled = ["paperclip_runner"];
+    expect(agentRunnerAvailability("codex_local", local).supportedRunners).toEqual(["legacy"]);
+    state.disabled = []; state.overridden.add("codex_local");
+    expect(agentRunnerAvailability("codex_local", local).supportedRunners).toEqual(["legacy"]);
+    state.overridden.clear();
+    vi.mocked(localPlatform.localBookwormCodexRunnerSupported).mockReturnValue(false);
+    expect(() => resolveNewAgentRunner({ adapterType: "codex_local", runner: "paperclip", target: local })).toThrow("unavailable");
+  });
+  it("converts the built-in repository-check flag and explicit no-bypass policy without changing identity settings", () => {
+    const adapterConfig = { engine: "cli", model: "gpt-6-luna", extraArgs: ["--skip-git-repo-check"],
+      dangerouslyBypassApprovalsAndSandbox: false, dangerouslyBypassSandbox: false,
+      env: { CODEX_HOME: "/existing/account" }, instructionsFilePath: "/existing/AGENTS.md" };
+    const selected = resolveNewAgentRunner({ adapterType: "codex_local", runner: "paperclip", target, adapterConfig });
+    expect(selected).toEqual({ adapterType: "paperclip_runner", adapterConfig: {
+      provider: "codex", codexPermissionMode: "never", model: adapterConfig.model, env: adapterConfig.env,
+      instructionsFilePath: adapterConfig.instructionsFilePath, dangerouslyBypassApprovalsAndSandbox: false,
+    } });
+    expect(resolveNewAgentRunner({ ...selected, runner: "legacy" }).adapterConfig.dangerouslyBypassApprovalsAndSandbox).toBe(false);
+    expect(adapterConfig.extraArgs).toEqual(["--skip-git-repo-check"]);
+    expect(adapterConfig.dangerouslyBypassApprovalsAndSandbox).toBe(false);
+    for (const extraArgs of [["--skip-git-repo-check", "--sandbox", "danger-full-access"], ["--search"], "--skip-git-repo-check"]) {
+      expect(() => resolveNewAgentRunner({ adapterType: "codex_local", runner: "paperclip", target, adapterConfig: { ...adapterConfig, extraArgs } })).toThrow("extraArgs");
+    }
+    expect(() => resolveNewAgentRunner({ adapterType: "codex_local", runner: "paperclip", target, adapterConfig: { ...adapterConfig, filesystemScope: "read-only" } })).toThrow("filesystemScope");
+  });
   it.each(["cursor", "process", "external"])("keeps %s default unchanged", adapterType => {
     expect(resolveNewAgentRunner({ adapterType, target, adapterConfig: { custom: "preserved" } })).toEqual({ adapterType, adapterConfig: { custom: "preserved" } });
   });

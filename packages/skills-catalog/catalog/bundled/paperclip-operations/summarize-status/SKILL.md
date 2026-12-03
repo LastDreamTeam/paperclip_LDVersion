@@ -58,9 +58,52 @@ Use these routes directly. Do not guess unscoped `/api/issues` or alternate summ
 - Gather execution-workspace issues: `GET /api/companies/{companyId}/issues?executionWorkspaceId=...`
 - Write the new revision: `PUT /api/companies/{companyId}/summary-slots/{scopeKind}/{slotKey}` with `scopeId`, `markdown`, `changeSummary`, `baseRevisionId`, `generationIssueId`, and `model` in the JSON body.
 
-For `workspaces_overview`, omit `scopeId` from the read query and send it as `null` in the write body. All calls use the run-scoped Paperclip API URL and bearer token already present in the environment.
+For `workspaces_overview`, omit `scopeId` from the read query and send it as `null` in the write body.
 
-Complete project-slot write example:
+### Paperclip Runner
+
+When `call_api` is available, use it for these routes. Paperclip performs the request with your current run identity through the managed callback; no shell command, network access from the provider sandbox, or bearer token is needed. Use `search_api` with the exact operation ID below when you need its schema. Keep the operation ID's placeholders and pass their values in `pathParams`; pass query fields in `query` and the write fields as an object in `body`.
+
+Read the requested project slot with `call_api`:
+
+```json
+{
+  "operationId": "GET /api/companies/{companyId}/summary-slots/{scopeKind}/{slotKey}",
+  "pathParams": {
+    "companyId": "<company-id>",
+    "scopeKind": "project",
+    "slotKey": "header"
+  },
+  "query": { "scopeId": "<project-id>" }
+}
+```
+
+Write the final Markdown with `call_api`. Replace `baseRevisionId` with the `latestRevisionId` returned by the read, or keep JSON `null` for the first revision. Use the exact scope and generation issue you were assigned:
+
+```json
+{
+  "operationId": "PUT /api/companies/{companyId}/summary-slots/{scopeKind}/{slotKey}",
+  "pathParams": {
+    "companyId": "<company-id>",
+    "scopeKind": "project",
+    "slotKey": "header"
+  },
+  "body": {
+    "scopeId": "<project-id>",
+    "markdown": "<complete-final-Markdown>",
+    "changeSummary": "First summary for this scope",
+    "baseRevisionId": null,
+    "generationIssueId": "<generation-issue-id>",
+    "model": "<model-used>"
+  }
+}
+```
+
+For other scope kinds, use the assigned `scopeKind` and scope ID. Require a successful callback receipt containing the stored revision before closing the generation issue. A denied or failed callback is not a written summary: report its reason on the generation issue and mark that issue blocked. Do not retry through shell networking, request broader sandbox access, or obtain another credential.
+
+### Legacy runners
+
+If `call_api` is unavailable and the legacy run provides a Paperclip API URL and bearer token, use those existing run-scoped values. Complete project-slot write example:
 
 ```sh
 COMPANY_ID="<company-id>"

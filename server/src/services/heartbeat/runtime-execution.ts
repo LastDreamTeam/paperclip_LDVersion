@@ -38,6 +38,7 @@ import { recordLegacyWorkspaceRestoreFailure } from "../legacy-execution-recover
 import { configuredEnvironmentProjection } from "../../vendor/paperclip-runner/index.js";
 import { observabilitySecretValues } from "@paperclipai/adapter-utils/agent-observability";
 import { buildAgentIdentityEnv } from "@paperclipai/adapter-utils/server-utils";
+import { resolveCodexLocalCli } from "@paperclipai/adapter-codex-local/server";
 import { externalObjectService } from "../external-objects.js";
 import { isAgentDirectoryCopy } from "../agent-directory-working-copies.js";
 import { restoreNativeWorkspaceBestEffort } from "../native-runtime/native-workspace-best-effort.js";
@@ -655,6 +656,10 @@ export async function executeHeartbeatRuntime(db: Db, input: HeartbeatRuntimeExe
       identityRedactor.addSecretValues(await outputSecretStore.valuesForRun(run.companyId, run.id));
       const stopCleanup = runOptions.nativeRestartRecovery?.kind === "reattach_remote_runner"
         && await readClaimedNativeStopRecovery(db, run, runOptions.nativeLeaseOwner);
+      // Resolve before host PATH inheritance so an explicit agent PATH keeps
+      // Legacy ACP precedence. Null means the selected bundled CLI fallback.
+      const runnerLocalCodexCommand = nativeExecution.provider.kind === "codex" && executionTarget?.kind !== "remote"
+        ? await resolveCodexLocalCli(adapterEnv, false) ?? null : undefined;
       const guardedDispatch =
         await dispatchWithTiming(
           (markDispatchStarted) => {
@@ -730,6 +735,7 @@ export async function executeHeartbeatRuntime(db: Db, input: HeartbeatRuntimeExe
               managedAiCredentialHome: managedAiRuntime ? String((managedAiRuntime.config.env as Record<string, unknown>).CODEX_HOME) : undefined,
               outputSecrets: [...identityRedactor.secretSources, ...observabilitySecretValues(observability)],
               dotWorkspaceRoot: nativeExecution.provider.kind === "openai_dot" && resolvedConfig.dotWorkspaceAccess === true ? executionWorkspace.cwd : undefined,
+              runnerLocalCodexCommand,
               runnerEnvironment: {
                 ...configuredEnvironmentProjection(configuredTaskEnvironment, secretKeys ?? []),
                 ...buildNativeProviderEnvironment(

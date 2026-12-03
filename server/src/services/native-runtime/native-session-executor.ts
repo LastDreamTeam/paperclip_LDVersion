@@ -136,7 +136,7 @@ import { createLocalNativeQuestionBridge } from "./local-native-question-bridge.
 import { createArtifactInstaller } from "./artifact-transfer.js";
 import { imageGenerationBindingForRun } from "./generate-image-tool.js";
 import { readVerifiedRemoteWorkspaceFile } from "./remote-deliverable-file.js";
-import { copyBackCodexAuth } from "@paperclipai/adapter-codex-local/server";
+import { copyBackCodexAuth, resolveCodexLocalCli } from "@paperclipai/adapter-codex-local/server";
 import { nativeCompletionFeedback } from "./native-completion-feedback.js";
 import { hasAcknowledgedNativeLifecycleStopIntent, hasAcknowledgedNativeReassignmentStopIntent, hasAcknowledgedNativeStopIntent, hasAcknowledgedNativeRunStopReceipt } from "../acknowledged-native-stop.js";
 import { stoppedCodexTurnIsTextOnly } from "./stopped-codex-turn.js";
@@ -10637,6 +10637,8 @@ export async function executePaperclipNativeSession(input: {
   runnerPublicUrl?: string | null;
   runnerCaBundlePath?: string | null;
   runnerRemoteBinaryPath?: string | null;
+  /** Local CLI resolved from raw adapter env; null preserves bundled selection. */
+  runnerLocalCodexCommand?: string | null;
   runnerRemoteCodexPath?: string | null;
   runnerRemoteCodexNpmSpec?: string | null;
   runnerRemoteProviderPackPath?: string | null;
@@ -16444,6 +16446,8 @@ export async function createRunnerdBackend(input: {
   runnerPublicUrl?: string | null;
   runnerCaBundlePath?: string | null;
   runnerRemoteBinaryPath?: string | null;
+  /** Local CLI resolved from raw adapter env; null preserves bundled selection. */
+  runnerLocalCodexCommand?: string | null;
   runnerRemoteCodexPath?: string | null;
   runnerRemoteCodexNpmSpec?: string | null;
   runnerRemoteProviderPackPath?: string | null;
@@ -18748,6 +18752,11 @@ async function createRunnerdBackendWithinSessionClaim(
       await synchronizeCredentials();
     } : undefined,
   })) : null;
+  // Preserve the service/agent CLI selection used by Legacy ACP. The native
+  // provider still performs its protocol and exact-model admission checks.
+  const localCodexCommand = !remoteTarget && input.execution.provider.kind === "codex"
+    ? input.runnerLocalCodexCommand !== undefined ? input.runnerLocalCodexCommand ?? undefined
+      : await resolveCodexLocalCli(effectiveRunnerEnvironment, false) : undefined;
   const backend = createNativeSessionBackend(runnerExecution, {
     retainedSystemInstructions,
     runnerInstanceId:
@@ -18923,7 +18932,7 @@ async function createRunnerdBackendWithinSessionClaim(
           if (!current || current.runId !== call.correlation.runId) throw new Error("native_tool_authority_epoch_revoked");
           return current.recover({ tool: call.operationId, callId: call.callId, arguments: call.input }, call.admission);
         },
-        codexCommand: remoteCodexBinary ?? undefined,
+        codexCommand: remoteCodexBinary ?? localCodexCommand,
         sourceCodexHome: remoteTarget
           ? resolveSourceCodexHome(resolveNativeProviderEnvironment(input.execution.provider, runnerEnvironment))
           : undefined,

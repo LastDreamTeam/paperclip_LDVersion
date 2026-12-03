@@ -1,9 +1,11 @@
-import { and, desc, eq, gte, inArray, isNull } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
 import type { Db } from "@paperclipai/db";
 import {
   documentRevisions,
   documents,
+  agentWakeupRequests,
   executionWorkspaces,
+  heartbeatRuns,
   issues,
   projectWorkspaces,
   projects,
@@ -28,12 +30,13 @@ import { readBuiltInAgentMarker } from "../lib/built-in-agent-metadata.js";
 import { builtInAgentService } from "./built-in-agents.js";
 import { agentService } from "./agents.js";
 import { issueService } from "./issues.js";
+import { summaryGenerationIssueFailureReason } from "./summary-slot-finalization.js";
 
 /** Built-in agent key for the Summarizer bundle (see PAP-13920). */
 export const SUMMARIZER_BUILT_IN_KEY = "summarizer";
 
 /** Generation issues in these statuses are no longer active and can be superseded. */
-const TERMINAL_ISSUE_STATUSES = new Set<IssueStatus>(["done", "cancelled"]);
+const TERMINAL_ISSUE_STATUSES = new Set<IssueStatus>(["done", "cancelled", "blocked"]);
 
 const DEFAULT_SUMMARY_FORMAT = "markdown";
 const SUMMARY_SLOT_REVISION_LIMIT = 20;
@@ -241,6 +244,56 @@ export function summarySlotService(db: Db) {
     return !!row && !TERMINAL_ISSUE_STATUSES.has(row.status as IssueStatus);
   }
 
+  async function projectGenerationState(
+    slot: SummarySlotRow,
+    issue: typeof issues.$inferSelect | null,
+  ): Promise<SummarySlotRow> {
+    if (slot.status !== "generating") return slot;
+    const issueFailure = issue
+      ? summaryGenerationIssueFailureReason(issue)
+      : "Summary generation task is no longer available.";
+    if (issueFailure) return { ...slot, status: "failed", failureReason: issueFailure };
+    if (!issue?.assigneeAgentId) return slot;
+
+    const run = await db
+      .select({ status: heartbeatRuns.status, errorCode: heartbeatRuns.errorCode })
+      .from(heartbeatRuns)
+      .where(and(
+        eq(heartbeatRuns.companyId, slot.companyId),
+        eq(heartbeatRuns.agentId, issue.assigneeAgentId),
+        sql`coalesce(${heartbeatRuns.nativeIssueId}::text, ${heartbeatRuns.issueId}::text, ${heartbeatRuns.contextSnapshot}->>'issueId') = ${issue.id}`,
+      ))
+      .orderBy(
+        sql`case when ${heartbeatRuns.status} in ('queued', 'running', 'scheduled_retry') then 0 else 1 end`,
+        desc(heartbeatRuns.createdAt),
+        desc(heartbeatRuns.id),
+      )
+      .limit(1)
+      .then((rows) => rows[0]);
+    if (!run || !["failed", "timed_out", "cancelled", "interrupted"].includes(run.status)) return slot;
+
+    const pendingWake = await db
+      .select({ id: agentWakeupRequests.id })
+      .from(agentWakeupRequests)
+      .where(and(
+        eq(agentWakeupRequests.companyId, slot.companyId),
+        eq(agentWakeupRequests.agentId, issue.assigneeAgentId),
+        sql`${agentWakeupRequests.payload}->>'issueId' = ${issue.id}`,
+        inArray(agentWakeupRequests.status, ["queued", "deferred_issue_execution", "claimed"]),
+        isNull(agentWakeupRequests.runId),
+      ))
+      .limit(1)
+      .then((rows) => rows[0]);
+    if (pendingWake) return slot;
+
+    const code = run.errorCode && /^[a-z0-9_]{1,96}$/.test(run.errorCode) ? ` (${run.errorCode})` : "";
+    return {
+      ...slot,
+      status: "failed",
+      failureReason: `Summary generation run ${run.status.replaceAll("_", " ")}${code} before writing a summary. Open the generation task for details.`,
+    };
+  }
+
   async function getSlot(input: SummarySlotSelectorInput): Promise<GetSummarySlotResponse> {
     const sel = resolveSelector(input);
     await assertTargetVisible(sel);
@@ -251,7 +304,7 @@ export function summarySlotService(db: Db) {
       loadIssueRef(sel.companyId, slotRow.generatingIssueId ?? null),
     ]);
     return {
-      slot: mapSlot(slotRow),
+      slot: mapSlot(await projectGenerationState(slotRow, issueRef.row)),
       document: documentRow ? mapDocument(documentRow) : null,
       generatingIssue: issueRef.ref,
     };
@@ -260,7 +313,10 @@ export function summarySlotService(db: Db) {
   async function listRevisions(input: SummarySlotSelectorInput): Promise<ListSummarySlotRevisionsResponse> {
     const sel = resolveSelector(input);
     await assertTargetVisible(sel);
-    const slotRow = await findSlotRow(sel);
+    const storedSlot = await findSlotRow(sel);
+    const slotRow = storedSlot
+      ? await projectGenerationState(storedSlot, (await loadIssueRef(sel.companyId, storedSlot.generatingIssueId)).row)
+      : null;
     if (!slotRow || !slotRow.documentId) {
       return { slot: slotRow ? mapSlot(slotRow) : null, revisions: [] };
     }
@@ -429,6 +485,8 @@ export function summarySlotService(db: Db) {
     const target = sel.scopeId ? `\`${sel.scopeId}\`` : "the workspaces overview";
     const summarySlotPath = `/api/companies/${encodeURIComponent(sel.companyId)}/summary-slots/${encodeURIComponent(sel.scopeKind)}/${encodeURIComponent(sel.slotKey)}`;
     const scopeQuery = sel.scopeId ? `?scopeId=${encodeURIComponent(sel.scopeId)}` : "";
+    const managedOperationPath = "/api/companies/{companyId}/summary-slots/{scopeKind}/{slotKey}";
+    const pathParams = { companyId: sel.companyId, scopeKind: sel.scopeKind, slotKey: sel.slotKey };
     return [
       `Generate the ${scopeLabel(sel.scopeKind)} summary for ${target}.`,
       "",
@@ -451,6 +509,21 @@ export function summarySlotService(db: Db) {
         2,
       ),
       "```",
+      "",
+      "When `call_api` is available, use the managed callback for these routes. It uses your current run identity; no shell network request or bearer token is needed, even if an older custom skill shows HTTP examples.",
+      "Read the current slot with these exact `call_api` arguments:",
+      "```json",
+      JSON.stringify({ operationId: `GET ${managedOperationPath}`, pathParams, query: sel.scopeId ? { scopeId: sel.scopeId } : {} }, null, 2),
+      "```",
+      "Write the revision with these `call_api` arguments. Replace `<summary-markdown>` and `<model-used>` with the generated Markdown and actual model; replace `baseRevisionId` with the current document's `latestRevisionId`, or keep null for the first revision. Keep the operation ID placeholders unchanged.",
+      "```json",
+      JSON.stringify({
+        operationId: `PUT ${managedOperationPath}`,
+        pathParams,
+        body: { scopeId: sel.scopeId, markdown: "<summary-markdown>", baseRevisionId: null, generationIssueId, model: "<model-used>" },
+      }, null, 2),
+      "```",
+      "A successful write must return the persisted document and revision; a streamed draft alone is not a saved summary.",
       "",
       "Write one short, colloquial Markdown summary that opens with the 1–3 specific, concrete, actionable items the reader should do right now to unblock this work — each saying what to do and why it's the thing holding up progress, with an inline link — followed by a brief plain-prose status of where things stand. Use your judgment: read whatever issues you need to understand the state, then focus on what's most important. Write for a reader who has not memorized issue ids or threads. If genuinely nothing needs the reader, say so plainly in one line and name the next thing worth watching. Never a trailing list of issue links or any link dump. Not a task list.",
       "The current-slot response includes the latest document body and `latestRevisionId`; use those directly.",
@@ -488,7 +561,8 @@ export function summarySlotService(db: Db) {
     const existing = await findSlotRow(sel);
     if (existing && existing.status === "generating" && existing.generatingIssueId) {
       const active = await loadIssueRef(sel.companyId, existing.generatingIssueId);
-      if (isIssueActive(active.row)) {
+      const projected = await projectGenerationState(existing, active.row);
+      if (isIssueActive(active.row) && projected.status === "generating") {
         return {
           slot: mapSlot(existing),
           generatingIssue: active.ref!,

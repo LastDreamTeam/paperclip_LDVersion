@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import {
   activityLog,
   agents,
+  agentWakeupRequests,
   companies,
   createDb,
   documentRevisions,
@@ -50,6 +51,7 @@ describeEmbeddedPostgres("summary slot service", () => {
     await db.delete(documentRevisions);
     await db.delete(documents);
     await db.delete(issues);
+    await db.delete(agentWakeupRequests);
     await db.delete(heartbeatRuns);
     await db.delete(executionWorkspaces);
     await db.delete(projectWorkspaces);
@@ -318,6 +320,42 @@ describeEmbeddedPostgres("summary slot service", () => {
       expect(issueRow.description).toContain(`/${issuePrefix(companyId)}/issues/`);
       expect(issueRow.description).not.toContain("/PAP/issues/");
       expect(issueRow.description).not.toContain("Other project issue");
+      const payloads = [...issueRow.description!.matchAll(/```json\n([\s\S]*?)\n```/g)]
+        .map((match) => JSON.parse(match[1]!));
+      expect(payloads[0]).toMatchObject({ generationIssueId: result.generatingIssue.id, scopeId: projectId });
+      expect(payloads).toContainEqual({
+        operationId: "GET /api/companies/{companyId}/summary-slots/{scopeKind}/{slotKey}",
+        pathParams: { companyId, scopeKind: "project", slotKey: "header" },
+        query: { scopeId: projectId },
+      });
+      expect(payloads).toContainEqual({
+        operationId: "PUT /api/companies/{companyId}/summary-slots/{scopeKind}/{slotKey}",
+        pathParams: { companyId, scopeKind: "project", slotKey: "header" },
+        body: { scopeId: projectId, generationIssueId: result.generatingIssue.id, markdown: "<summary-markdown>", baseRevisionId: null, model: "<model-used>" },
+      });
+      expect(issueRow.description).toContain("even if an older custom skill shows HTTP examples");
+    });
+
+    it("omits the managed read scopeId for workspaces overview and keeps its write scoped", async () => {
+      const companyId = await seedCompany();
+      await seedSummarizer(companyId);
+      const generated = await summarySlotService(db).generate(
+        { companyId, scopeKind: "workspaces_overview", slotKey: "header" },
+        { userId: "board-user" },
+      );
+      const [issue] = await db.select().from(issues).where(eq(issues.id, generated.generatingIssue.id));
+      const payloads = [...issue!.description!.matchAll(/```json\n([\s\S]*?)\n```/g)]
+        .map((match) => JSON.parse(match[1]!));
+      expect(payloads.find((payload) => payload.operationId?.startsWith("GET "))).toEqual({
+        operationId: "GET /api/companies/{companyId}/summary-slots/{scopeKind}/{slotKey}",
+        pathParams: { companyId, scopeKind: "workspaces_overview", slotKey: "header" },
+        query: {},
+      });
+      expect(payloads.find((payload) => payload.operationId?.startsWith("PUT "))).toMatchObject({
+        operationId: "PUT /api/companies/{companyId}/summary-slots/{scopeKind}/{slotKey}",
+        pathParams: { companyId, scopeKind: "workspaces_overview", slotKey: "header" },
+        body: { scopeId: null, generationIssueId: generated.generatingIssue.id },
+      });
     });
 
     it("keeps summaries and snapshots isolated between execution workspaces", async () => {
@@ -442,6 +480,104 @@ describeEmbeddedPostgres("summary slot service", () => {
         failureReason: expect.stringContaining("was cancelled before writing a summary"),
       });
     });
+
+    it("stops a blocked generation and permits an explicit retry", async () => {
+      const companyId = await seedCompany();
+      const projectId = await seedProject(companyId);
+      await seedSummarizer(companyId);
+      const svc = summarySlotService(db);
+      const selector = projectSelector(companyId, projectId);
+      const generated = await svc.generate(selector, { userId: "board-user" });
+
+      await issueService(db).update(generated.generatingIssue.id, { status: "blocked" });
+
+      const stored = await db.select().from(summarySlots).where(eq(summarySlots.id, generated.slot.id));
+      expect(stored[0]).toMatchObject({ status: "failed", failureReason: expect.stringContaining("is blocked") });
+      const retry = await svc.generate(selector, { userId: "board-user" });
+      expect(retry.alreadyGenerating).toBe(false);
+      expect(retry.generatingIssue.id).not.toBe(generated.generatingIssue.id);
+    });
+
+    it.each(["blocked", "done", "cancelled"])("projects an old %s generation as failed without mutating it on read", async (status) => {
+      const companyId = await seedCompany();
+      const projectId = await seedProject(companyId);
+      await seedSummarizer(companyId);
+      const svc = summarySlotService(db);
+      const selector = projectSelector(companyId, projectId);
+      const generated = await svc.generate(selector, { userId: "board-user" });
+      await db.update(issues).set({ status }).where(eq(issues.id, generated.generatingIssue.id));
+
+      expect((await svc.getSlot(selector)).slot).toMatchObject({ status: "failed", failureReason: expect.any(String) });
+      expect((await svc.listRevisions(selector)).slot?.status).toBe("failed");
+      const stored = await db.select().from(summarySlots).where(eq(summarySlots.id, generated.slot.id));
+      expect(stored[0]?.status).toBe("generating");
+    });
+
+    it.each(["failed", "timed_out", "cancelled", "interrupted"])("stops the spinner after a %s run and retries with a new generation", async (status) => {
+      const companyId = await seedCompany();
+      const projectId = await seedProject(companyId);
+      const agentId = await seedSummarizer(companyId);
+      const svc = summarySlotService(db);
+      const selector = projectSelector(companyId, projectId);
+      const generated = await svc.generate(selector, { userId: "board-user" });
+      await db.insert(heartbeatRuns).values({
+        companyId, agentId, status,
+        contextSnapshot: { issueId: generated.generatingIssue.id },
+        errorCode: "provider_connection_failed",
+      });
+
+      const failed = await svc.getSlot(selector);
+      expect(failed.slot).toMatchObject({ status: "failed", failureReason: expect.stringContaining("provider_connection_failed") });
+      expect(failed.document).toBeNull();
+      const retry = await svc.generate(selector, { userId: "board-user" });
+      expect(retry.alreadyGenerating).toBe(false);
+      expect(retry.generatingIssue.id).not.toBe(generated.generatingIssue.id);
+    });
+
+    it.each(["queued", "running", "scheduled_retry"])("keeps a %s retry active after an earlier failed run", async (status) => {
+      const companyId = await seedCompany();
+      const projectId = await seedProject(companyId);
+      const agentId = await seedSummarizer(companyId);
+      const svc = summarySlotService(db);
+      const selector = projectSelector(companyId, projectId);
+      const generated = await svc.generate(selector, { userId: "board-user" });
+      await db.insert(heartbeatRuns).values([
+        { companyId, agentId, issueId: generated.generatingIssue.id, status: "failed", createdAt: new Date(1_000) },
+        { companyId, agentId, issueId: generated.generatingIssue.id, status, createdAt: new Date(2_000) },
+      ]);
+
+      expect((await svc.getSlot(selector)).slot?.status).toBe("generating");
+      expect((await svc.generate(selector, { userId: "board-user" })).alreadyGenerating).toBe(true);
+    });
+
+    it("keeps a queued wake active after failure and isolates unrelated project runs", async () => {
+      const companyId = await seedCompany();
+      const projectId = await seedProject(companyId);
+      const otherProjectId = await seedProject(companyId);
+      const agentId = await seedSummarizer(companyId);
+      const svc = summarySlotService(db);
+      const selector = projectSelector(companyId, projectId);
+      const generated = await svc.generate(selector, { userId: "board-user" });
+      const other = await svc.generate(projectSelector(companyId, otherProjectId), { userId: "board-user" });
+      await db.insert(heartbeatRuns).values([
+        { companyId, agentId, issueId: generated.generatingIssue.id, status: "failed" },
+        { companyId, agentId, issueId: other.generatingIssue.id, status: "running" },
+      ]);
+      const foreignCompanyId = await seedCompany();
+      const foreignAgentId = await seedSummarizer(foreignCompanyId);
+      await db.insert(heartbeatRuns).values({
+        companyId: foreignCompanyId, agentId: foreignAgentId, status: "running",
+        contextSnapshot: { issueId: generated.generatingIssue.id },
+      });
+
+      expect((await svc.getSlot(selector)).slot?.status).toBe("failed");
+      await db.insert(agentWakeupRequests).values({
+        companyId, agentId, source: "assignment", status: "queued",
+        payload: { issueId: generated.generatingIssue.id },
+      });
+      expect((await svc.getSlot(selector)).slot?.status).toBe("generating");
+      expect((await svc.generate(selector, { userId: "board-user" })).alreadyGenerating).toBe(true);
+    });
   });
 
   describe("summarizer writes", () => {
@@ -530,6 +666,28 @@ describeEmbeddedPostgres("summary slot service", () => {
       expect(revisions.revisions).toHaveLength(20);
       expect(revisions.revisions[0]!.revisionNumber).toBe(25);
       expect(revisions.revisions.at(-1)!.revisionNumber).toBe(6);
+    });
+
+    it("preserves the last successful document when the next generation fails", async () => {
+      const companyId = await seedCompany();
+      const projectId = await seedProject(companyId);
+      const summarizerAgentId = await seedSummarizer(companyId);
+      const { svc, generationIssueId, runId } = await startGeneration(companyId, projectId, summarizerAgentId);
+      const selector = projectSelector(companyId, projectId);
+      const written = await svc.write(
+        { ...selector, markdown: "# Existing summary", generationIssueId },
+        { agentId: summarizerAgentId, runId },
+      );
+      const next = await svc.generate(selector, { userId: "board-user" });
+      await db.insert(heartbeatRuns).values({
+        companyId, agentId: summarizerAgentId, issueId: next.generatingIssue.id, status: "failed",
+      });
+
+      const result = await svc.getSlot(selector);
+      expect(result.slot?.status).toBe("failed");
+      expect(result.document).toMatchObject({ id: written.document.id, body: "# Existing summary" });
+      const history = await svc.listRevisions(selector);
+      expect(history.revisions.map((revision) => revision.id)).toEqual([written.revision.id]);
     });
 
     it("appends further revisions and enforces optimistic baseRevisionId", async () => {

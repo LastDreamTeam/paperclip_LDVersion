@@ -212,6 +212,8 @@ const FALLBACK_SUMMARIZER_SKILL = [
   "",
   "# Summarize status",
   "",
+  "When Paperclip Runner provides search_api and call_api, use those managed tools for Paperclip reads and writes. Search for summary slot operations, then call the returned endpoint with the assigned scope and generationIssueId. The managed callback supplies the current company, agent, and run identity; do not obtain tokens or use shell HTTP to reach Paperclip. Direct HTTP is only for legacy runs without these tools.",
+  "",
   "Turn a Paperclip scope's current state into a short, colloquial Markdown summary and write it back to the scope's summary slot. Open with the 1–3 specific, concrete, actionable items the reader should do right now to unblock the work — each saying what to do and why it's the thing holding up progress, with an inline link — then a brief plain-prose status of where things stand, written for a reader who has not memorized issue ids or threads. Read whatever issues you need to understand the state, then focus on what's most important; never a task list or a dump of issue links. If genuinely nothing needs the reader, say so plainly in one line and name the next thing worth watching. Post the first `STATUS:` line immediately from the first task in context, keep streaming `STATUS:` lines while working, and emit the final Markdown between the summary-draft sentinels before the slot write. Read-and-report only; never fabricate status.",
   "",
 ].join("\n");
@@ -428,7 +430,7 @@ const DEFINITIONS = validateBuiltInAgentDefinitions([
     },
     defaultBudgetMonthlyCents: 0,
     bundle: {
-      stockVersion: "2026-08-02",
+      stockVersion: "2026-12-03",
       instructions: {
         entryFile: "AGENTS.md",
         files: {

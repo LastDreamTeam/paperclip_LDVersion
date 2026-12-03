@@ -2,7 +2,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { createHash } from "node:crypto";
 import { accessSync, chmodSync, constants, mkdirSync } from "node:fs";
 import { access } from "node:fs/promises";
-import { basename, dirname, isAbsolute, resolve } from "node:path";
+import { dirname, isAbsolute, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { and, eq } from "drizzle-orm";
 
@@ -13,6 +13,7 @@ import { agentSessionGoalActions, agentTaskSessions } from "@paperclipai/db";
 
 import { resolvePaperclipInstanceRoot } from "../../home-paths.js";
 import { localAgentRunnerTarget } from "../../lib/agent-runner-platform.js";
+import { bookwormRunnerCandidate } from "../../lib/local-bookworm-runner.js";
 import { failRunnerGoalAction } from "../runner-goals.js";
 import {
   BUNDLED_REMOTE_RUNNER_IDENTITY_MISMATCH,
@@ -186,14 +187,8 @@ function controllerPaperclipRunnerBinaryConfiguration(): string | undefined {
 export function* localRunnerCandidates(configuredPath?: string, execution: "local" | "remote" = "local") {
   if (configuredPath) yield configuredPath;
   if (execution === "remote") return;
-  const host = localAgentRunnerTarget();
-  if (host.platform !== "linux" || host.architecture !== "x64" || host.libc !== "glibc"
-      || !/^2\.3[4-8](?:\.\d+)?$/.test(host.glibcVersion ?? "")) return;
-  const serverRoot = resolve(moduleDirectory, "../..");
-  const runnerRoot = basename(serverRoot) === "src"
-    ? resolve(serverRoot, "../../packages/paperclip-runner/dist")
-    : resolve(serverRoot, "vendor/paperclip-runner");
-  yield resolve(runnerRoot, "bin/ld-bookworm-x64/paperclip-runnerd");
+  const candidate = bookwormRunnerCandidate(localAgentRunnerTarget());
+  if (candidate) yield candidate;
 }
 
 export function assertPaperclipRunnerBinaryConfiguration(

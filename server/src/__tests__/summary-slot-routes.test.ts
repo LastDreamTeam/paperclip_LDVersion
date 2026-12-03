@@ -1,6 +1,9 @@
 import express from "express";
 import request from "supertest";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { summarySlotRoutes } from "../routes/summary-slots.js";
+import { errorHandler } from "../middleware/index.js";
+import { unprocessable } from "../errors.js";
 
 const companyId = "22222222-2222-4222-8222-222222222222";
 const otherCompanyId = "33333333-3333-4333-8333-333333333333";
@@ -27,6 +30,7 @@ const mockSummarySlotService = vi.hoisted(() => ({
 
 const mockLogActivity = vi.hoisted(() => vi.fn());
 const mockHeartbeatWakeup = vi.hoisted(() => vi.fn());
+const mockIssueUpdate = vi.hoisted(() => vi.fn());
 
 function slot(overrides: Record<string, unknown> = {}) {
   return {
@@ -59,23 +63,18 @@ function generatingIssue(overrides: Record<string, unknown> = {}) {
   };
 }
 
-function registerModuleMocks() {
-  vi.doMock("../services/index.js", () => ({
+vi.mock("../services/index.js", () => ({
     accessService: () => mockAccessService,
     heartbeatService: () => ({ wakeup: mockHeartbeatWakeup }),
     instanceSettingsService: () => mockInstanceSettingsService,
+    issueService: () => ({ update: mockIssueUpdate }),
     logActivity: mockLogActivity,
-  }));
-  vi.doMock("../services/summary-slots.js", () => ({
+}));
+vi.mock("../services/summary-slots.js", () => ({
     summarySlotService: () => mockSummarySlotService,
-  }));
-}
+}));
 
 async function createApp(actor: Record<string, unknown>) {
-  const [{ summarySlotRoutes }, { errorHandler }] = await Promise.all([
-    vi.importActual<typeof import("../routes/summary-slots.js")>("../routes/summary-slots.js"),
-    vi.importActual<typeof import("../middleware/index.js")>("../middleware/index.js"),
-  ]);
   const app = express();
   app.use(express.json());
   app.use((req, _res, next) => {
@@ -107,13 +106,12 @@ const slotPath = `/api/companies/${companyId}/summary-slots/project/header?scope
 
 describe("summary slot routes", () => {
   beforeEach(() => {
-    vi.resetModules();
-    registerModuleMocks();
     vi.clearAllMocks();
     mockAccessService.decide.mockResolvedValue({ allowed: true, explanation: "Allowed." });
     mockAccessService.canUser.mockResolvedValue(true);
     mockInstanceSettingsService.getExperimental.mockResolvedValue({ enableSummaries: true });
     mockHeartbeatWakeup.mockResolvedValue({ id: "run-1" });
+    mockIssueUpdate.mockResolvedValue(generatingIssue({ status: "blocked" }));
     mockSummarySlotService.getSlot.mockResolvedValue({ slot: slot(), document: null, generatingIssue: null });
     mockSummarySlotService.listRevisions.mockResolvedValue({ slot: slot(), revisions: [] });
     mockSummarySlotService.generate.mockResolvedValue({
@@ -215,6 +213,25 @@ describe("summary slot routes", () => {
       expect(res.status, JSON.stringify(res.body)).toBe(200);
       expect(res.body.alreadyGenerating).toBe(true);
       expect(mockHeartbeatWakeup).not.toHaveBeenCalled();
+    });
+
+    it("blocks an unstarted generation when wakeup fails and preserves the HTTP error", async () => {
+      mockHeartbeatWakeup.mockRejectedValue(unprocessable("Runner unavailable"));
+      const app = await createApp(boardActor);
+      const response = await request(app).post(
+        `/api/companies/${companyId}/summary-slots/project/header/generate`,
+      ).send({ scopeId: projectId });
+
+      expect(response.status).toBe(422);
+      expect(response.body.error).toBe("Runner unavailable");
+      expect(mockIssueUpdate).toHaveBeenCalledExactlyOnceWith(generatingIssueId, {
+        status: "blocked", companyGuard: companyId, actorUserId: "board-user",
+      });
+      expect(mockLogActivity).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
+        action: "summary_slot.generate_failed",
+        details: { generatingIssueId, reason: "wakeup_failed" },
+      }));
+      expect(mockSummarySlotService.generate).toHaveBeenCalledOnce();
     });
 
     it("denies generate when the operator lacks tasks:assign", async () => {

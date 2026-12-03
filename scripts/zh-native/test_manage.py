@@ -24,6 +24,7 @@ class NativeReleaseTest(unittest.TestCase):
         self.target = self.store / "installs/npm" / BASE
         self.server = self.target / "node_modules/@paperclipai/server"
         self.adapter = self.server / "node_modules/@paperclipai/adapter-codex-local"
+        self.skills = self.server / "node_modules/@paperclipai/skills-catalog"
         self.live = self.server / "ui-dist"
         self.bundle = self.root / "bundle"
         self.marker = self.target / ".paperclip-zh-revision"
@@ -41,10 +42,12 @@ class NativeReleaseTest(unittest.TestCase):
         (self.server / "dist/build-info.json").write_text(json.dumps({"commit": SERVER_COMMIT}))
         self.adapter.mkdir(parents=True)
         (self.adapter / "package.json").write_text(json.dumps({"name": "@paperclipai/adapter-codex-local", "version": BASE}))
+        self.skills.mkdir(parents=True)
+        (self.skills / "package.json").write_text(json.dumps({"name": "@paperclipai/skills-catalog", "version": BASE}))
         inputs = {}
         for name in RUNTIME:
             package, relative = name.split("/", 1)
-            path = (self.adapter if package == "adapter" else self.server) / relative
+            path = {"adapter": self.adapter, "server": self.server, "skills": self.skills}[package] / relative
             if name != RUNNER:
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_bytes(b"official")
@@ -215,6 +218,51 @@ class NativeReleaseTest(unittest.TestCase):
         self.assertEqual(node_args[-4:], ["install", "--version", BASE, "--yes"])
         self.assertEqual(self.marker.read_text(), "b" * 40 + "\n")
         self.manage("rollback", "--services-stopped")
+
+    def test_summary_candidate_has_a_distinct_identity_and_complete_runtime(self):
+        self.assertEqual(RELEASE, "ld-2026.1202.0-zh.4-rc.1")
+        expected = {
+            "server/dist/lib/local-bookworm-runner.js",
+            "server/dist/lib/agent-runner-platform.js",
+            "server/dist/services/agent-runner-selection.js",
+            "server/dist/services/built-in-agents.js",
+            "server/dist/services/summary-slots.js",
+            "server/dist/services/summary-slot-finalization.js",
+            "server/dist/services/issues.js",
+            "skills/catalog/bundled/paperclip-operations/summarize-status/SKILL.md",
+        }
+        self.assertTrue(expected.issubset(RUNTIME), expected.difference(RUNTIME))
+
+    def test_ld3_upgrade_preserves_documents_and_its_rollback_record(self):
+        previous = self.target.parent / ".ld-2026.1202.0-zh.3/state.json"
+        previous.parent.mkdir()
+        previous.write_text('{"release":"ld-2026.1202.0-zh.3"}\n')
+        document = self.store.parent / "instances/default/agents/summarizer/AGENTS.md"
+        document.parent.mkdir(parents=True)
+        document.write_text("Custom instructions retained unchanged.\n")
+        custom_catalog = self.skills / "catalog/custom-summary.md"
+        custom_catalog.parent.mkdir(parents=True, exist_ok=True)
+        custom_catalog.write_text("Local catalog addition.\n")
+        added = self.server / "dist/lib/local-bookworm-runner.js"
+        added_map = added.with_suffix(".js.map")
+        added.unlink(missing_ok=True)
+        added_map.unlink(missing_ok=True)
+        skill = self.skills / "catalog/bundled/paperclip-operations/summarize-status/SKILL.md"
+        before_skill = skill.read_bytes() if skill.exists() else None
+        self.manage("prepare")
+        self.assertFalse(added.exists())
+        self.manage("apply", "--services-stopped")
+        self.assertTrue(added.is_file())
+        self.assertIn(b"summarize-status", skill.read_bytes())
+        self.assertEqual(document.read_text(), "Custom instructions retained unchanged.\n")
+        self.assertEqual(custom_catalog.read_text(), "Local catalog addition.\n")
+        self.assertEqual(previous.read_text(), '{"release":"ld-2026.1202.0-zh.3"}\n')
+        self.manage("rollback", "--services-stopped")
+        self.assertFalse(added.exists())
+        self.assertFalse(added_map.exists())
+        self.assertEqual(skill.read_bytes() if skill.exists() else None, before_skill)
+        self.assertEqual(document.read_text(), "Custom instructions retained unchanged.\n")
+        self.assertEqual(previous.read_text(), '{"release":"ld-2026.1202.0-zh.3"}\n')
 
 
 if __name__ == "__main__":

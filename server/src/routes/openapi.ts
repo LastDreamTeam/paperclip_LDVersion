@@ -73,6 +73,7 @@ import {
   builtInAgentProvisionSchema,
   generateSummarySlotSchema,
   writeSummarySlotSchema,
+  summarySlotQuerySchema,
   createStatusCardSchema,
   patchStatusCardSchema,
   refreshStatusCardSchema,
@@ -3462,7 +3463,7 @@ registry.registerPath({
   path: "/api/companies/{companyId}/summary-slots/{scopeKind}/{slotKey}",
   tags: ["summaries"],
   summary: "Get a summary slot with its latest document and generation state",
-  request: { params: summarySlotParams },
+  request: { params: summarySlotParams, query: summarySlotQuerySchema },
   responses: {
     200: r.ok(),
     401: r.unauthorized,
@@ -3477,7 +3478,7 @@ registry.registerPath({
   path: "/api/companies/{companyId}/summary-slots/{scopeKind}/{slotKey}/revisions",
   tags: ["summaries"],
   summary: "List dated revisions for a summary slot",
-  request: { params: summarySlotParams },
+  request: { params: summarySlotParams, query: summarySlotQuerySchema },
   responses: {
     200: r.ok(),
     401: r.unauthorized,

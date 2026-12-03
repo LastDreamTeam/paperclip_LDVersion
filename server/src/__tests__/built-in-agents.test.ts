@@ -1477,6 +1477,45 @@ describeEmbeddedPostgres("built-in agents", () => {
     });
   });
 
+  it.each([false, true])("reconciles Summarizer stock skills while preserving configuration and custom documents (modified=%s)", async (modified) => {
+    const companyId = await seedCompany({ requireApproval: false });
+    const service = builtInAgentService(db);
+    const created = await service.ensure(companyId, "summarizer");
+    await writeInstructionEntry(created.agent!, "AGENTS.md", "# Operator summary instructions\nKeep this document.\n");
+    const savedConfig = {
+      ...created.agent!.adapterConfig,
+      model: "selected-model",
+      engine: "cli",
+      extraArgs: ["--skip-git-repo-check"],
+      env: { SUMMARY_LANGUAGE: { type: "plain", value: "en" } },
+    };
+    await db.update(agents).set({ adapterType: "codex_local", adapterConfig: savedConfig }).where(eq(agents.id, created.agentId!));
+    const definition = listBuiltInAgentDefinitions().find((item) => item.key === "summarizer")!;
+    const skillResource = created.resources.find((item) => item.resourceKind === "skill")!;
+    const packagePath = Object.keys(definition.bundle!.skill.files)[0]!;
+    const oldMarkdown = "---\nname: summarize-status\n---\n\n# Previous stock procedure\n";
+    const currentMarkdown = modified ? oldMarkdown + "Operator addition.\n" : oldMarkdown;
+    await db.update(companySkills).set({ markdown: currentMarkdown }).where(eq(companySkills.id, skillResource.resourceId!));
+    await db.update(builtInManagedResources).set({ stockHash: stockHash({ [packagePath]: oldMarkdown }), stockVersion: "2026-08-02" })
+      .where(and(eq(builtInManagedResources.companyId, companyId), eq(builtInManagedResources.resourceKind, "skill")));
+
+    const reconciled = await service.ensure(companyId, "summarizer");
+    expect(reconciled.agentId).toBe(created.agentId);
+    expect(reconciled.agent).toMatchObject({ adapterType: "codex_local", adapterConfig: {
+      model: savedConfig.model, engine: savedConfig.engine, extraArgs: savedConfig.extraArgs, env: savedConfig.env,
+    } });
+    expect((await agentInstructionsService().readFile(reconciled.agent!, "AGENTS.md")).content).toBe("# Operator summary instructions\nKeep this document.\n");
+    expect(reconciled.resources.find((item) => item.resourceKind === "skill")).toMatchObject({
+      stockStatus: modified ? "operator_modified" : "stock_current",
+    });
+    const [skill] = await db.select().from(companySkills).where(eq(companySkills.id, skillResource.resourceId!));
+    if (modified) expect(skill!.markdown).toBe(currentMarkdown);
+    else {
+      expect(skill!.markdown).toContain("call_api");
+      expect(skill!.markdown).toContain("generationIssueId");
+    }
+  });
+
   it("restores Summarizer instruction drift on reset", async () => {
     const companyId = await seedCompany();
     const builtIns = builtInAgentService(db);

@@ -12411,8 +12411,8 @@ export function issueService(db: Db) {
               });
             }
           }
+          await finalizeSummarySlotsForTerminalIssue(tx, updated);
           if (updated.status === "done" || updated.status === "cancelled") {
-            await finalizeSummarySlotsForTerminalIssue(tx, updated);
             // Every terminal transition funnels through here, including direct
             // service callers (tree control, recovery, status cards)
             // that never touch the HTTP routes. Governed cards expire; ordinary

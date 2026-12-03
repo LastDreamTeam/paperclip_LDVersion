@@ -87,6 +87,22 @@ describe("Codex selected native account verification", () => {
       expect((await readdir(home)).sort()).toEqual(["account-store.json", "auth.json"]);
     } finally { readCredential.mockRestore(); await rm(home, { recursive: true, force: true }); }
   });
+  it.each([false, true])("uses the same raw PATH selection for the native setup probe (explicit=%s)", async explicit => {
+    const root = await mkdtemp(join(tmpdir(), "native-cli-readiness-"));
+    try {
+      const directory = join(root, ".local", "bin");
+      await mkdir(directory, { recursive: true });
+      const binary = join(directory, "codex");
+      await writeFile(binary, "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+      vi.stubEnv("PATH", root); vi.stubEnv("HOME", root); vi.stubEnv("CODEX_PATH", undefined);
+      nativeProbe.mockImplementation(async input => { await input.onCleanupConfirmed(); return receipt("codex", "gpt-6-luna"); });
+      const result = await testNativeRunnerAuthentication({ companyId: "company", adapterType: "paperclip_runner", config: {
+        env: explicit ? { PATH: "" } : {},
+      } }, "codex", "gpt-6-luna");
+      expect(result.status).toBe("pass");
+      expect(nativeProbe.mock.calls[0][0].transportOptions.codexCommand).toBe(explicit ? undefined : binary);
+    } finally { await rm(root, { recursive: true, force: true }); }
+  });
   it.each(["local", "remote"])("cleans its own private root when %s credential staging fails before probe handoff", async transport => {
     const home = await realpath(await mkdtemp(join(tmpdir(), "native-preflight-staging-")));
     const auth = '{"tokens":{"account_id":"fixture-account","access_token":"fixture-access"}}';

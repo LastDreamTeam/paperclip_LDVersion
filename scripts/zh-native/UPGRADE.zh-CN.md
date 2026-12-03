@@ -1,22 +1,26 @@
-# Paperclip LD3 中文稳定版 · 原生安装、升级与回滚
+# Paperclip LD4 RC1 候选版 · 原生安装、升级与回滚
 
-LD3 基于官方 `paperclipai@2026.1202.0`。原生安装器适用于 Linux managed npm，要求 Python 3.9+、glibc、支持 `RENAME_EXCHANGE` 的本地文件系统，以及服务账号可用的 Node.js 24.11+ 和 npm。Debian 12 x86-64 可直接使用发行包内的 Bookworm Runner。Node、PostgreSQL 和连接器账号由部署方提供。
+**本手册对应尚未发布为稳定版的 `ld-2026.1202.0-zh.4-rc.1` 候选构建。本文提供维护步骤，不代表已经部署或通过真实模型登录验收。部署前须先核对对应提交、构建摘要和验收记录。**
+
+LD4 RC1 基于官方 `paperclipai@2026.1202.0`。原生安装器适用于 Linux managed npm，要求 Python 3.9+、glibc、支持 `RENAME_EXCHANGE` 的本地文件系统，以及服务账号可用的 Node.js 24.11+ 和 npm。Debian 12 x86-64 可直接使用发行包内的 Bookworm Runner。Node、PostgreSQL 和连接器账号由部署方提供。
 
 | 起点 | 操作 |
 | --- | --- |
 | 新服务账号，尚无实例和 managed shim | 按下节运行 `install`，再配置首个实例 |
-| 官方 2026.1202.0、LD1 或 LD2 | 在线 `prepare`，等待任务结束，停服后 `apply`；同版本可交换回升级前的目录 |
+| 官方 2026.1202.0、LD1、LD2 或 LD3 | 在线 `prepare`，等待任务结束，停服后 `apply`；同版本可交换回升级前的目录 |
 | 官方 2026.1117.0 | 提前预置 2026.1202.0，备份并试恢复数据库，停服切换；回滚时同时恢复与旧版本相符的数据 |
 
 ## 全新安装
 
-以将来运行服务的账号登录，确认 `HOME`、`PATH` 以及自定义 `PAPERCLIP_HOME` 与服务环境一致。从正式版下载 `paperclip-ld-2026.1202.0-zh.3.tar.gz`、`UPGRADE.zh-CN.md` 和 `SHA256SUMS` 至同一目录。在该目录执行：
+以将来运行服务的账号登录，确认 `HOME`、`PATH` 以及自定义 `PAPERCLIP_HOME` 与服务环境一致。从维护者交付的候选构建取得 `paperclip-ld-2026.1202.0-zh.4-rc.1.tar.gz`、`UPGRADE.zh-CN.md` 和 `SHA256SUMS` 至同一目录。在该目录执行：
 
 ```bash
 set -eu
+umask 077
+export npm_config_umask=077
 sha256sum --check --strict SHA256SUMS
-bundle=$(mktemp -d "$HOME/.paperclip-ld3.XXXXXXXX")
-tar -xzf paperclip-ld-2026.1202.0-zh.3.tar.gz -C "$bundle"
+bundle=$(mktemp -d "$HOME/.paperclip-ld4rc1.XXXXXXXX")
+tar -xzf paperclip-ld-2026.1202.0-zh.4-rc.1.tar.gz -C "$bundle"
 python3 "$bundle/manage.py" install
 python3 "$bundle/manage.py" status
 "$HOME/.local/bin/paperclipai" onboard --help
@@ -30,6 +34,7 @@ python3 "$bundle/manage.py" status
 
 ```bash
 set -euo pipefail
+umask 077
 : "${UNIT:?请设置服务名}" "${DOWNLOAD:?请设置发布附件下载目录的绝对路径}"
 systemctl show "$UNIT" -p User -p ExecStart -p MainPID
 pid=$(systemctl show "$UNIT" -p MainPID --value)
@@ -42,29 +47,29 @@ PAPERCLIP_HOME=$(proc_env PAPERCLIP_HOME)
 PAPERCLIP_HOME=${PAPERCLIP_HOME:-"$SERVICE_HOME/.paperclip"}
 CLI=${CLI:-"$SERVICE_HOME/.local/bin/paperclipai"}
 NODE_BIN=${NODE_BIN:-$(dirname "$(readlink -f "/proc/$pid/exe")")}
-svc() { sudo -u "$SERVICE_USER" env HOME="$SERVICE_HOME" PAPERCLIP_HOME="$PAPERCLIP_HOME" PAPERCLIP_CLI="$CLI" PATH="$NODE_BIN:$(dirname "$CLI"):/usr/local/bin:/usr/bin:/bin" "$@"; }
+svc() { sudo -u "$SERVICE_USER" env HOME="$SERVICE_HOME" PAPERCLIP_HOME="$PAPERCLIP_HOME" PAPERCLIP_CLI="$CLI" npm_config_umask=077 PATH="$NODE_BIN:$(dirname "$CLI"):/usr/local/bin:/usr/bin:/bin" "$@"; }
 svc "$NODE_BIN/node" --version
 svc npm --version
 previous=$(svc "$CLI" --version | awk 'NR==1 {print $1}')
 case "$previous" in 2026.1117.0|2026.1202.0) ;; *) echo "不支持的起始版本 $previous"; exit 1;; esac
 ```
 
-从 [LD3 正式版](https://github.com/LastDreamTeam/paperclip_LDVersion/releases/tag/ld-2026.1202.0-zh.3) 下载 `paperclip-ld-2026.1202.0-zh.3.tar.gz` 和外部 `SHA256SUMS`。外部清单校验压缩包。包内 `SHA256SUMS`、`UI_SHA256SUMS` 和 `RUNTIME_SHA256SUMS` 分别校验管理脚本与清单、前端和运行组件。
+从维护者交付的候选构建取得 `paperclip-ld-2026.1202.0-zh.4-rc.1.tar.gz` 和外部 `SHA256SUMS`。外部清单校验压缩包。包内 `SHA256SUMS`、`UI_SHA256SUMS` 和 `RUNTIME_SHA256SUMS` 分别校验管理脚本与清单、前端和运行组件。
 
 ```bash
-archive=paperclip-ld-2026.1202.0-zh.3.tar.gz
+archive=paperclip-ld-2026.1202.0-zh.4-rc.1.tar.gz
 (
   cd "$DOWNLOAD"
   expected=$(awk -v name="$archive" '$2==name {print $1}' SHA256SUMS)
   [[ "$expected" =~ ^[0-9a-f]{64}$ ]]
   printf '%s  %s\n' "$expected" "$archive" | sha256sum --check --strict -
 )
-BUNDLE=$(svc mktemp -d "$SERVICE_HOME/.paperclip-ld3.XXXXXXXX")
+BUNDLE=$(svc mktemp -d "$SERVICE_HOME/.paperclip-ld4rc1.XXXXXXXX")
 svc tar -xzf - -C "$BUNDLE" < "$DOWNLOAD/$archive"
 svc bash -c 'cd "$1" && sha256sum --quiet -c SHA256SUMS && sha256sum --quiet -c UI_SHA256SUMS && sha256sum --quiet -c RUNTIME_SHA256SUMS' _ "$BUNDLE"
-ld3() { svc python3 "$BUNDLE/manage.py" "$@"; }
-ld3 prepare
-ld3 status
+ld4rc1() { svc python3 "$BUNDLE/manage.py" "$@"; }
+ld4rc1 prepare
+ld4rc1 status
 ```
 
 准备脚本核验目标服务器版本并在同一文件系统预置一套完整的 managed npm 安装。预留至少一份完整安装目录的空间，另计 npm 缓存和备份。若本地尚无目标版本，会从 npm 官方源下载。保留原版本、预置目录、包和 `BUNDLE` 路径。此过程可在旧服务运行时重复执行。整个维护窗口内暂停其他自动升级，避免另一个进程同时执行 `paperclipai install/update`。
@@ -80,7 +85,7 @@ ld3 status
 test "$DB" != "$RESTORE_DB"
 PGPORT=${PGPORT:-5432}
 umask 077
-BACKUP=$(mktemp -d /var/backups/paperclip-ld3.XXXXXXXX)
+BACKUP=$(mktemp -d /var/backups/paperclip-ld4rc1.XXXXXXXX)
 db() { sudo -u postgres "$@"; }
 db pg_dump -p "$PGPORT" -Fc -d "$DB" > "$BACKUP/before.dump"
 tar --acls --xattrs -czf "$BACKUP/instance.tgz" -C "$(dirname "$INSTANCE_DIR")" "$(basename "$INSTANCE_DIR")"
@@ -99,20 +104,20 @@ done
 
 ```bash
 : "${HEALTH_URL:?请设置此实例的完整 /api/health 地址}"
-ld3 apply --unit "$UNIT"
-ld3 status
+ld4rc1 apply --unit "$UNIT"
+ld4rc1 status
 svc "$CLI" --version
 ```
 
-`--unit` 会检查指定 systemd 单元已停止。其他监督程序请先停止所有副本，再使用 `--services-stopped`。完整目录在一次原子交换中切换，前端、后端 Runner 选择逻辑与 Codex 适配器随同一版本目录生效。重复 `apply` 会校验现状，保留第一次切换留下的回滚点。操作中断时保持服务停止，检查 `ld3 status`，重试原命令或执行回滚。
+`--unit` 会检查指定 systemd 单元已停止。其他监督程序请先停止所有副本，再使用 `--services-stopped`。完整目录在一次原子交换中切换，前端、后端 Runner 选择逻辑、摘要服务、内置摘要技能与 Codex 适配器随同一版本目录生效。重复 `apply` 会校验现状，保留第一次切换留下的回滚点。操作中断时保持服务停止，检查 `ld4rc1 status`，重试原命令或执行回滚。
 
 从 **2026.1117.0** 升级时，先对一个实例开放这次启动所需的数据库迁移。**原版本为 2026.1202.0** 时直接沿用原单元的迁移策略。仅执行适用的分支。
 
 ```bash
 if [[ "$previous" == 2026.1117.0 ]]; then
   dir="/run/systemd/system/$UNIT.d"
-  drop="$dir/zz-paperclip-ld3-migrate.conf"
-  envfile="$dir/zz-paperclip-ld3-migrate.env"
+  drop="$dir/zz-paperclip-ld4rc1-migrate.conf"
+  envfile="$dir/zz-paperclip-ld4rc1-migrate.env"
   test ! -e "$drop" && test ! -e "$envfile" || exit 1
   mkdir -p "$dir"
   printf '%s\n' 'PAPERCLIP_MIGRATION_AUTO_APPLY=true' > "$envfile"
@@ -124,18 +129,37 @@ journalctl -u "$UNIT" -n 80 --no-pager
 curl --fail --silent --show-error --retry 12 --retry-connrefused --retry-delay 2 "$HEALTH_URL"
 ```
 
-健康接口应返回 `status: ok`。通过日常入口使用原账号登录，核对任务、代理详情、产物和附件；切换为简体中文并刷新。worker 的缓存标识可从 `ld3 status` 和新 `sw.js` 中核对。如已打开的旧标签仍停留在旧界面，在线重新加载。反向代理若自行缓存 `index.html` 或 `sw.js`，刷新这两项的缓存。确认既有任务、用户输入和适配器运行正常后，移除本次创建的临时迁移文件（如有）并执行 `systemctl daemon-reload`，再启动其余副本、恢复写入。
+健康接口应返回 `status: ok`。通过日常入口使用原账号登录，核对任务、代理详情、产物和附件；切换为简体中文并刷新。worker 的缓存标识可从 `ld4rc1 status` 和新 `sw.js` 中核对。如已打开的旧标签仍停留在旧界面，在线重新加载。反向代理若自行缓存 `index.html` 或 `sw.js`，刷新这两项的缓存。确认既有任务、用户输入和适配器运行正常后，移除本次创建的临时迁移文件（如有）并执行 `systemctl daemon-reload`，再启动其余副本、恢复写入。
 
 ## 4. 回滚与后续更新
 
-停止全部副本，并先保存升级后需要保留的新增数据。运行 `ld3 rollback --unit "$UNIT"`（其他监督程序使用 `--services-stopped`），再运行 `ld3 status` 和 `svc "$CLI" --version`。
+停止全部副本，并先保存升级后需要保留的新增数据。运行 `ld4rc1 rollback --unit "$UNIT"`（其他监督程序使用 `--services-stopped`），再运行 `ld4rc1 status` 和 `svc "$CLI" --version`。
 
-- **来自 LD1、LD2 或官方 2026.1202.0**：回滚命令交换回此次升级前的 managed 安装目录，恢复当时的前端、后端和适配器文件。官方后端版本相同，业务库可继续使用。如果维护期间另有数据库或存储变更，按对应恢复点处理。验收原界面和既有数据。
+- **来自 LD1、LD2、LD3 或官方 2026.1202.0**：回滚命令交换回此次升级前的 managed 安装目录，恢复当时的前端、后端和适配器文件。官方后端版本相同，业务库可继续使用。如果维护期间另有数据库或存储变更，按对应恢复点处理。验收原界面和既有数据。
 - **来自 2026.1117.0**：回滚命令用官方 shim 重新激活旧版。若已运行新版迁移，把旧服务指向升级前备份恢复出的独立数据库，同时恢复同一时点的实例配置、密钥、附件和外部存储。保留升级后的库，另行处理写入增量。移除本次临时迁移设置、重读 systemd 配置，启动旧实例并核验健康、原账号及原任务。
 
-保留用于回滚的旧 payload 和 LD3 目录，直到维护窗口结束。官方 `paperclipai update` 切到其他版本时，会启用目标版本随附的后端、适配器、Runner 和前端。继续使用本发行版的修复请取与目标服务器精确匹配的发行包。
+保留用于回滚的旧 payload 和 LD4 RC1 目录，直到维护窗口结束。官方 `paperclipai update` 切到其他版本时，会启用目标版本随附的后端、适配器、Runner 和前端。继续使用本发行版的修复请取与目标服务器精确匹配的发行包。
 
-## 两个运行故障的排查与验收
+## Summarizer 配置与验收
+
+LD3 的本机 Agent 选择门槛仍要求 glibc 2.39；它与 Dot 使用的 Bookworm Runner 选择路径不同。因此仅确认 Dot 正常或健康接口返回 200，不能证明 Summarizer 已能通过原生执行器写入。该候选版只为本地 Codex 接受固定摘要、实际元数据探测成功的同版 Bookworm Runner；远程目标、其他架构及不可验证制品仍沿用原来的资格检查。禁用的适配器、适配器覆盖和不支持的环境不会因此获准。
+
+安装器只切换程序文件，不修改任何 Agent 配置、认证、模型账号或实例文档。新版内置技能优先使用原生 `search_api` / `call_api` 回调；写入仍由当前运行身份、生成任务和指定摘要范围授权。无须开放代理沙箱网络，也不需要把服务凭据放入任务。
+
+完成前面的二进制升级后，由有权配置 Agent 的操作者从日常浏览器入口继续：
+
+1. 打开既有 **Summarizer**，记下 Agent ID、当前配置修订、所选模型和账号绑定。导出并保留原指令与技能内容供恢复；不要另建替代 Agent。
+2. 在 **Harness / Runtime** 页点击 **Upgrade to Paperclip Runner**。该操作使用正常配置修订校验，并保留模型、账号绑定、指令和历史。升级后的首次运行会创建原生会话。仅兼容的设置可以转换；遇到 `agent_runner_unavailable` 或 `agent_runner_config_incompatible` 时，先检查错误列出的资格或字段。不要删除权限限制来强行通过。此候选支持单独的 `--skip-git-repo-check` 旧 CLI 参数；其他额外参数仍需现有校验。
+3. 使用现有登录会话调用正常的资源同步（reconcile）接口： `POST /api/companies/{companyId}/built-in-agents/summarizer/reconcile`，请求体 `{}`，使用当前操作者已有的登录会话。它更新未改动的官方技能；已自定义的指令和技能保留。若 `summarize-status` 显示已修改，先对照候选版技能里的原生回调说明审阅差异，不执行重置覆盖。
+4. 若 Summarizer 暂停，按通常的启用流程恢复它；保留原来的模型、账号和预算。打开一个允许验收的项目，在项目标题旁点击 **Generate / Refresh**。核对生成任务确实分配给同一个内置 Summarizer，并使用 Paperclip Runner。
+5. 等待新 Markdown 修订写入，核对项目标题旁可见内容、修订号、`generationIssueId` 和实际模型。再刷新页面确认持久化。只出现任务评论或流式草稿不算成功。
+6. 在独立验收项目验证失败路径：生成任务被阻塞或相应运行失败后，卡片应显示失败原因并停止转圈。旧版本遗留的相同状态在读取时同样恢复显示。成功写入过的旧修订应继续可读。
+
+新安装从内置 Agent 设置入口选择 Codex、原有可用账号和实际可访问的模型；在资格通过时确认 Paperclip Runner，再完成第 4–6 步。首次设置、账号登录和真实模型运行由部署方在自己的授权环境完成。测试夹具的通过结果不代替这些验收。
+
+回滚时先停止该 Agent 的新任务并等候活动运行结束。通过既有配置修订恢复入口恢复升级前的 Agent 配置（`POST /api/agents/{agentId}/config-revisions/{revisionId}/rollback?companyId={companyId}`，请求体 `{}`，使用已有登录会话）；若技能已同步且需精确回退，按升级前保存的技能内容恢复原版本。然后执行上一节的安装目录回滚。程序回滚不删除摘要修订，也不自动逆转数据库中已保存的 Agent 配置或技能版本。保留升级前后的数据和配置修订供核对。
+
+## 继承的运行修复与验收
 
 ### Debian 12 上 Dot 能配对，但聊天没有回复
 
@@ -148,9 +172,7 @@ curl --fail --silent --show-error --retry 12 --retry-connrefused --retry-delay 2
 | 含 Runner 的层 | `40e957747d1ef0cf52dcab9a1b4b26bc0b77b0cb154e7ebcafdbad7e27591c74` |
 | `runner-package/dist/bin/paperclip-runnerd` | `762aa38ca9839cf1be799e719c4895b0edacfc5bc91f64e5b709c750788e2566` |
 
-最初修复时，运维在一台 Debian 12 原生实例上核对摘要和 ELF 依赖，以服务账号验证二进制，等所有在途任务结束，将它单独存入持久化目录，用 systemd drop-in 设置绝对路径 `PAPERCLIP_RUNNER_BINARY`，然后仅重启 Paperclip。一次新的真实 Dot 聊天通过了下列三项。系统 glibc、官方 npm Runner、数据库和已有 OAuth 绑定均得到保留。
-
-LD3 为 Linux x86-64、glibc 2.34 至 2.38 的本地 Controller 优先选择独立的 Bookworm Runner。已有明确指定的 `PAPERCLIP_RUNNER_BINARY` 继续优先，包括已生效的运维热修复。排查时先核对服务实际使用的路径、文件摘要、可执行权限及是否存在显式覆盖。切换 Runner 会影响该服务下使用本机 Runner 的所有 Agent。
+LD4 RC1 为 Linux x86-64、glibc 2.34 至 2.38 的本地 Controller 优先选择独立的 Bookworm Runner。已有明确指定的 `PAPERCLIP_RUNNER_BINARY` 继续优先，包括已生效的运维热修复。排查时先核对服务实际使用的路径、文件摘要、可执行权限及是否存在显式覆盖。切换 Runner 会影响该服务下使用本机 Runner 的所有 Agent。
 
 1. 在 Dot 新建真实聊天并发送一条要求简短回复的消息，在 Paperclip 确认收到此次消息。
 2. 在同一条 Dot 对话中收到对应回复，核对内容与本次消息一致。
@@ -160,23 +182,24 @@ LD3 为 Linux x86-64、glibc 2.34 至 2.38 的本地 Controller 优先选择独�
 
 [Issue #2](https://github.com/LastDreamTeam/paperclip_LDVersion/issues/2) 记录了同一服务下两个 Codex 版本并存的情况。登录探测找到了较新的主机 CLI，ACP 启动 app-server 时则选了适配器依赖附带的 `0.156.1`。现场曾为单个 Agent 配置绝对路径 `adapterConfig.env.CODEX_PATH`，使两条路径使用同一 CLI。
 
-LD3 的本地 Codex ACP 适配器会在服务账号的执行环境中选择 Codex CLI，并将结果用于实际运行。已有的显式选择仍有效。先用服务账号确认 `command -v codex`、`codex --version` 及 `codex login status`。若使用 systemd，在服务 `PATH` 中加入安装 Codex 的目录。需要固定到特定安装时，可以设置 `CODEX_PATH` 的绝对路径。模型还须在该账号的实际访问范围内。
+LD4 RC1 的本地 Codex ACP 适配器会在服务账号的执行环境中选择 Codex CLI，并将结果用于实际运行。已有的显式选择仍有效。先用服务账号确认 `command -v codex`、`codex --version` 及 `codex login status`。若使用 systemd，在服务 `PATH` 中加入安装 Codex 的目录。需要固定到特定安装时，可以设置 `CODEX_PATH` 的绝对路径。模型还须在该账号的实际访问范围内。
 
 用该 Agent 原先选定的模型提交一次只读短任务，确认 ACP 已完成一轮、收到预期回复且运行成功收尾。对话内容或凭据无需贴入公开 Issue。
 
 ## 从源码重建发行包
 
-在本标签对应的干净检出目录使用锁定的依赖。构建机除仓库的 Node.js、pnpm 及原生构建依赖外，还需要 Python 3.11+。以下从仓库根目录执行：
+在待审提交对应的干净检出目录使用锁定的依赖。构建机除仓库的 Node.js、Corepack 及原生构建依赖外，还需要 Python 3.11+。以下从仓库根目录执行，使用仓库声明的 pnpm 9.15.4：
 
 ```bash
-pnpm install --frozen-lockfile
+corepack pnpm@9.15.4 install --frozen-lockfile
 export PAPERCLIP_BUILD_COMMIT=$(git rev-parse HEAD)
 python3 scripts/fetch-bookworm-runner.py
-pnpm --filter @paperclipai/adapter-codex-local build
-pnpm --filter @paperclipai/server build
-pnpm --filter @paperclipai/ui build
+corepack pnpm@9.15.4 --filter @paperclipai/skills-catalog build
+corepack pnpm@9.15.4 --filter @paperclipai/adapter-codex-local build
+corepack pnpm@9.15.4 --filter @paperclipai/server build
+corepack pnpm@9.15.4 --filter @paperclipai/ui build
 runner=packages/paperclip-runner/dist/bin/ld-bookworm-x64/paperclip-runnerd
 python3 -B scripts/zh-native/build.py --revision "$PAPERCLIP_BUILD_COMMIT" --runner "$runner"
 ```
 
-构建脚本校验前端中的源码提交、service worker、运行组件和 Bookworm Runner 摘要，并在归档内写入逐文件校验清单。
+构建脚本校验前端中的源码提交、service worker、运行组件、内置技能目录及 Bookworm Runner 摘要，并在归档内写入逐文件校验清单。

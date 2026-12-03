@@ -383,7 +383,8 @@ export function resolveCodexAcpBillingIdentity(
   return { provider: "openai", biller, billingType };
 }
 
-async function resolveCodexAcpCli(env: Record<string, unknown>, remote: boolean): Promise<string | undefined> {
+/** The selected local CLI is shared by Legacy ACP and native app-server runs. */
+export async function resolveCodexLocalCli(env: Record<string, unknown>, remote: boolean): Promise<string | undefined> {
   if (Object.hasOwn(env, "CODEX_PATH")) return asString(env.CODEX_PATH, "") || undefined;
   if (remote) return undefined;
   if (process.env.CODEX_PATH) return process.env.CODEX_PATH;
@@ -423,7 +424,7 @@ export function createCodexAcpExecutor(options: CodexAcpExecutorOptions = {}): C
     });
     const config = buildCodexAcpConfig(ctx.config);
     const env = parseObject(config.env);
-    const codexCli = await resolveCodexAcpCli(env, target?.kind === "remote");
+    const codexCli = await resolveCodexLocalCli(env, target?.kind === "remote");
     if (codexCli) env.CODEX_PATH = codexCli;
     const result = await currentExecutor({
       ...ctx,
@@ -710,7 +711,7 @@ export async function testCodexAcpEnvironment(
     }
   }
 
-  const codexCli = await resolveCodexAcpCli(envConfig, targetIsRemote);
+  const codexCli = await resolveCodexLocalCli(envConfig, targetIsRemote);
   const checkLocalModelFloor = codexCli && resolveCodexAcpBillingIdentity(ctx).billingType === "subscription";
   if (commandResolvable && (targetIsRemote || checkLocalModelFloor)) {
     // Probe the executable used by ACP. Remote environments without an

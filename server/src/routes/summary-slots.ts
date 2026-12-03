@@ -3,7 +3,8 @@ import type { Db } from "@paperclipai/db";
 import { generateSummarySlotSchema, writeSummarySlotSchema } from "@paperclipai/shared";
 import { validate } from "../middleware/validate.js";
 import { forbidden, notFound } from "../errors.js";
-import { accessService, heartbeatService, instanceSettingsService, logActivity } from "../services/index.js";
+import { accessService, heartbeatService, instanceSettingsService, issueService, logActivity } from "../services/index.js";
+import { logger } from "../middleware/logger.js";
 import { queueIssueAssignmentWakeup } from "../services/issue-assignment-wakeup.js";
 import { summarySlotService } from "../services/summary-slots.js";
 import { assertCompanyAccess, getActorInfo } from "./authz.js";
@@ -54,7 +55,7 @@ export function summarySlotRoutes(db: Db) {
     req: Request,
     input: {
       companyId: string;
-      action: "summary_slot.generate_requested" | "summary_slot.write";
+      action: "summary_slot.generate_requested" | "summary_slot.generate_failed" | "summary_slot.write";
       slotId: string;
       details: Record<string, unknown>;
     },
@@ -133,26 +134,45 @@ export function summarySlotRoutes(db: Db) {
         },
       });
       if (!result.alreadyGenerating) {
-        await queueIssueAssignmentWakeup({
-          heartbeat,
-          issue: {
-            id: result.generatingIssue.id,
-            assigneeAgentId: result.generatingIssue.assigneeAgentId ?? null,
-            status: result.generatingIssue.status,
-          },
-          reason: "summary_slot_generation_requested",
-          mutation: "summary_slot.generate",
-          contextSource: "summary-slot.generate",
-          requestedByActorType: actor.actorType === "agent" ? "agent" : "user",
-          requestedByActorId: actor.actorId,
-          taskKey: summarySlotSessionTaskKey({
-            companyId,
-            scopeKind: result.slot.scopeKind,
-            slotKey: result.slot.slotKey,
-            scopeId: result.slot.scopeId,
-          }),
-          rethrowOnError: true,
-        });
+        try {
+          await queueIssueAssignmentWakeup({
+            heartbeat,
+            issue: {
+              id: result.generatingIssue.id,
+              assigneeAgentId: result.generatingIssue.assigneeAgentId ?? null,
+              status: result.generatingIssue.status,
+            },
+            reason: "summary_slot_generation_requested",
+            mutation: "summary_slot.generate",
+            contextSource: "summary-slot.generate",
+            requestedByActorType: actor.actorType === "agent" ? "agent" : "user",
+            requestedByActorId: actor.actorId,
+            taskKey: summarySlotSessionTaskKey({
+              companyId,
+              scopeKind: result.slot.scopeKind,
+              slotKey: result.slot.slotKey,
+              scopeId: result.slot.scopeId,
+            }),
+            rethrowOnError: true,
+          });
+        } catch (error) {
+          try {
+            await issueService(db).update(result.generatingIssue.id, {
+              status: "blocked",
+              companyGuard: companyId,
+              actorUserId: actor.actorId,
+            });
+            await logSummaryMutation(req, {
+              companyId,
+              action: "summary_slot.generate_failed",
+              slotId: result.slot.id,
+              details: { generatingIssueId: result.generatingIssue.id, reason: "wakeup_failed" },
+            });
+          } catch (finalizationError) {
+            logger.warn({ err: finalizationError, issueId: result.generatingIssue.id }, "Could not mark summary generation blocked after wakeup failure");
+          }
+          throw error;
+        }
       }
       res.status(result.alreadyGenerating ? 200 : 202).json(result);
     },

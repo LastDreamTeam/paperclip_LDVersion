@@ -5,7 +5,7 @@ import { createNativeUsageDelivery } from "../native-runtime/native-usage-delive
 import { flushBudgetEvaluationWork } from "../budgets.js";
 import { NativeSessionCloseUnrecoverableError, type PrpEvent } from "../../vendor/paperclip-runner/index.js";
 import { randomUUID } from "node:crypto";
-import { mkdtemp, rm, readFile } from "node:fs/promises";
+import { mkdtemp, rm, readFile, mkdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { agents, budgetPolicies, companies, completionContracts, nativeRunResults, costEvents, agentWakeupRequests, createDb, EMBEDDED_POSTGRES_TEST_TIMEOUT_MS, environmentLeases, environments, heartbeatRuns, issues, executionWorkspaces, nativeRunFinalizations, plugins, runUsageReceipts, workspaceOperations, type Db } from "@paperclipai/db";
@@ -453,6 +453,28 @@ describe.skipIf(!support.supported)("heartbeat runtime execution boundary", () =
     expect(executePaperclipNativeSession).toHaveBeenCalledWith(expect.objectContaining({ onExecutionLeaseAcquired: acquired }));
     // Preparation is still protected until the native executor claims its lease.
     expect(acquired).not.toHaveBeenCalled();
+  });
+  it.each([false, true])("resolves native Codex from raw adapter PATH before inheritance (explicit=%s)", async explicit => {
+    const { input } = await fixture(true);
+    const root = await mkdtemp(join(tmpdir(), "native-cli-dispatch-"));
+    const hostPath = process.env.PATH, hostHome = process.env.HOME, override = process.env.CODEX_PATH;
+    try {
+      const directory = join(root, ".local", "bin");
+      await mkdir(directory, { recursive: true });
+      const binary = join(directory, "codex");
+      await writeFile(binary, "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+      process.env.PATH = root; process.env.HOME = root; delete process.env.CODEX_PATH;
+      input.config.adapterEnv = explicit ? { PATH: "" } : {};
+      await executeHeartbeatRuntime(db, input);
+      expect(executePaperclipNativeSession).toHaveBeenCalledWith(expect.objectContaining({
+        runnerLocalCodexCommand: explicit ? null : binary,
+      }));
+    } finally {
+      if (hostPath === undefined) delete process.env.PATH; else process.env.PATH = hostPath;
+      if (hostHome === undefined) delete process.env.HOME; else process.env.HOME = hostHome;
+      if (override === undefined) delete process.env.CODEX_PATH; else process.env.CODEX_PATH = override;
+      await rm(root, { recursive: true, force: true });
+    }
   });
 
   it("passes current and earlier attempts' secrets and observability values to native dispatch", async () => {

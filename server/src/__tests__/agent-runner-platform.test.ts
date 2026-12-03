@@ -1,13 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const probe = vi.hoisted(() => ({ execFile: vi.fn() }));
+const probe = vi.hoisted(() => ({ execFile: vi.fn(), qualify: vi.fn(), current: vi.fn() }));
 vi.mock("node:child_process", () => ({ execFile: probe.execFile }));
+vi.mock("../lib/local-bookworm-runner.js", async original => ({
+  ...await original(), qualifyBookwormRunner: probe.qualify, bookwormRunnerQualificationCurrent: probe.current,
+}));
 const platform = Object.getOwnPropertyDescriptor(process, "platform")!;
 const architecture = Object.getOwnPropertyDescriptor(process, "arch")!;
 
 beforeEach(() => {
   vi.resetModules();
   probe.execFile.mockReset();
+  probe.qualify.mockReset().mockResolvedValue(undefined);
+  probe.current.mockReset().mockReturnValue(false);
   Object.defineProperty(process, "platform", { ...platform, value: "linux" });
   Object.defineProperty(process, "arch", { ...architecture, value: "x64" });
   vi.spyOn(process.report, "getReport").mockImplementation(() => {
@@ -28,6 +33,40 @@ function reply(stdout: string, error: Error | null = null) {
 }
 
 describe("local runner platform probe", () => {
+  it("recovers empty startup output once after loading, sharing concurrent requests", async () => {
+    reply("");
+    const module = await import("../lib/agent-runner-platform.js");
+    let complete!: (error: Error | null, stdout: string, stderr: string) => void;
+    probe.execFile.mockImplementation((_command, _args, _options, callback) => { complete = callback; });
+    const recovery = module.ensureLocalAgentRunnerPlatformReady();
+    expect(module.ensureLocalAgentRunnerPlatformReady()).toBe(recovery);
+    complete(null, "glibc 2.39\n", "");
+    await recovery;
+    expect(module.localPaperclipRunnerSupported()).toBe(true);
+    await module.ensureLocalAgentRunnerPlatformReady();
+    expect(probe.execFile).toHaveBeenCalledTimes(2);
+  });
+  it("keeps a failed recovery closed without repeatedly probing", async () => {
+    reply("");
+    const module = await import("../lib/agent-runner-platform.js");
+    for (let attempt = 0; attempt < 3; attempt++) await module.ensureLocalAgentRunnerPlatformReady();
+    expect(module.localPaperclipRunnerSupported()).toBe(false);
+    expect(probe.execFile).toHaveBeenCalledTimes(2);
+  });
+  it("admits only the currently verified local Bookworm target", async () => {
+    reply("glibc 2.36\n");
+    probe.qualify.mockResolvedValue({ path: "/verified/runner", identity: "fixture", configuredPath: undefined });
+    probe.current.mockReturnValue(true);
+    const module = await import("../lib/agent-runner-platform.js");
+    expect(module.localPaperclipRunnerSupported()).toBe(true);
+    expect(probe.qualify).toHaveBeenCalledOnce();
+    const local = module.localAgentRunnerTarget();
+    expect(module.localBookwormCodexRunnerSupported(local)).toBe(true);
+    expect(module.localBookwormCodexRunnerSupported({ ...local, driver: "ssh" })).toBe(false);
+    expect(module.localBookwormCodexRunnerSupported({ ...local, architecture: "arm64" })).toBe(false);
+    probe.current.mockReturnValue(false);
+    expect(module.localPaperclipRunnerSupported()).toBe(false);
+  });
   it.each([
     ["glibc 2.38\n", "2.38", false],
     ["glibc 2.39\n", "2.39", true],

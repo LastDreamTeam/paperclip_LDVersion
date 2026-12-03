@@ -13,7 +13,7 @@ import { claudeRunnerUnsupportedSettings, PaperclipRunnerProviderProfileError, r
 import { forbidden, unprocessable } from "../errors.js";
 import { runSshCommand } from "@paperclipai/adapter-utils/ssh";
 import { parseEnvironmentDriverConfig, resolveEnvironmentDriverConfigForRuntime, resolveSandboxProviderSecretRefPaths } from "./environment-config.js";
-import { localAgentRunnerTarget } from "../lib/agent-runner-platform.js";
+import { ensureLocalAgentRunnerPlatformReady, localAgentRunnerTarget, localBookwormCodexRunnerSupported } from "../lib/agent-runner-platform.js";
 import { normalizeClaudeRunnerOptions, type AgentConfigurationWarning } from "@paperclipai/shared";
 import { usesManagedCloudSandboxImage } from "./sandbox-snapshot-qualification.js";
 import { environmentCustomImageTemplateMatchesBaseConfig } from "./environment-custom-image-runtime.js";
@@ -75,7 +75,8 @@ export function agentRunnerAvailability(harness: string, target: RunnerTarget = 
       && (target.platform !== "linux" || (target.libc === "glibc" && target.glibcVersion))))
     && (["claude_local", "grok_local"].includes(harness)
       ? !!target.platform && paperclipRunnerSupportsPlatform(harness, target.platform, target.architecture ?? "", target.libc, target.glibcVersion)
-      : !target.platform || paperclipRunnerSupportsPlatform(harness, target.platform, target.architecture ?? "", target.libc, target.glibcVersion));
+      : !target.platform || paperclipRunnerSupportsPlatform(harness, target.platform, target.architecture ?? "", target.libc, target.glibcVersion)
+        || (harness === "codex_local" && target.driver === "local" && localBookwormCodexRunnerSupported(target)));
   const automatic = supported && !(harness === "claude_local" && target.driver === "ssh" && target.platform === "darwin");
   return { supportedRunners: supported ? ["paperclip", "legacy"] : ["legacy"], defaultRunner: automatic ? "paperclip" : "legacy" };
 }
@@ -347,14 +348,19 @@ function resolveAgentRunner(input: AgentRunnerSelection): { adapterType: string;
     }
     delete config.acpWarmHandleIdleMs;
   }
+  // app-server has no `codex exec` repository check. Accept only that exact
+  // compatibility flag; arbitrary CLI options still cannot be translated.
+  for (const key of ["extraArgs", "args"]) {
+    if (Array.isArray(config[key]) && config[key].every(value => value === "--skip-git-repo-check")) delete config[key];
+  }
   const unsupported = ["agentCommand", "stateDir", "warmHandleIdleMs", "extraArgs", "args", "search", "fastMode", "variant", "filesystemScope", "filesystemExtraPaths", "filesystemSandboxCommand", "networkScope", "networkAllowlist", "permissionMode", "maxTurns", "disableWebSearch", "outputInactivityTimeoutMs", "terminalResultCleanupGraceMs"]
     .filter(key => config[key] !== undefined && config[key] !== false && config[key] !== "" && config[key] !== 0 && !(Array.isArray(config[key]) && config[key].length === 0));
   if (config.command && config.command !== "codex") unsupported.push("command");
   if (config.mode && config.mode !== "persistent") unsupported.push("mode");
   if (config.engine && config.engine !== "cli" && config.engine !== "acp") unsupported.push("engine");
   if (config.nonInteractivePermissions && config.nonInteractivePermissions !== "deny") unsupported.push("nonInteractivePermissions");
-  if (config.dangerouslyBypassApprovalsAndSandbox === false) unsupported.push("dangerouslyBypassApprovalsAndSandbox");
-  if (config.dangerouslyBypassSandbox === false) unsupported.push("dangerouslyBypassSandbox");
+  // Native Codex always uses its managed workspace permission profile. An
+  // explicit false bypass flag agrees with that policy and grants no access.
   if (unsupported.length) incompatible(unsupported.map(field => aliasSources.get(field) ?? field));
   const env = config.env && typeof config.env === "object" && !Array.isArray(config.env)
     ? config.env as Record<string, unknown> : {};
@@ -367,7 +373,10 @@ function resolveAgentRunner(input: AgentRunnerSelection): { adapterType: string;
     incompatible(["env.PAPERCLIP_CODEX_ACP_NETWORK_ACCESS"]);
   }
   const effort = config.modelReasoningEffort ?? config.reasoningEffort ?? config.effort;
+  const preserveSandbox = config.dangerouslyBypassApprovalsAndSandbox === false || config.dangerouslyBypassSandbox === false;
   for (const key of ["engine", "command", "extraArgs", "args", "agentCommand", "mode", "nonInteractivePermissions", "stateDir", "warmHandleIdleMs", "dangerouslyBypassApprovalsAndSandbox", "dangerouslyBypassSandbox", "fastMode", "reasoningEffort", "effort"]) delete config[key];
+  // Retain restrictive intent for a later explicit conversion back to Legacy.
+  if (preserveSandbox) config.dangerouslyBypassApprovalsAndSandbox = false;
   if (config.model !== undefined && typeof config.model !== "string") incompatible(["model"]);
   config = { ...config, provider: "codex", model: typeof config.model === "string" && config.model.trim() ? config.model.trim() : PAPERCLIP_RUNNER_DEFAULT_MODELS.codex, codexPermissionMode: config.codexPermissionMode ?? "never", ...(config.lifecycleMode === undefined ? {} : { lifecycleMode: config.lifecycleMode }), ...(effort === undefined ? {} : { modelReasoningEffort: effort }) };
   try { resolvePaperclipRunnerNativeProviderInput({ backend: "codex_app_server", adapterConfig: config }); }
@@ -416,6 +425,7 @@ export async function resolveAgentRunnerTargetForCompany(db: Db, companyId: stri
   await waitForExternalAdapters();
   const { environment, driver, executionMode } = await resolveAgentRunnerEnvironmentForCompany(db, companyId, defaultEnvironmentId);
   const withPolicy = (value: RunnerTarget): RunnerTarget => ({ ...value, ...(executionMode ? { executionMode } : {}) });
+  if (driver === "local") await ensureLocalAgentRunnerPlatformReady();
   let target: RunnerTarget = driver === "local" ? localAgentRunnerTarget()
     : { driver };
   if (driver === "plugin" && environment) {

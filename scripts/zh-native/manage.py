@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Install, stage, activate or roll back LD3 in a Linux managed npm installation."""
+"""Install, stage, activate or roll back the LD4 candidate in a Linux managed npm installation."""
 
 import argparse
 from contextlib import contextmanager
@@ -19,14 +19,34 @@ import tempfile
 
 BASE = "2026.1202.0"
 OLD = "2026.1117.0"
-RELEASE = "ld-2026.1202.0-zh.3"
+RELEASE = "ld-2026.1202.0-zh.4-rc.1"
 SERVER_COMMIT = "1ffe1fecb0d2dab06987d89069fe502842f75d9b"
 RUNNER_SHA256 = "762aa38ca9839cf1be799e719c4895b0edacfc5bc91f64e5b709c750788e2566"
 RUNNER = "server/dist/vendor/paperclip-runner/bin/ld-bookworm-x64/paperclip-runnerd"
 CONTROLLER = "server/dist/services/native-runtime/native-codex-runner.js"
 EXECUTOR = "server/dist/services/native-runtime/native-session-executor.js"
 CODEX = "adapter/dist/server/acp.js"
-RUNTIME = (RUNNER, CONTROLLER, CONTROLLER + ".map", EXECUTOR, EXECUTOR + ".map", CODEX, CODEX + ".map")
+BOOKWORM_PROBE = "server/dist/lib/local-bookworm-runner.js"
+SUMMARY_SKILL = "skills/catalog/bundled/paperclip-operations/summarize-status/SKILL.md"
+SERVER_RUNTIME = (
+    BOOKWORM_PROBE,
+    "server/dist/lib/agent-runner-platform.js",
+    "server/dist/services/agent-runner-selection.js",
+    "server/dist/services/built-in-agents.js",
+    "server/dist/services/summary-slots.js",
+    "server/dist/services/summary-slot-finalization.js",
+    "server/dist/services/issues.js",
+    "server/dist/routes/openapi.js",
+    "server/dist/routes/summary-slots.js",
+    "server/dist/services/native-runtime/setup-readiness.js",
+    "server/dist/services/heartbeat/runtime-execution.js",
+)
+ADDED_RUNTIME = (RUNNER, BOOKWORM_PROBE, BOOKWORM_PROBE + ".map")
+RUNTIME = (
+    RUNNER, CONTROLLER, CONTROLLER + ".map", EXECUTOR, EXECUTOR + ".map", CODEX, CODEX + ".map",
+    *(name for entry in SERVER_RUNTIME for name in (entry, entry + ".map")),
+    SUMMARY_SKILL, "skills/generated/catalog.json", "skills/dist/generated/catalog.json",
+)
 
 
 def require(condition, message):
@@ -140,7 +160,8 @@ def package_roots(payload):
     server = package(payload, cli, "@paperclipai/server")
     build = json.loads((server / "dist/build-info.json").read_text("utf-8"))
     require(build["commit"] == SERVER_COMMIT, "Unexpected official server source revision.")
-    return {"server": server, "adapter": package(payload, server, "@paperclipai/adapter-codex-local")}
+    return {"server": server, "adapter": package(payload, server, "@paperclipai/adapter-codex-local"),
+            "skills": package(payload, server, "@paperclipai/skills-catalog")}
 
 
 def active_version(store):
@@ -155,7 +176,7 @@ def active_version(store):
 def stage_server(installs):
     payload = installs / BASE
     if not payload.exists():
-        with tempfile.TemporaryDirectory(dir=installs, prefix=".ld3-npm-") as temp:
+        with tempfile.TemporaryDirectory(dir=installs, prefix=f".{RELEASE}-npm-") as temp:
             candidate = Path(temp) / "payload"
             subprocess.run(["npm", "install", "--prefix", str(candidate), "--save-exact", "--no-fund",
                             "--no-audit", "--registry=https://registry.npmjs.org",
@@ -195,7 +216,7 @@ def runtime_paths(roots):
         group, relative = name.split("/", 1)
         path = roots[group] / relative
         require(path.resolve() == path, f"Unexpected symlink in runtime file: {path}")
-        require(name == RUNNER or path.is_file(), f"Missing managed runtime component: {path}")
+        require(name in ADDED_RUNTIME or path.is_file(), f"Missing managed runtime component: {path}")
         paths[name] = path
     return paths
 
@@ -249,11 +270,11 @@ def prepare(bundle, payload, area, wanted):
                 "The unactivated staging area changed. Preserve it before preparing again.")
         if payload_inventory(payload) == state["inventory"]:
             return
-    require(previous["revision"] != wanted["revision"] + "\n", "LD3 is installed without its rollback record.")
+    require(previous["revision"] != wanted["revision"] + "\n", f"{RELEASE} is installed without its rollback record.")
     live = package_roots(payload)["server"] / "ui-dist"
     require(worker_id(live) != wanted["worker"], "The changed board must have a fresh service worker build ID.")
     original_inventory = payload_inventory(payload)
-    with tempfile.TemporaryDirectory(dir=area.parent, prefix=".ld3-stage-") as temp:
+    with tempfile.TemporaryDirectory(dir=area.parent, prefix=f".{RELEASE}-stage-") as temp:
         stage = Path(temp) / "release"
         stage.mkdir(mode=0o700)
         swap = stage / "swap"
@@ -290,8 +311,8 @@ def prepare(bundle, payload, area, wanted):
 def install_lock(store):
     # Participate in the official CLI's exclusive hard-link lock protocol.
     lock = store / ".install.lock"
-    with tempfile.NamedTemporaryFile(dir=store, prefix=".ld3-lock-") as tmp:
-        token = f"{os.getpid()}:ld3:{Path(tmp.name).name}\n"
+    with tempfile.NamedTemporaryFile(dir=store, prefix=f".{RELEASE}-lock-") as tmp:
+        token = f"{os.getpid()}:{RELEASE}:{Path(tmp.name).name}\n"
         tmp.write(token.encode())
         tmp.flush()
         while True:
@@ -334,7 +355,7 @@ def check_stopped(args):
 def bootstrap(home, cli):
     require(cli == Path.home() / ".local/bin/paperclipai", "The official installer uses ~/.local/bin/paperclipai.")
     store = home / "cli"
-    receipt = store / ".ld3-bootstrap"
+    receipt = store / f".{RELEASE}-bootstrap"
     require(not os.path.lexists(home / "instances"), "An instance already exists. Use prepare and apply.")
     if os.path.lexists(store):
         require(store.resolve() == store and receipt.resolve() == receipt and receipt.is_file()
@@ -412,7 +433,7 @@ def run(args):
                     check_stopped(args)
                 if state["from_version"] is None:
                     if not activating:
-                        print("LD3 has not been activated.")
+                        print(f"{RELEASE} has not been activated.")
                         return
                     require(payload_inventory(payload) == state["inventory"],
                             "The npm installation changed after prepare. Run prepare again.")
@@ -444,4 +465,4 @@ if __name__ == "__main__":
     try:
         run(parser.parse_args())
     except (ValueError, OSError, KeyError, subprocess.CalledProcessError) as error:
-        sys.exit(f"LD3: {error}")
+        sys.exit(f"{RELEASE}: {error}")
