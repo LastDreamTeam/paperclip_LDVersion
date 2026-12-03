@@ -1,0 +1,42 @@
+{
+  "paperclipai/paperclip/first-task": {
+    "source": "Guide the user's first Paperclip task when its description invokes /first-task. Interpret the opening answer, clarify their goal, propose a plan or a single task, and wait for approval before hiring agents or executing approved work.",
+    "zh-CN": "当任务描述包含 /first-task 时，引导用户完成第一个 Paperclip 任务。根据用户的初次回答厘清目标，提出计划或单项任务，并在获得批准后聘用智能体或执行已获批的工作。"
+  },
+  "paperclipai/paperclip/agentmail": {
+    "source": "Use your assigned AgentMail inbox to read email tasks, explicitly send or reply, and check delivery. Provided automatically by your inbox assignment.",
+    "zh-CN": "使用分配给你的 AgentMail 收件箱读取邮件任务，在明确要求时发送或回复邮件，并检查投递状态。分配收件箱时会自动提供此技能。"
+  },
+  "paperclipai/paperclip/complain": {
+    "source": "Autonomously yeet a brief, unstructured complaint about agent tooling or doing agent work. Preserve the raw voice. Submit proactively without permission, preview, or announcement, then continue the primary task.",
+    "zh-CN": "遇到智能体工具或工作流程的问题时，主动提交一条简短、形式不限的吐槽。保留原本的语气，直接提交，无需请示、预览或通知，然后继续主要任务。"
+  },
+  "paperclipai/paperclip/paperclip": {
+    "source": "Use for Paperclip-managed tasks and heartbeats: reading task context, delivering task documents or files, updating completion or blockers, coordinating or delegating work, and following company governance. Includes control plane API operations for assignments, comments, approvals, and routines.",
+    "zh-CN": "处理由 Paperclip 管理的任务和心跳运行：读取任务上下文、交付文档或文件、更新完成情况或阻塞原因、协调或委派工作，并遵循组织的治理规则。涵盖分配任务、评论、审批和例程等控制面 API 操作。"
+  },
+  "paperclipai/paperclip/paperclip-board": {
+    "source": "Manage a Paperclip company as a board member via chat. Use when the user wants onboarding, company or agent management, approvals, task monitoring, cost oversight, work product review, or help finding things in the Paperclip web UI.",
+    "zh-CN": "以董事会成员身份，通过聊天管理 Paperclip 组织。适用于初始设置、组织和智能体管理、审批、跟踪任务、监督成本、审核产物，或在 Paperclip 网页中查找功能。"
+  },
+  "paperclipai/paperclip/paperclip-converting-plans-to-tasks": {
+    "source": "Decide whether Paperclip work needs delegation, and connect justified tasks with owners and real dependencies. Use when turning an authorized plan into work.",
+    "zh-CN": "将已获批准的计划转化为工作时，判断哪些工作需要委派，并为确有必要的任务指定负责人、关联实际依赖。"
+  },
+  "paperclipai/paperclip/paperclip-create-agent": {
+    "source": "Create new agents in Paperclip with governance-aware hiring. Use when you need to inspect adapter configuration options, compare existing agent configs, draft a new agent prompt/config, and submit a hire request.",
+    "zh-CN": "按治理流程在 Paperclip 中创建智能体。可查看适配器配置选项、对比已有智能体的配置、起草新智能体的提示词与配置，并提交聘用申请。"
+  },
+  "paperclipai/paperclip/para-memory-files": {
+    "source": "Use a file-based PARA memory system to store, retrieve, and organize durable knowledge across sessions. Trigger on saving facts, daily notes, entity records, weekly synthesis, recall, tacit user patterns, or plan memory.",
+    "zh-CN": "使用基于文件的 PARA 记忆系统，跨会话保存、检索和整理长期知识。可用于保存事实、日记和实体记录，汇总每周进展，回顾往事，记录用户的习惯或保存计划。"
+  },
+  "paperclipai/paperclip/slack": {
+    "source": "Use the assigned Slack bot from Slack conversations, Paperclip tasks, and routines to read shared discussions and collaborate.",
+    "zh-CN": "在 Slack 对话、Paperclip 任务和例程中，使用分配的 Slack 机器人阅读共享讨论并与他人协作。"
+  },
+  "paperclipai/paperclip/suggestion-box": {
+    "source": "Quietly suggest a concrete improvement after observing material, generalizable friction in agent work. Submit proactively without permission, preview, or announcement, then continue the primary task.",
+    "zh-CN": "发现智能体工作中显著且普遍的问题后，主动提交一条具体的改进建议。无需请示、预览或通知，提交后继续主要任务。"
+  }
+}

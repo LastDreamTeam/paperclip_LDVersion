@@ -335,7 +335,10 @@ export function describeError(err: unknown, options: DescribeErrorOptions = {}):
 
   const translate = options.translate ?? ((text: string) => text);
   const serverMessage = coded || kind === "transient" || kind === "aborted" ? null : readableServerMessage(err);
-  const body = serverMessage ?? translate((coded ?? fallback).body);
+  const routeMissing = errorStatus(err) === 404 && record(record(err)?.body)?.error === "API route not found";
+  const body = routeMissing && serverMessage === "API route not found"
+    ? translate(serverMessage)
+    : serverMessage ?? translate((coded ?? fallback).body);
 
   const title = options.action && kind !== "transient"
     ? (options.translate ? options.translate("Couldn't {{value1}}", [options.action]) : `Couldn't ${options.action}`)
