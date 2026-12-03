@@ -42,6 +42,9 @@ function JoinRequestActions({ companyId, requestId }: { companyId: string; reque
       });
     },
   });
+  const errorMessage = decision.error
+    ? describeError(decision.error, { translate: translateUiLiteral }).body
+    : null;
 
   return (
     <div className="space-y-2">
@@ -53,11 +56,7 @@ function JoinRequestActions({ companyId, requestId }: { companyId: string; reque
           {t("pages.joinRequestQueue.approve", { defaultValue: "Approve" })}
         </Button>
       </div>
-      {decision.isError && (
-        <p role="alert" className="text-sm text-destructive">
-          {describeError(decision.error, { translate: translateUiLiteral }).body}
-        </p>
-      )}
+      {errorMessage && <p role="alert" className="text-sm text-destructive">{errorMessage}</p>}
     </div>
   );
 }
