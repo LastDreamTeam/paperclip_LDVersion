@@ -1,3 +1,4 @@
+import { useSettingsBreadcrumbLabel } from "@/i18n/use-settings-breadcrumb-label";
 import { useEffect, useMemo } from "react";
 import { useParams } from "@/lib/router";
 import { useBreadcrumbs } from "@/context/BreadcrumbContext";
@@ -14,6 +15,7 @@ export function CompanySettingsPluginPage() {
   const { companyPrefix: routeCompanyPrefix, settingsRoutePath } = params;
   const { companies, selectedCompanyId } = useCompany();
   const { setBreadcrumbs } = useBreadcrumbs();
+  const settingsLabel = useSettingsBreadcrumbLabel();
 
   const routeCompany = useMemo(() => {
     if (!routeCompanyPrefix) return null;
@@ -42,10 +44,10 @@ export function CompanySettingsPluginPage() {
   useEffect(() => {
     if (!pageSlot) return;
     setBreadcrumbs([
-      { label: "Settings", href: "/company/settings" },
+      { label: settingsLabel("settings"), href: "/company/settings" },
       { label: pageSlot.displayName },
     ]);
-  }, [pageSlot, setBreadcrumbs]);
+  }, [pageSlot, setBreadcrumbs, settingsLabel]);
 
   if (!resolvedCompanyId) {
     if (hasInvalidCompanyPrefix) {

@@ -236,5 +236,20 @@
   "Agent retry {{value1}}": "智能体重试：{{value1}}",
   "Waiting on monitor — {{value1}}": "等待监控检查，{{value1}}",
   "Watching: {{value1}}": "正在监控：{{value1}}",
-  "{{value1}} (your time)": "{{value1}}（本地时间）"
+  "{{value1}} (your time)": "{{value1}}（本地时间）",
+  "Turning this off brings back the classic dashboard. Your areas and responsibilities are kept.": "关闭后恢复经典仪表盘，已有的工作领域和职责会保留。",
+  "Off by default. While off, the AWS connector cannot be set up or run.": "默认关闭。关闭时无法配置或运行 AWS 连接器。",
+  "Turning this off hides experimental chat setup and connected-task controls. Existing chat connections keep running. AgentMail, GitHub review bots, and tool connectors are controlled separately.": "关闭后会隐藏实验性聊天设置及关联任务的控件。现有聊天连接继续运行。AgentMail、GitHub 评审机器人和工具连接器分别设置。",
+  "Coordinator always includes personal views in Tasks. For Classic, turning this off restores its separate Inbox. No data changes.": "协调器界面的任务列表始终包含个人视图。在经典界面中关闭此选项，会恢复独立的收件箱。现有数据会保留。",
+  "Off by default: Enter submits, and Shift+Enter adds a new line.": "默认关闭。关闭时按 Enter 提交，按 Shift+Enter 换行。",
+  "Applies to apps that support MCP Tasks. Turning this off stops new tasks; apps then answer as before.": "适用于支持 MCP Tasks 的应用。关闭后将停止创建新任务，应用恢复原有的响应方式。",
+  "Independent of Chat connectors. Turning this off hides setup and management; existing bots keep running. GitHub tool connections stay available.": "此设置独立于聊天连接器。关闭后会隐藏设置和管理入口，现有机器人仍会运行，GitHub 工具连接仍然可用。",
+  "Off by default. While off, Google apps are offered through Composio and Arcade instead, and the built-in connector cannot be set up or run.": "默认关闭。关闭时可通过 Composio 和 Arcade 使用 Google 应用，内置连接器无法配置或运行。",
+  "Requires Paperclip Runner and authenticated public HTTPS. Usage is not reported. Turning this off blocks Grok calls and new dispatch.": "需要 Paperclip Runner 和已启用身份验证的公开 HTTPS 地址。用量不会上报。关闭后将阻止 Grok 调用和新任务调度。",
+  "Turning this off hides setup for these connectors. Existing connections keep running.": "关闭后会隐藏这些连接器的配置入口。现有连接继续运行。",
+  "Requires Paperclip Runner and an authenticated instance with a public HTTPS URL. Turning this off blocks new work; cleanup and stop evidence remain available. Provider usage and cost are unavailable.": "需要 Paperclip Runner，以及已启用身份验证且具有公开 HTTPS 地址的实例。关闭后将阻止新任务，清理与停止记录仍可查看。此功能不提供服务商的用量和费用。",
+  "Requires an authenticated instance with a public HTTPS URL. Turning this off blocks Dot calls and new work; saved connections are kept.": "需要已启用身份验证且具有公开 HTTPS 地址的实例。关闭后将阻止 Dot 调用和新任务，已保存的连接会保留。",
+  "Switching takes effect immediately. No task data is affected.": "切换后立即生效，现有任务数据会保留。",
+  "Stored in Paperclip file storage for {{value1}}.": "存放在 {{value1}} 的 Paperclip 文件存储中。",
+  "Select an organization to upload an avatar into Paperclip storage.": "选择组织后，即可将头像上传到 Paperclip 文件存储。"
 }

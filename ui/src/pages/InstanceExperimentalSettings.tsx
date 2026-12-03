@@ -1,3 +1,4 @@
+import { useSettingsBreadcrumbLabel } from "@/i18n/use-settings-breadcrumb-label";
 import { useEffect, useState, type ReactNode } from "react";
 import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -102,10 +103,10 @@ function ExperimentalToggleCard({
       <div className="flex items-start justify-between gap-4">
         <div className="space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-sm font-semibold">{title}</h3>
+            <h3 className="text-sm font-semibold">{translateUiLiteral(title)}</h3>
             {isManaged ? <ManagedByCloudBadge /> : null}
           </div>
-          <p className="max-w-2xl text-sm text-muted-foreground">{description}</p>
+          <p className="max-w-2xl text-sm text-muted-foreground">{translateUiLiteral(description)}</p>
           {footnote ? <p className="max-w-2xl text-xs text-muted-foreground">{typeof footnote === "string" ? translateUiLiteral(footnote) : footnote}</p> : null}
         </div>
         <ToggleSwitch
@@ -115,7 +116,7 @@ function ExperimentalToggleCard({
             onCheckedChange(next);
           }}
           disabled={disabled || isManaged}
-          aria-label={ariaLabel}
+          aria-label={translateUiLiteral(ariaLabel)}
         />
       </div>
     </Card>
@@ -124,16 +125,17 @@ function ExperimentalToggleCard({
 
 export function InstanceExperimentalSettings() {
   const { setBreadcrumbs } = useBreadcrumbs();
+  const settingsLabel = useSettingsBreadcrumbLabel();
   const queryClient = useQueryClient();
   const { hidden: hiddenSettings } = useHiddenSettings();
   const [actionError, setActionError] = useState<string | null>(null);
 
   useEffect(() => {
     setBreadcrumbs([
-      { label: "Settings", href: "/company/settings" },
-      { label: "Experimental" },
+      { label: settingsLabel("settings"), href: "/company/settings" },
+      { label: settingsLabel("experimental") },
     ]);
-  }, [setBreadcrumbs]);
+  }, [setBreadcrumbs, settingsLabel]);
 
   const experimentalQuery = useQuery({
     queryKey: queryKeys.instance.experimentalSettings,

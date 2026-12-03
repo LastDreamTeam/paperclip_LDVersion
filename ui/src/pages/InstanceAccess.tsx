@@ -1,3 +1,4 @@
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Shield, ShieldCheck } from "lucide-react";
@@ -269,7 +270,7 @@ export function InstanceAccess() {
                       <div>
                         <div className="font-medium">{membership.companyName || membership.companyId}</div>
                         <div className="text-muted-foreground">
-                          {membership.membershipRole || t("pages.instanceAccess.unset", { defaultValue: "unset" })} • {membership.status}
+                          {membership.membershipRole ? translateUiLiteral(membership.membershipRole) : t("pages.instanceAccess.unset", { defaultValue: "unset" })} • {translateUiLiteral(membership.status)}
                         </div>
                       </div>
                       <div className="text-xs text-muted-foreground">

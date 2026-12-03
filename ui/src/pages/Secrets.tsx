@@ -1,3 +1,4 @@
+import { useSettingsBreadcrumbLabel } from "@/i18n/use-settings-breadcrumb-label";
 import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -729,6 +730,7 @@ export function Secrets() {
   const queryClient = useQueryClient();
   const { selectedCompanyId } = useCompany();
   const { setBreadcrumbs } = useBreadcrumbs();
+  const settingsLabel = useSettingsBreadcrumbLabel();
   const { pushToast } = useToastActions();
   const [activeTab, setActiveTab] = useState<SecretsTab>("secrets");
   // Operator-hidden sub-tabs (UI-only; the secrets APIs stay live for agents).
@@ -812,8 +814,8 @@ export function Secrets() {
   const [newFolderError, setNewFolderError] = useState<string | null>(null);
 
   useEffect(() => {
-    setBreadcrumbs([{ label: "Secrets" }]);
-  }, [setBreadcrumbs]);
+    setBreadcrumbs([{ label: settingsLabel("secrets") }]);
+  }, [setBreadcrumbs, settingsLabel]);
 
   const secretsQuery = useQuery({
     queryKey: selectedCompanyId
@@ -2363,7 +2365,7 @@ export function Secrets() {
                 icon={KeyRound}
                 title="No secrets yet"
                 message="Add an API key or token once, then choose which agents can use it."
-                action="New secret"
+                action={translateUiLiteral("New secret")}
                 onAction={openCreateSecret}
               />
             ) : (

@@ -1,4 +1,23 @@
 {
+  "settingsBreadcrumb": {
+    "organization": "组织",
+    "company": "组织",
+    "settings": "设置",
+    "members": "成员",
+    "connections": "连接",
+    "experimental": "实验功能",
+    "environments": "环境",
+    "access": "访问权限",
+    "import": "导入",
+    "export": "导出",
+    "plugins": "插件",
+    "profile": "个人资料",
+    "adapters": "适配器",
+    "general": "常规",
+    "secrets": "密钥",
+    "addEnvironment": "添加环境",
+    "editEnvironment": "编辑环境"
+  },
   "app": {
     "noCompanies": {
       "title": "创建你的第一个组织",
@@ -1411,7 +1430,7 @@
       "title": "未找到",
       "companyNotFound": "未找到组织",
       "pageNotFound": "未找到页面",
-      "noCompanyMatchesPrefix": "未知",
+      "noCompanyMatchesPrefix": "找不到前缀为“{{prefix}}”的组织。",
       "unknown": "未知",
       "routeDoesNotExist": "此路由不存在。",
       "requestedPath": "请求的路径：",
