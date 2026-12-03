@@ -37,6 +37,7 @@ import {
   asString,
   asStringArray,
   parseObject,
+  resolveCommandForLogs,
 } from "@paperclipai/adapter-utils/server-utils";
 import { createWorkspaceRestoreTeardown } from "@paperclipai/adapter-utils/workspace-restore-teardown";
 import { normalizeCodexModel } from "../index.js";
@@ -382,6 +383,31 @@ export function resolveCodexAcpBillingIdentity(
   return { provider: "openai", biller, billingType };
 }
 
+async function resolveCodexAcpCli(env: Record<string, unknown>, remote: boolean): Promise<string | undefined> {
+  if (Object.hasOwn(env, "CODEX_PATH")) return asString(env.CODEX_PATH, "") || undefined;
+  if (remote) return undefined;
+  if (process.env.CODEX_PATH) return process.env.CODEX_PATH;
+
+  const agentPath = typeof env.PATH === "string" ? env.PATH : undefined;
+  const directories = (agentPath ?? process.env.PATH ?? "").split(path.delimiter);
+  if (agentPath === undefined) {
+    // systemd may omit the service user's npm prefix from PATH.
+    if (process.env.HOME) directories.push(path.join(process.env.HOME, ".local", "bin"));
+    directories.push(path.dirname(process.execPath));
+  }
+  for (const directory of new Set(directories.filter((dir) => path.isAbsolute(dir)))) {
+    const candidate = await resolveCommandForLogs("codex", directory, {
+      PATH: directory,
+      PATHEXT: typeof env.PATHEXT === "string" ? env.PATHEXT : process.env.PATHEXT,
+    });
+    if (path.isAbsolute(candidate) && await fs.stat(candidate).then((stat) => stat.isFile(), () => false)) {
+      return candidate;
+    }
+  }
+  // An unset CODEX_PATH lets codex-acp use its bundled CLI.
+  return undefined;
+}
+
 export function createCodexAcpExecutor(options: CodexAcpExecutorOptions = {}): CodexAcpExecutor {
   let executor: CodexAcpExecutor | null = null;
   return async (ctx) => {
@@ -391,9 +417,17 @@ export function createCodexAcpExecutor(options: CodexAcpExecutorOptions = {}): C
       currentExecutor = createAcpxEngineExecutor(withCodexAcpDefaults(options));
       executor = currentExecutor;
     }
+    const target = readAdapterExecutionTarget({
+      executionTarget: ctx.executionTarget,
+      legacyRemoteExecution: ctx.executionTransport?.remoteExecution,
+    });
+    const config = buildCodexAcpConfig(ctx.config);
+    const env = parseObject(config.env);
+    const codexCli = await resolveCodexAcpCli(env, target?.kind === "remote");
+    if (codexCli) env.CODEX_PATH = codexCli;
     const result = await currentExecutor({
       ...ctx,
-      config: buildCodexAcpConfig(ctx.config),
+      config,
     });
     return withCodexAuthRefreshFailureClassification(result);
   };
@@ -676,17 +710,11 @@ export async function testCodexAcpEnvironment(
     }
   }
 
-  if (targetIsRemote && commandResolvable) {
-    // The ACP server spawns the shared `codex` installed in the environment.
-    // Models with a verified CLI floor are checked against that executable so
-    // a stale sandbox image is named here, before a run fails on every turn
-    // with the backend's "not supported when using Codex with a ChatGPT
-    // account" rejection. Models without a floor skip the probe.
-    //
-    // Remote ACP runs receive the adapter's string-valued env entries (see
-    // buildCodexAcpConfig), so the probe gets the same ones. An agent that
-    // selects its Codex install through PATH is then measured against that
-    // install rather than the image default.
+  const codexCli = await resolveCodexAcpCli(envConfig, targetIsRemote);
+  const checkLocalModelFloor = codexCli && resolveCodexAcpBillingIdentity(ctx).billingType === "subscription";
+  if (commandResolvable && (targetIsRemote || checkLocalModelFloor)) {
+    // Probe the executable used by ACP. Remote environments without an
+    // explicit override keep their existing target-side probe.
     const probeEnv: Record<string, string> = {};
     for (const [key, value] of Object.entries(envConfig)) {
       if (typeof value === "string") probeEnv[key] = value;
@@ -694,7 +722,7 @@ export async function testCodexAcpEnvironment(
     const versionCheck = await checkCodexCliVersionForModel({
       runId: `codex-acp-envtest-${Date.now()}-${Math.random().toString(16).slice(2)}`,
       model: asString(config.model, ""),
-      command: "codex",
+      command: codexCli ?? "codex",
       target,
       cwd: resolveAdapterExecutionTargetCwd(target, asString(config.cwd, ""), process.cwd()),
       env: probeEnv,
