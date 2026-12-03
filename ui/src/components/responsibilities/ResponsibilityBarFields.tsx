@@ -1,3 +1,4 @@
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
 import type { ReactNode } from "react";
 import type { ResponsibilityMetricDirection, ResponsibilityMetricKind } from "@paperclipai/shared";
 import { Input } from "@/components/ui/input";
@@ -64,7 +65,7 @@ export function ResponsibilityBarFields({
 }) {
   const set = (patch: Partial<BarDraft>) => onChange({ ...draft, ...patch });
   const errorFor = (field: BarField, required: string) =>
-    missing?.has(field) ? required : invalid?.has(field) ? problems?.[field] ?? "Enter a number" : null;
+    missing?.has(field) ? translateUiLiteral(required) : invalid?.has(field) ? problems?.[field] ?? translateUiLiteral("Enter a number") : null;
   const kind = draft.metricKind;
   const template = METRIC_KIND_OPTIONS.find((option) => option.value === kind);
   const rule = describeDraftStatusRule(draft);
@@ -95,7 +96,7 @@ export function ResponsibilityBarFields({
         onChange={(event) => set({ metricDirection: event.target.value as ResponsibilityMetricDirection })}
       >
         {METRIC_DIRECTION_OPTIONS.map((option) => (
-          <option key={option.value} value={option.value}>{option.label}</option>
+          <option key={option.value} value={option.value}>{translateUiLiteral(option.label)}</option>
         ))}
       </NativeSelect>
     </Field>
@@ -115,14 +116,14 @@ export function ResponsibilityBarFields({
           onChange={(event) => set({ standard: event.target.value })}
         />
       </Field>
-      <Field label="Kind of measure" hint={template?.summary}>
+      <Field label="Kind of measure" hint={template && translateUiLiteral(template.summary)}>
         <NativeSelect
           value={kind}
           aria-label="Kind of measure"
           onChange={(event) => set({ metricKind: event.target.value as ResponsibilityMetricKind, metricCurrent: "" })}
         >
           {METRIC_KIND_OPTIONS.map((option) => (
-            <option key={option.value} value={option.value}>{option.label}</option>
+            <option key={option.value} value={option.value}>{translateUiLiteral(option.label)}</option>
           ))}
         </NativeSelect>
       </Field>

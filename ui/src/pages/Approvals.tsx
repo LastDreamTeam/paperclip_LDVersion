@@ -15,10 +15,12 @@ import { ApprovalCard } from "../components/ApprovalCard";
 import { PageSkeleton } from "../components/PageSkeleton";
 import { QueryErrorState, useQueryView } from "../components/QueryView";
 import { Badge } from "@/components/ui/badge";
+import { useTranslation } from "@/i18n";
 
 type StatusFilter = "pending" | "all";
 
 export function Approvals() {
+  const { t } = useTranslation();
   const { selectedCompanyId } = useCompany();
   const { setBreadcrumbs } = useBreadcrumbs();
   const queryClient = useQueryClient();
@@ -29,8 +31,8 @@ export function Approvals() {
   const [actionError, setActionError] = useState<string | null>(null);
 
   useEffect(() => {
-    setBreadcrumbs([{ label: "Approvals" }]);
-  }, [setBreadcrumbs]);
+    setBreadcrumbs([{ label: t("pages.approvals.title", { defaultValue: "Approvals" }) }]);
+  }, [setBreadcrumbs, t]);
 
   const approvalsQuery = useQuery({
     queryKey: queryKeys.approvals.list(selectedCompanyId!),
@@ -80,7 +82,7 @@ export function Approvals() {
   ).length;
 
   if (!selectedCompanyId) {
-    return <p className="text-sm text-muted-foreground">Select an organization first.</p>;
+    return <p className="text-sm text-muted-foreground">{t("pages.approvals.selectCompanyFirst", { defaultValue: "Select an organization first." })}</p>;
   }
 
   // Keep loaded approvals on screen through a failed refetch; only a real
@@ -124,7 +126,9 @@ export function Approvals() {
         <div className="flex flex-col items-center justify-center py-16 text-center">
           <ShieldCheck className="h-8 w-8 text-muted-foreground/30 mb-3" />
           <p className="text-sm text-muted-foreground">
-            {statusFilter === "pending" ? "No pending approvals." : "No approvals yet."}
+            {statusFilter === "pending"
+              ? t("pages.approvals.noPendingApprovals", { defaultValue: "No pending approvals." })
+              : t("pages.approvals.noApprovalsYet", { defaultValue: "No approvals yet." })}
           </p>
         </div>
       )}

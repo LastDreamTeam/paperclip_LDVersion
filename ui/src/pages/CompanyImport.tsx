@@ -1,3 +1,4 @@
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
@@ -2034,7 +2035,7 @@ export function CompanyImport() {
             >
               <div className="flex items-center gap-2">
                 <Icon className="h-4 w-4" />
-                {label}
+                {translateUiLiteral(label)}
               </div>
             </button>
           ))}
@@ -2056,7 +2057,7 @@ export function CompanyImport() {
                 onClick={() => packageInputRef.current?.click()}
                 disabled={importMutation.isPending}
               >
-                Choose zip
+                {translateUiLiteral("Choose zip")}
               </Button>
               {localPackage && (
                 <span className="text-xs text-muted-foreground">
@@ -2069,7 +2070,7 @@ export function CompanyImport() {
             </div>
             {!localPackage && (
               <p className="mt-2 text-xs text-muted-foreground">
-                {localZipHelpText}
+                {translateUiLiteral(localZipHelpText)}
               </p>
             )}
           </div>

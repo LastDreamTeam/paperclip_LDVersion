@@ -1,3 +1,4 @@
+import { t, useTranslation } from "@/i18n";
 import { useRoutineListView } from "../hooks/useRoutineListView";
 import { routineFilterKeys } from "../lib/routine-list-view";
 import { buildRoutineFilterOptions, selectRoutineRows } from "../lib/routine-list-data";
@@ -100,8 +101,8 @@ export function buildRoutineGroups(
         const positionCompare = leftPosition - rightPosition;
         if (positionCompare !== 0) return positionCompare;
 
-        const labelCompare = (leftFolder?.name ?? "Unknown folder").localeCompare(
-          rightFolder?.name ?? "Unknown folder",
+        const labelCompare = (leftFolder?.name ?? t("pages.routines.unknownFolder", { defaultValue: "Unknown folder" })).localeCompare(
+          rightFolder?.name ?? t("pages.routines.unknownFolder", { defaultValue: "Unknown folder" }),
           undefined,
           { sensitivity: "base" },
         );
@@ -109,7 +110,7 @@ export function buildRoutineGroups(
       })
       .map((key) => ({
         key,
-        label: key === "__unfiled" ? "Unfiled" : (folderById.get(key)?.name ?? "Unknown folder"),
+        label: key === "__unfiled" ? t("pages.routines.unfiled", { defaultValue: "Unfiled" }) : (folderById.get(key)?.name ?? t("pages.routines.unknownFolder", { defaultValue: "Unknown folder" })),
         items: groups[key]!,
       }));
   }
@@ -118,13 +119,13 @@ export function buildRoutineGroups(
     const groups = groupBy(routines, (routine) => routine.projectId ?? "__no_project");
     return Object.keys(groups)
       .sort((left, right) => {
-        const leftLabel = left === "__no_project" ? "No project" : (projectById.get(left)?.name ?? "Unknown project");
-        const rightLabel = right === "__no_project" ? "No project" : (projectById.get(right)?.name ?? "Unknown project");
+        const leftLabel = left === "__no_project" ? t("pages.routines.noProject", { defaultValue: "No project" }) : (projectById.get(left)?.name ?? t("pages.routines.unknownProject", { defaultValue: "Unknown project" }));
+        const rightLabel = right === "__no_project" ? t("pages.routines.noProject", { defaultValue: "No project" }) : (projectById.get(right)?.name ?? t("pages.routines.unknownProject", { defaultValue: "Unknown project" }));
         return leftLabel.localeCompare(rightLabel);
       })
       .map((key) => ({
         key,
-        label: key === "__no_project" ? "No project" : (projectById.get(key)?.name ?? "Unknown project"),
+        label: key === "__no_project" ? t("pages.routines.noProject", { defaultValue: "No project" }) : (projectById.get(key)?.name ?? t("pages.routines.unknownProject", { defaultValue: "Unknown project" })),
         items: groups[key]!,
       }));
   }
@@ -132,13 +133,13 @@ export function buildRoutineGroups(
   const groups = groupBy(routines, (routine) => routine.assigneeAgentId ?? "__unassigned");
   return Object.keys(groups)
     .sort((left, right) => {
-      const leftLabel = left === "__unassigned" ? "Unassigned" : (agentById.get(left)?.name ?? "Unknown agent");
-      const rightLabel = right === "__unassigned" ? "Unassigned" : (agentById.get(right)?.name ?? "Unknown agent");
+      const leftLabel = left === "__unassigned" ? t("pages.routines.unassigned", { defaultValue: "Unassigned" }) : (agentById.get(left)?.name ?? t("pages.routines.unknownAgent", { defaultValue: "Unknown agent" }));
+      const rightLabel = right === "__unassigned" ? t("pages.routines.unassigned", { defaultValue: "Unassigned" }) : (agentById.get(right)?.name ?? t("pages.routines.unknownAgent", { defaultValue: "Unknown agent" }));
       return leftLabel.localeCompare(rightLabel);
     })
     .map((key) => ({
       key,
-      label: key === "__unassigned" ? "Unassigned" : (agentById.get(key)?.name ?? "Unknown agent"),
+      label: key === "__unassigned" ? t("pages.routines.unassigned", { defaultValue: "Unassigned" }) : (agentById.get(key)?.name ?? t("pages.routines.unknownAgent", { defaultValue: "Unknown agent" })),
       items: groups[key]!,
     }));
 }
@@ -160,7 +161,7 @@ export function buildRoutineSections(
     .filter((group) => group.items.length > 0)
     .map((group) => (
       builtInRoutines.length > 0 && groupByValue === "none" && group.key === "__all"
-        ? { ...group, label: "Custom routines" }
+        ? { ...group, label: t("pages.routines.customRoutines", { defaultValue: "Custom routines" }) }
         : group
     ));
 
@@ -170,7 +171,7 @@ export function buildRoutineSections(
     ...customGroups,
     {
       key: builtInRoutineGroupKey,
-      label: "Built-in routines",
+      label: t("pages.routines.builtInRoutines", { defaultValue: "Built-in routines" }),
       items: builtInRoutines,
     },
   ];
@@ -202,6 +203,7 @@ function RoutineSectionHeader({
 }
 
 export function Routines() {
+  const { t, i18n } = useTranslation();
   const { selectedCompanyId } = useCompany();
   const { setBreadcrumbs } = useBreadcrumbs();
   const queryClient = useQueryClient();
@@ -226,8 +228,8 @@ export function Routines() {
   const folderSelection = normalizeFolderSelection(searchParams.get("folder"));
 
   useEffect(() => {
-    setBreadcrumbs([{ label: "Routines" }]);
-  }, [setBreadcrumbs]);
+    setBreadcrumbs([{ label: t("pages.routines.title", { defaultValue: "Routines" }) }]);
+  }, [setBreadcrumbs, t]);
 
   const routinesQuery = useQuery({
     queryKey: queryKeys.routines.list(selectedCompanyId!),
@@ -314,7 +316,7 @@ export function Routines() {
       } else {
         setFolderSelection(folder.id);
       }
-      pushToast({ title: "Folder created", body: folder.name, tone: "success" });
+      pushToast({ title: t("pages.routines.folderCreated", { defaultValue: "Folder created" }), body: folder.name, tone: "success" });
     },
     onError: (mutationError) => {
       pushToast({
@@ -349,7 +351,7 @@ export function Routines() {
         queryClient.invalidateQueries({ queryKey: queryKeys.routines.list(selectedCompanyId!) }),
         queryClient.invalidateQueries({ queryKey: queryKeys.folders.list(selectedCompanyId!, "routine") }),
       ]);
-      pushToast({ title: "Folder deleted", body: "Items moved to Unfiled.", tone: "success" });
+      pushToast({ title: t("pages.routines.folderDeleted", { defaultValue: "Folder deleted" }), body: t("pages.routines.itemsMovedToUnfiled", { defaultValue: "Items moved to Unfiled." }), tone: "success" });
     },
     onError: (mutationError) => {
       pushToast({
@@ -474,7 +476,7 @@ export function Routines() {
   const effectiveGroupBy = routineViewState.groupBy === "folder" && !routineFolders ? "none" : routineViewState.groupBy;
   const routineSections = useMemo(
     () => buildRoutineSections(sortedRoutines, effectiveGroupBy, projectById, agentById, folderById),
-    [agentById, folderById, projectById, effectiveGroupBy, sortedRoutines],
+    [agentById, folderById, projectById, effectiveGroupBy, sortedRoutines, i18n.resolvedLanguage],
   );
   const hasRoutineFolders = (routineFolders?.folders.length ?? 0) > 0;
   const showFolderRail = routineViewState.groupBy === "folder" && hasRoutineFolders;
@@ -507,8 +509,8 @@ export function Routines() {
   function handleToggleEnabled(routine: RoutineListItem, enabled: boolean) {
     if (!enabled && !routine.assigneeAgentId) {
       pushToast({
-        title: "Default agent required",
-        body: "Set a default agent before enabling routine automation.",
+        title: t("pages.routines.defaultAgentRequired", { defaultValue: "Default agent required" }),
+        body: t("pages.routines.defaultAgentRequiredBody", { defaultValue: "Set a default agent before enabling routine automation." }),
         tone: "warn",
       });
       return;
@@ -563,8 +565,8 @@ export function Routines() {
             value={activeTab}
             onValueChange={handleLegacyTabChange}
             items={[
-              { value: "routines", label: "Routines" },
-              { value: "runs", label: "Recent Runs" },
+              { value: "routines", label: t("pages.routines.title", { defaultValue: "Routines" }) },
+              { value: "runs", label: t("pages.routines.recentRuns", { defaultValue: "Recent Runs" }) },
             ]}
           />
         </Tabs>
@@ -607,8 +609,8 @@ export function Routines() {
             value={activeTab}
             onValueChange={handleLegacyTabChange}
             items={[
-              { value: "routines", label: "Routines" },
-              { value: "runs", label: "Recent Runs" },
+              { value: "routines", label: t("pages.routines.title", { defaultValue: "Routines" }) },
+              { value: "runs", label: t("pages.routines.recentRuns", { defaultValue: "Recent Runs" }) },
             ]}
           />
         </Tabs>
@@ -658,8 +660,8 @@ export function Routines() {
             <FolderRail
               result={railFolderResult}
               selection={folderSelection}
-              allLabel="All routines"
-              itemLabelPlural="routines"
+              allLabel={t("pages.routines.allRoutines", { defaultValue: "All routines" })}
+              itemLabelPlural={t("pages.routines.itemLabelPlural", { defaultValue: "routines" })}
               loading={foldersLoading}
               onSelect={setFolderSelection}
               onCreate={() => openCreateFolder()}
@@ -675,7 +677,7 @@ export function Routines() {
           {routineViewState.groupBy === "folder" && routineFolders && !hasRoutineFolders && !foldersLoading && visibleRoutines.length > 0 ? (
             <AllUnfiledBanner
               storageKey={`paperclip:routines-folder-nudge:${selectedCompanyId ?? "none"}`}
-              itemLabelPlural="routines"
+              itemLabelPlural={t("pages.routines.itemLabelPlural", { defaultValue: "routines" })}
               onCreateFolder={() => openCreateFolder()}
             />
           ) : null}
@@ -750,13 +752,13 @@ export function Routines() {
                                 const previousFolderId = routine.folderId ?? null;
                                 moveRoutineToFolder.mutate({ itemId: routine.id, folderId });
                                 pushToast({
-                                  title: "Routine moved",
+                                  title: t("pages.routines.routineMoved", { defaultValue: "Routine moved" }),
                                   body: folderId
-                                    ? `Moved "${routine.title}" to ${routineFolders?.folders.find((folder) => folder.id === folderId)?.name ?? "folder"}.`
-                                    : `Moved "${routine.title}" to Unfiled.`,
+                                    ? t("pages.routines.movedRoutineToFolder", { defaultValue: "Moved \"{{title}}\" to {{folder}}.", title: routine.title, folder: routineFolders?.folders.find((folder) => folder.id === folderId)?.name ?? t("pages.routines.folderFallback", { defaultValue: "folder" }) })
+                                    : t("pages.routines.movedRoutineToUnfiled", { defaultValue: "Moved \"{{title}}\" to Unfiled.", title: routine.title }),
                                   tone: "success",
                                   action: {
-                                    label: "Undo",
+                                    label: t("pages.routines.undo", { defaultValue: "Undo" }),
                                     onClick: () => moveRoutineToFolder.mutate({ itemId: routine.id, folderId: previousFolderId }),
                                   },
                                 });
@@ -790,7 +792,7 @@ export function Routines() {
       <DeleteFolderDialog
         open={deleteFolderTarget !== null}
         folder={deleteFolderTarget}
-        itemLabelPlural="routines"
+        itemLabelPlural={t("pages.routines.itemLabelPlural", { defaultValue: "routines" })}
         pending={deleteFolder.isPending}
         onOpenChange={(open) => {
           if (!open) setDeleteFolderTarget(null);
@@ -804,8 +806,8 @@ export function Routines() {
         onOpenChange={setMobileFoldersOpen}
         result={railFolderResult}
         selection={folderSelection}
-        allLabel="All routines"
-        itemLabelPlural="Routines"
+        allLabel={t("pages.routines.allRoutines", { defaultValue: "All routines" })}
+        itemLabelPlural={t("pages.routines.itemLabelPluralCapitalized", { defaultValue: "Routines" })}
         onSelect={setFolderSelection}
         onCreate={() => openCreateFolder()}
       />

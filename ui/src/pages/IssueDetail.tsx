@@ -1,3 +1,4 @@
+import { useTranslation } from "@/i18n";
 import { createUuid } from "@/lib/uuid";
 import { invalidateInteractionRecordViews } from "@/lib/attention-record-views";
 import { companyProjectsQuery } from "@/lib/company-projects-query";
@@ -3260,6 +3261,7 @@ export function TaskDetailSurface({ conversation, tasksTab }: { tasksTab?: TaskS
   agent: Agent; issue: Issue | null; ensureIssue: () => Promise<Issue>;
   onReady?: () => void;
 } }) {
+  const { t } = useTranslation();
   const { issueId: routeIssueId, companyPrefix } = useParams<{ issueId: string; companyPrefix: string }>();
   const issueId = conversation ? conversation.issue?.id : routeIssueId;
   const isAgentChatRoute = Boolean(conversation);
@@ -3715,12 +3717,15 @@ export function TaskDetailSurface({ conversation, tasksTab }: { tasksTab?: TaskS
     }
   }, [hasLiveRuns, locallyQueuedCommentRunIds.size]);
   const sourceBreadcrumb = useMemo(
-    () =>
-      readIssueDetailBreadcrumb(issueId, location.state, location.search) ?? {
-        label: "Tasks",
-        href: "/issues",
-      },
-    [issueId, location.state, location.search],
+    () => {
+      const source = readIssueDetailBreadcrumb(issueId, location.state, location.search);
+      if (!source) return { label: t("nav.tasks"), href: "/issues" };
+      // Saved project and custom view names belong to the user. Only translate the built-in destinations.
+      if (source.label === "Tasks" && /(?:^|\/)issues(?:[/?#]|$)/.test(source.href)) return { ...source, label: t("nav.tasks") };
+      if (source.label === "Inbox" && /(?:^|\/)inbox(?:[/?#]|$)/.test(source.href)) return { ...source, label: t("nav.inbox") };
+      return source;
+    },
+    [issueId, location.state, location.search, t],
   );
 
   const {

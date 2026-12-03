@@ -1,3 +1,4 @@
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
 import { useState } from "react";
 import type { IssueBlockerAttention } from "@paperclipai/shared";
 import { cn } from "../lib/utils";
@@ -38,7 +39,8 @@ export function getStatusIconLabel(status: string, externalConversationState?: "
 export function StatusIcon({ status, displayStatus: presentationStatus, externalConversationState, blockerAttention, onChange, className, glyphContainerClassName, showLabel, size = "md" }: StatusIconProps) {
   const [open, setOpen] = useState(false);
   const presentation = { status, displayStatus: presentationStatus, externalConversationState, blockerAttention };
-  const { glyphStatus, label, ariaLabel } = resolveTaskStatusPresentation(presentation);
+  const { glyphStatus, label, ariaLabel: statusDescription } = resolveTaskStatusPresentation(presentation);
+  const ariaLabel = translateUiLiteral(statusDescription);
 
   const glyphIcon = (
     <StatusGlyph
@@ -58,7 +60,7 @@ export function StatusIcon({ status, displayStatus: presentationStatus, external
     return showLabel ? (
       <span className="inline-flex items-center gap-1.5">
         {glyph}
-        <span className="text-sm">{label}</span>
+        <span className="text-sm">{translateUiLiteral(label)}</span>
       </span>
     ) : (
       glyph
@@ -102,7 +104,7 @@ export function StatusIcon({ status, displayStatus: presentationStatus, external
           >
             {/* The current row is the task's state: draw it exactly like the trigger. */}
             <StatusIcon {...(s === status ? presentation : { status: s })} size="lg" />
-            {taskStatusLabel(s)}
+            {translateUiLiteral(taskStatusLabel(s))}
           </Button>
         ))}
       </PopoverContent>

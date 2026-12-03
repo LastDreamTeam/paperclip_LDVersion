@@ -1,3 +1,4 @@
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ChevronRight, Loader2, RefreshCw, Search, TriangleAlert, X } from "lucide-react";
@@ -1226,7 +1227,7 @@ function ReviewStep({
                       className="text-xs text-destructive"
                       data-testid={`review-error-${ref}`}
                     >
-                      {rowProblem.message}
+                      {translateUiLiteral(rowProblem.message)}
                     </p>
                   )}
                   {failure && (
