@@ -449,9 +449,16 @@ test("the native-runner lane runs exactly the cargo-dependent suites", () => {
   ]);
 });
 
-test("shard flags are rejected for the native-runner group", () => {
-  const result = dryRun(["--mode", "general", "--group", "general-server-native-runner", "--shard-index", "0", "--shard-count", "2"]);
-  assert.notEqual(result.status, 0, "the native-runner lane is a single suite and must not accept shard flags");
+test("the native-runner shards form a complete, non-overlapping partition", () => {
+  const group = ["--mode", "general", "--group", "general-server-native-runner"];
+  const full = dryRunJson(group).selectedGeneralServerSuites;
+  const shards = [0, 1].map(index =>
+    dryRunJson([...group, "--shard-index", String(index), "--shard-count", "2"]).selectedGeneralServerSuites,
+  );
+  for (const shard of shards) assert.ok(shard.length > 0, "each Runner shard must receive suites");
+  const combined = shards.flat();
+  assert.equal(new Set(combined).size, combined.length, "Runner shards must not overlap");
+  assert.deepEqual(combined.sort(), full.sort());
 });
 
 // The PR-side exclusion above is safe only while the wiring it assumes holds:
