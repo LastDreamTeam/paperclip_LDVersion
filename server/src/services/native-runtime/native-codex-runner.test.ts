@@ -3,11 +3,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as runner from "../../vendor/paperclip-runner/index.js";
+import * as localPlatform from "../../lib/agent-runner-platform.js";
 
 import type { PaperclipSemanticToolDefinition } from "../../vendor/paperclip-runner/index.js";
 import {
   buildNativeRunnerArguments,
   buildNativeRunnerPreparePayload,
+  localRunnerCandidates,
   resolvePaperclipRunnerBinary,
   assertPaperclipRunnerBinaryConfiguration,
   resolveRemotePaperclipRunnerBinary,
@@ -16,7 +18,26 @@ import {
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
 describe("installed runner selection", () => {
+  it.each([
+    ["linux", "x64", "glibc", "2.34", true],
+    ["linux", "x64", "glibc", "2.36", true],
+    ["linux", "x64", "glibc", "2.38.1", true],
+    ["linux", "x64", "glibc", "2.33", false],
+    ["linux", "x64", "glibc", "2.39", false],
+    ["linux", "x64", "unknown", undefined, false],
+    ["linux", "arm64", "glibc", "2.36", false],
+    ["darwin", "x64", undefined, undefined, false],
+  ] as const)("selects a Bookworm candidate for %s/%s %s %s only when compatible", (platform, architecture, libc, glibcVersion, eligible) => {
+    vi.spyOn(localPlatform, "localAgentRunnerTarget").mockReturnValue({ driver: "local", platform, architecture, libc, glibcVersion });
+    const candidates = [...localRunnerCandidates("configured")];
+    expect(candidates[0]).toBe("configured");
+    if (eligible) expect(candidates[1]).toMatch(/ld-bookworm-x64[/\\]paperclip-runnerd$/);
+    expect(candidates).toHaveLength(eligible ? 2 : 1);
+    expect([...localRunnerCandidates(undefined, "remote")]).toEqual([]);
+  });
+
   it("uses the runner's platform-aware packaged selection", async () => {
+    vi.spyOn(localPlatform, "localAgentRunnerTarget").mockReturnValue({ driver: "local", platform: "darwin", architecture: "arm64" });
     const root = await mkdtemp(join(tmpdir(), "paperclip-runner-selection-"));
     const binary = join(root, "paperclip-runnerd");
     try {
