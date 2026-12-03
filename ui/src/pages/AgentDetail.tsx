@@ -935,7 +935,7 @@ export function AgentDetail() {
           pauseConfirm={
             builtInState
               ? {
-                  title: `Pause the ${builtInState.definition.displayName}?`,
+                  title: translateUiLiteral("Pause the {{value1}}?", [builtInState.definition.displayName]),
                   description: (
                     <>
                       {builtInFeatureLabel} depends on this agent. While paused,{" "}
