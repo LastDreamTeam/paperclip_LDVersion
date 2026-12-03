@@ -1970,5 +1970,34 @@
       "issue": "Issue",
       "code": "Code"
     }
+  },
+  "boardCopy": {
+    "decisions_one": "{{count}} decision",
+    "decisions_other": "{{count}} decisions",
+    "problems_one": "{{count}} problem",
+    "problems_other": "{{count}} problems",
+    "updates_one": "{{count}} update",
+    "updates_other": "{{count}} updates",
+    "blockedTasks_one": "It's holding up {{count}} task, and no one is working on it. Unblock it, reassign it, or nudge its owner.",
+    "blockedTasks_other": "It's holding up {{count}} tasks, and no one is working on it. Unblock it, reassign it, or nudge its owner.",
+    "agentsSelected_one": "{{count}} agent selected",
+    "agentsSelected_other": "{{count}} agents selected",
+    "activeInvite": "Active",
+    "activeMember": "Active",
+    "activeTasks": "Active",
+    "otherFiles": "Files",
+    "triggeredRun": "{{source}} run",
+    "blocksTasks_one": "Blocks {{count}} task",
+    "blocksTasks_other": "Blocks {{count}} tasks",
+    "trigger_timer": "timer",
+    "trigger_on_demand": "on demand",
+    "snoozeHour": "1 hour",
+    "snoozeFourHours": "4 hours",
+    "snoozeTomorrow": "Tomorrow morning",
+    "snoozeNextWeek": "Next week",
+    "blockerNeedsHuman_one": "Blocks {{count}} task and needs human attention.",
+    "blockerNeedsHuman_other": "Blocks {{count}} tasks and needs human attention.",
+    "blockerNeedsOwner_one": "Blocks {{count}} task; choose the next owner or action.",
+    "blockerNeedsOwner_other": "Blocks {{count}} tasks; choose the next owner or action."
   }
 }

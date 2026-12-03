@@ -1,14 +1,18 @@
 # Paperclip LD5 · 原生安装、升级与回滚
 
-正式版本标识为 `ld-2026.1202.0-zh.5`。从同一发布页取得归档和校验清单，核对归档内 `release.json` 的修订与发布标签。LD4 与 LD4 RC1 使用过各自的本地回滚目录；LD5 使用独立目录，两种构建都可保留原回滚点。
+正式版本标识为 `ld-2026.1202.0-zh.5`。从同一发布页取得归档和校验清单，核对归档内 `release.json` 的修订与发布标签。上一正式版为 [LD4（`ld-2026.1202.0-zh.4`）](https://github.com/LastDreamTeam/paperclip_LDVersion/releases/tag/ld-2026.1202.0-zh.4)。LD5 继承 LD4 的收件箱、任务与设置中文界面、本机 Runner 和 Codex CLI 修复。LD4 正式版、LD4 RC1 和 LD5 分别使用独立的本地回滚目录。
 
 LD5 基于官方 `paperclipai@2026.1202.0`。原生安装器适用于 Linux managed npm，要求 Python 3.9+、glibc、支持 `RENAME_EXCHANGE` 的本地文件系统，以及服务账号可用的 Node.js 24.11+ 和 npm。Debian 12 x86-64 可直接使用发行包内的 Bookworm Runner。Node、PostgreSQL 和连接器账号由部署方提供。
 
 | 起点 | 操作 |
 | --- | --- |
 | 新服务账号，尚无实例和 managed shim | 按下节运行 `install`，再配置首个实例 |
-| 官方 2026.1202.0、LD1–LD4（含 LD4 RC1） | 在线 `prepare`，等待任务结束，停服后 `apply`；同版本可交换回升级前的目录 |
+| 官方 2026.1202.0、LD1–LD4（含 LD4 RC1 和已有独立 Runner 热修） | 在线 `prepare`，等待任务结束，停服后 `apply`；同版本可交换回升级前的目录 |
 | 官方 2026.1117.0 | 提前预置 2026.1202.0，备份并试恢复数据库，停服切换；回滚时同时恢复与旧版本相符的数据 |
+
+### 辨认现有安装
+
+使用服务账号读取 `$PAPERCLIP_HOME/cli/current/.paperclip-zh-revision`。官方原版可能没有该文件。LD1 的提交以 `3cfba2f9` 开头，LD2 为 `2299aee8`，LD3 为 `5d737029`。LD4 与 LD5 请按各自正式包 `release.json` 的 `release` 和 `revision` 核对。基于同一官方版本的 CLI 都可能显示 `2026.1202.0`。另外记录服务进程的 `PAPERCLIP_RUNNER_BINARY` 路径与二进制 SHA-256。在同版本升级和回滚中保留原 systemd drop-in 和独立二进制；有显式路径时仍以该路径为准。保留原版管理器及其状态目录，以便 LD5 回滚后仍可使用原有维护流程。
 
 ## 全新安装
 
@@ -129,7 +133,7 @@ journalctl -u "$UNIT" -n 80 --no-pager
 curl --fail --silent --show-error --retry 12 --retry-connrefused --retry-delay 2 "$HEALTH_URL"
 ```
 
-健康接口应返回 `status: ok`。通过日常入口使用原账号登录，核对任务、代理详情、产物和附件；切换为简体中文并刷新。worker 的缓存标识可从 `ld5 status` 和新 `sw.js` 中核对。如已打开的旧标签仍停留在旧界面，在线重新加载。反向代理若自行缓存 `index.html` 或 `sw.js`，刷新这两项的缓存。确认既有任务、用户输入和适配器运行正常后，移除本次创建的临时迁移文件（如有）并执行 `systemctl daemon-reload`，再启动其余副本、恢复写入。
+健康接口应返回 `status: ok`。通过日常入口使用原账号登录，切换为简体中文并刷新，核对收件箱、任务及其侧栏、设置、智能体详情、产物和附件。worker 的缓存标识可从 `ld5 status` 和新 `sw.js` 中核对。如已打开的旧标签仍停留在旧界面，在线重新加载。反向代理若自行缓存 `index.html` 或 `sw.js`，刷新这两项的缓存。确认既有任务、用户输入和适配器运行正常后，移除本次创建的临时迁移文件（如有）并执行 `systemctl daemon-reload`，再启动其余副本、恢复写入。
 
 ## 4. 回滚与后续更新
 
@@ -151,7 +155,7 @@ LD3 的本机 Agent 选择门槛仍要求 glibc 2.39；它与 Dot 使用的 Book
 1. 打开既有 **Summarizer**，记下 Agent ID、当前配置修订、所选模型和账号绑定。导出并保留原指令与技能内容供恢复；不要另建替代 Agent。
 2. 在 **Harness / Runtime** 页点击 **Upgrade to Paperclip Runner**。该操作使用正常配置修订校验，并保留模型、账号绑定、指令和历史。升级后的首次运行会创建原生会话。仅兼容的设置可以转换；遇到 `agent_runner_unavailable` 或 `agent_runner_config_incompatible` 时，先检查错误列出的资格或字段。不要删除权限限制来强行通过。LD5 支持单独的 `--skip-git-repo-check` 旧 CLI 参数；其他额外参数仍需现有校验。
 3. 核对内置 `summarize-status` 技能的实际修订。公司内置资源同步会为已批准的既有 Summarizer 安装新的官方技能修订。需要单独同步时，在当前操作者已登录的上下文中调用 `POST /api/companies/{companyId}/built-in-agents/summarizer/reconcile`，请求体为 `{}`。已自定义的技能显示为已修改；按需合入 LD5 技能中的原生回调步骤，保留自定义内容。
-4. 若 Summarizer 暂停，按通常的启用流程恢复它；保留原来的模型、账号和预算。打开一个允许验收的项目，在项目标题旁点击 **Generate / Refresh**。核对生成任务确实分配给同一个内置 Summarizer。旧生成卡已经结束时，从同一项目同一字段刷新，在新卡备注旧卡标识；新卡应使用相同的 Agent、账号和模型。
+4. 若 Summarizer 暂停，按通常的启用流程恢复它；保留原来的模型、账号和预算。打开一个允许验收的项目，在项目标题旁点击 **Generate / Refresh**。核对生成任务确实分配给同一个内置 Summarizer。已有生成任务受阻时，优先打开原卡，通过恢复操作在原卡重试。若原卡已结束且没有可用的恢复操作，从同一项目的同一摘要槽重试。确认补跑卡链接到原卡，并继续使用同一智能体、账号和模型。
 5. 记录旧文档及最新修订。等待生成结束，核对同一项目同一摘要槽出现预期 Markdown 正文与新修订，记录写回时间、修订作者、生成任务和实际运行记录。刷新项目页，确认正文仍在、生成指示消失、生成任务正常收尾。
 6. 在独立验收项目验证失败路径：生成任务被阻塞或相应运行失败后，卡片应显示失败原因并停止转圈。旧版本遗留的相同状态在读取时同样恢复显示。刷新页面检查失败原因和重试入口，并确认上一份有效正文和修订仍可读。从同一入口重试，核对该次运行只产生一份修订，另一个项目的摘要和修订均未改变。清理验收项目与临时安装，保留正式发布包和回滚材料。
 
@@ -172,7 +176,11 @@ LD3 的本机 Agent 选择门槛仍要求 glibc 2.39；它与 Dot 使用的 Book
 | 含 Runner 的层 | `40e957747d1ef0cf52dcab9a1b4b26bc0b77b0cb154e7ebcafdbad7e27591c74` |
 | `runner-package/dist/bin/paperclip-runnerd` | `762aa38ca9839cf1be799e719c4895b0edacfc5bc91f64e5b709c750788e2566` |
 
-LD5 为 Linux x86-64、glibc 2.34 至 2.38 的本地 Controller 优先选择独立的 Bookworm Runner。已有明确指定的 `PAPERCLIP_RUNNER_BINARY` 继续优先，包括已生效的运维热修复。排查时先核对服务实际使用的路径、文件摘要、可执行权限及是否存在显式覆盖。切换 Runner 会影响该服务下使用本机 Runner 的所有 Agent。
+最初修复时，运维在一台 Debian 12 原生实例上核对摘要和 ELF 依赖，以服务账号验证二进制，等所有在途任务结束，将它单独存入持久化目录，用 systemd drop-in 设置绝对路径 `PAPERCLIP_RUNNER_BINARY`，然后仅重启 Paperclip。一次新的真实 Dot 聊天通过了下列三项。系统 glibc、官方 npm Runner、数据库和已有 OAuth 绑定均得到保留。
+
+LD4 和 LD5 启动时先用 `getconf GNU_LIBC_VERSION` 判断 glibc。在 Linux x86-64 上，如果这条命令超时或无法执行，会再异步查询本机 GNU 动态加载器的版本。两次探测都有超时限制。若都未能识别，可将 `PAPERCLIP_RUNNER_BINARY` 指向已验证的独立 Runner 并按下方三步验收。
+
+LD4 和 LD5 为 Linux x86-64、glibc 2.34 至 2.38 的本地 Controller 优先选择独立的 Bookworm Runner。已有明确指定的 `PAPERCLIP_RUNNER_BINARY` 继续优先，包括已生效的运维热修复。排查时先核对服务实际使用的路径、文件摘要、可执行权限及是否存在显式覆盖。切换 Runner 会影响该服务下使用本机 Runner 的所有 Agent。
 
 1. 在 Dot 新建真实聊天并发送一条要求简短回复的消息，在 Paperclip 确认收到此次消息。
 2. 在同一条 Dot 对话中收到对应回复，核对内容与本次消息一致。
@@ -185,6 +193,8 @@ LD5 为 Linux x86-64、glibc 2.34 至 2.38 的本地 Controller 优先选择独�
 LD5 的本地 Codex ACP 适配器会在服务账号的执行环境中选择 Codex CLI，并将结果用于实际运行。已有的显式选择仍有效。先用服务账号确认 `command -v codex`、`codex --version` 及 `codex login status`。若使用 systemd，在服务 `PATH` 中加入安装 Codex 的目录。需要固定到特定安装时，可以设置 `CODEX_PATH` 的绝对路径。模型还须在该账号的实际访问范围内。
 
 用该 Agent 原先选定的模型提交一次只读短任务，确认 ACP 已完成一轮、收到预期回复且运行成功收尾。对话内容或凭据无需贴入公开 Issue。
+
+设备码登录、服务账号的 `CODEX_HOME` 及运行结束状态见包内 [Codex 和 Dot 运维说明](CODEX.zh-CN.md)。
 
 ## 从源码重建发行包
 

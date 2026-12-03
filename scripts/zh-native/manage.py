@@ -26,11 +26,12 @@ RUNNER = "server/dist/vendor/paperclip-runner/bin/ld-bookworm-x64/paperclip-runn
 CONTROLLER = "server/dist/services/native-runtime/native-codex-runner.js"
 EXECUTOR = "server/dist/services/native-runtime/native-session-executor.js"
 CODEX = "adapter/dist/server/acp.js"
+PLATFORM = "server/dist/lib/agent-runner-platform.js"
 BOOKWORM_PROBE = "server/dist/lib/local-bookworm-runner.js"
 SUMMARY_SKILL = "skills/catalog/bundled/paperclip-operations/summarize-status/SKILL.md"
 SERVER_RUNTIME = (
     BOOKWORM_PROBE,
-    "server/dist/lib/agent-runner-platform.js",
+    PLATFORM,
     "server/dist/services/agent-runner-selection.js",
     "server/dist/services/built-in-agents.js",
     "server/dist/services/summary-slots.js",

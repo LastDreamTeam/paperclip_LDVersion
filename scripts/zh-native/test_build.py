@@ -11,7 +11,7 @@ import unittest
 from unittest.mock import patch
 
 import build
-from manage import BOOKWORM_PROBE, CODEX, EXECUTOR, RELEASE, RUNNER, RUNTIME, SUMMARY_SKILL
+from manage import BOOKWORM_PROBE, CODEX, CONTROLLER, EXECUTOR, PLATFORM, RELEASE, RUNNER, RUNTIME, SUMMARY_SKILL
 
 
 class NativeArchiveTest(unittest.TestCase):
@@ -38,7 +38,9 @@ class NativeArchiveTest(unittest.TestCase):
             path = self.source(name)
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(name)
-        self.source(BOOKWORM_PROBE).write_text(self.runner_sha256 + " --build-metadata")
+        self.source(BOOKWORM_PROBE).write_text(self.runner_sha256 + " --build-metadata bin/ld-bookworm-x64/paperclip-runnerd")
+        self.source(CONTROLLER).write_text("bookwormRunnerCandidate")
+        self.source(PLATFORM).write_text("/lib64/ld-linux-x86-64.so.2")
         self.source("server/dist/services/agent-runner-selection.js").write_text("localBookwormCodexRunnerSupported")
         self.source(EXECUTOR).write_text('resolvePaperclipRunnerBinaryAsync(undefined, "remote")')
         self.source(CODEX).write_text("resolveCodexLocalCli")
@@ -51,7 +53,7 @@ class NativeArchiveTest(unittest.TestCase):
                               "contentHash": f"sha256:{content_hash}"}]}
         for name in ("skills/generated/catalog.json", "skills/dist/generated/catalog.json"):
             self.source(name).write_text(json.dumps(catalog))
-        for name in ("manage.py", "UPGRADE.zh-CN.md"):
+        for name in ("manage.py", "UPGRADE.zh-CN.md", "CODEX.zh-CN.md"):
             (self.here / name).write_text(name)
         (self.root / "LICENSE").write_text("test license")
         self.output = self.root / f"paperclip-{RELEASE}.tar.gz"

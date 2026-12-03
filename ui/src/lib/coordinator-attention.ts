@@ -1,3 +1,5 @@
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
+import { t } from "@/i18n";
 import { attentionReceiptText, type AttentionItem, type AttentionPersonalView, type DecisionHistoryItem, type DecisionHistoryOutcomeFilter, type DecisionHistoryScope } from "@paperclipai/shared";
 import { queryKeys } from "./queryKeys";
 import { isInlineResolvable } from "./attention";
@@ -35,15 +37,15 @@ export function coordinatorCardTitle(item: AttentionItem) {
  */
 function coordinatorCardAsk(item: AttentionItem, taskTitle: string | null): string | null {
   const title = item.subject.title?.trim() || null;
-  if (item.sourceKind === "blocker_attention" && title) return `Get “${title}” moving again`;
+  if (item.sourceKind === "blocker_attention" && title) return translateUiLiteral("Get “{{value1}}” moving again", [title]);
   if (item.sourceKind === "agent_error_alert") {
     const agent = item.detail?.kind === "agent_error" ? item.detail.agentName ?? title : title;
-    return agent ? `${agent} hit an error and needs help` : null;
+    return agent ? translateUiLiteral("{{value1}} hit an error and needs help", [agent]) : null;
   }
-  if (item.sourceKind === "review" && title && title === taskTitle) return `Review “${title}”`;
+  if (item.sourceKind === "review" && title && title === taskTitle) return translateUiLiteral("Review “{{value1}}”", [title]);
   // PAP-775 (UI1): approvals and join requests are answered on the card now.
-  if (item.sourceKind === "approval" && title && !/^approve\b/i.test(title)) return `Approve “${title}”?`;
-  if (item.sourceKind === "join_request" && title) return `Let ${title} join the company?`;
+  if (item.sourceKind === "approval" && title && !/^approve\b/i.test(title)) return translateUiLiteral("Approve “{{value1}}”?", [title]);
+  if (item.sourceKind === "join_request" && title) return translateUiLiteral("Let {{value1}} join the company?", [title]);
   return null;
 }
 
@@ -51,8 +53,8 @@ function coordinatorCardAsk(item: AttentionItem, taskTitle: string | null): stri
 export function coordinatorCardDetail(item: AttentionItem, detailLine: string | null): string | null {
   if (item.sourceKind === "blocker_attention" && item.detail?.kind === "blocker" && !item.detail.blockingIssue) {
     const count = item.detail.blockedTaskCount ?? 0;
-    const holding = count > 0 ? `It's holding up ${count} ${count === 1 ? "task" : "tasks"}, and no` : "No";
-    return `${holding} one is working on it. Unblock it, reassign it, or nudge its owner.`;
+    if (count === 0) return translateUiLiteral("No one is working on it. Unblock it, reassign it, or nudge its owner.");
+    return t("boardCopy.blockedTasks", { count });
   }
   return detailLine ?? item.whyNow;
 }

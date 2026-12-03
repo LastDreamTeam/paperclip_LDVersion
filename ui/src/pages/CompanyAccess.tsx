@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import { useSettingsBreadcrumbLabel } from "@/i18n/use-settings-breadcrumb-label";
 import { useEffect, useMemo, useState } from "react";
 import { translateUiLiteral, useUiLiteralLocale } from "@/i18n/LegacyLiteralLocalizer";
@@ -411,7 +412,7 @@ export function CompanyAccess() {
                     </td>
                     <td className="px-3 py-3">
                       <Badge variant={member.status === "active" ? "secondary" : member.status === "suspended" ? "destructive" : "outline"}>
-                        {translateUiLiteral(member.status.replace("_", " "))}
+                        {member.status === "active" ? t("boardCopy.activeMember") : translateUiLiteral(member.status.replace("_", " "))}
                       </Badge>
                     </td>
                     <td className="px-3 py-3 text-right">

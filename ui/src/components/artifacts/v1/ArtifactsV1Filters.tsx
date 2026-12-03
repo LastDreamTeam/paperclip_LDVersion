@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import type { ArtifactGroupBy, ArtifactKindFilter } from "@/api/artifacts";
 import { TabFilters, type TabBarItem } from "@/components/TabBar";
 import { translateUiLiteral, useUiLiteralLocale } from "@/i18n/LegacyLiteralLocalizer";
@@ -24,6 +25,6 @@ export const artifactsV1View = (groupBy: ArtifactGroupBy, kind: ArtifactKindFilt
 
 export function ArtifactsV1Filters({ view, onViewChange }: { view: ArtifactsV1View; onViewChange: (view: ArtifactsV1View) => void }) {
   useUiLiteralLocale();
-  const items = ARTIFACTS_V1_VIEWS.map(item => ({ ...item, label: translateUiLiteral(item.label) }));
+  const items = ARTIFACTS_V1_VIEWS.map(item => ({ ...item, label: item.value === "file" ? t("boardCopy.otherFiles") : translateUiLiteral(item.label) }));
   return <TabFilters items={items} value={view} onValueChange={onViewChange} size="standard" label={translateUiLiteral("Show artifacts by task or by type")} />;
 }

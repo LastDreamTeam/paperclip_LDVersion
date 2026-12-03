@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import type { AttentionItem } from "@paperclipai/shared";
 import { attentionDetailLine, sourceMeta } from "./attention";
 
@@ -62,6 +63,14 @@ export function attentionEvidenceLabel(lead: AttentionItem, evidence: AttentionI
 export function attentionEvidenceText(evidence: AttentionItem): { title: string; detail: string | null } {
   const subject = evidence.subject;
   const title = [subject.identifier, subject.title].filter(Boolean).join(" ") || sourceMeta(evidence.sourceKind).label;
-  const detail = attentionDetailLine(evidence) ?? evidence.whyNow;
+  // Only the server-generated terminal blocker has a count and one of these two
+  // reasons. A board member's unblock instructions may contain the same words.
+  let detail = attentionDetailLine(evidence) ?? evidence.whyNow;
+  if (evidence.sourceKind === "blocker_attention" && evidence.dedupKey?.startsWith("blocker:") && evidence.detail?.kind === "blocker") {
+    const count = evidence.detail.blockedTaskCount ?? 0;
+    const prefix = `Blocks ${count} ${count === 1 ? "task" : "tasks"}`;
+    if (detail === `${prefix} and needs human attention.`) detail = t("boardCopy.blockerNeedsHuman", { count });
+    if (detail === `${prefix}; choose the next owner or action.`) detail = t("boardCopy.blockerNeedsOwner", { count });
+  }
   return { title, detail: detail && detail !== subject.title ? detail : null };
 }

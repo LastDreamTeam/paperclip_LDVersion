@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -35,12 +36,13 @@ function runDuration(run: HeartbeatRun) {
   const end = run.finishedAt ? new Date(run.finishedAt).getTime() : null;
   if (start == null || end == null || !Number.isFinite(start) || !Number.isFinite(end)) return null;
   const seconds = Math.max(0, Math.round((end - start) / 1000));
-  if (seconds < 60) return `${seconds}s`;
+  if (seconds < 60) return translateUiLiteral("{{value1}}s", [String(seconds)]);
   const minutes = Math.floor(seconds / 60);
-  return `${minutes}m ${seconds % 60}s`;
+  return translateUiLiteral("{{value1}}m {{value2}}s", [String(minutes), String(seconds % 60)]);
 }
 
 function readableSource(source: string) {
+  if (source === "timer" || source === "on_demand") return t(`boardCopy.trigger_${source}`);
   return translateUiLiteral(source.replaceAll("_", " "));
 }
 
@@ -302,7 +304,7 @@ export function AuditRuns({
                       <StatusBadge status={run.status} />
                     </div>
                     <p className="mt-1 truncate text-sm text-muted-foreground">
-                      {summary ?? `${readableSource(run.invocationSource)} run`}
+                      {summary ?? t("boardCopy.triggeredRun", { source: readableSource(run.invocationSource) })}
                     </p>
                   </div>
                   <div className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground sm:justify-end">

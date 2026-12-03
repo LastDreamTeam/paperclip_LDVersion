@@ -91,6 +91,18 @@ if (laneMatch) {
 const plannedCommands = [
   { command: "pnpm", args: ["run", "ensure:eval-build-deps"], cwd: packageRoot },
   { command: "pnpm", args: ["run", "build:rust"], cwd: packageRoot },
+  // Build the shared release fixtures before parallel tests contend for Cargo's target lock.
+  ...(nativeServerOnly
+    ? [{
+        command: "cargo",
+        args: [
+          "build", "--release", "--locked", "--manifest-path", "runner/Cargo.toml",
+          "-p", "paperclip-runner-core", "--bin", "paperclip-runnerd",
+          "--bin", "fake-codex-app-server", "--example", "recovery-fixture",
+        ],
+        cwd: packageRoot,
+      }]
+    : []),
   ...(runPackageTests
     ? [{ command: "pnpm", args: ["exec", "vitest", "run", ...packageArgs], cwd: packageRoot }]
     : []),

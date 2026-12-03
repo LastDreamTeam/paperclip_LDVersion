@@ -187,7 +187,7 @@ function GovernanceSelect({
            * sets `valueNodeHasChildren`, which suppresses that portal, so the
            * trigger shows exactly the label and nothing else.
            */}
-          <SelectValue>{governanceValueLabel(field, value)}</SelectValue>
+          <SelectValue>{translateUiLiteral(governanceValueLabel(field, value))}</SelectValue>
         </SelectTrigger>
         {/*
          * Cap the option list so the effect sentences wrap instead of stretching
@@ -200,7 +200,7 @@ function GovernanceSelect({
               value={option.value}
               // Keyboard typeahead matches on `textValue` when given; without it
               // Radix would match against the effect prose too.
-              textValue={option.label}
+              textValue={translateUiLiteral(option.label)}
               className="text-xs"
             >
               {/*
@@ -209,9 +209,9 @@ function GovernanceSelect({
                * after saving (PAP-17280).
                */}
               <span className="flex min-w-0 flex-col gap-0.5">
-                <span>{option.label}</span>
+                <span>{translateUiLiteral(option.label)}</span>
                 <span className="text-(length:--text-micro) text-muted-foreground">
-                  {option.effect}
+                  {translateUiLiteral(option.effect)}
                 </span>
               </span>
             </SelectItem>
