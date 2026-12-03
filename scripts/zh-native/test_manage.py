@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -142,6 +143,20 @@ class NativeReleaseTest(unittest.TestCase):
         (self.area / "swap" / self.live.relative_to(self.target) / "old.js").write_text("changed independently")
         self.manage("rollback", "--services-stopped", success=False)
         self.assertTrue((self.live / "new.js").is_file())
+
+    def test_file_level_restore_can_roll_back_and_reapply(self):
+        self.manage("prepare")
+        self.manage("apply", "--services-stopped")
+        # Restores assign new inodes to both directories and preserve relative package layouts.
+        previous_tree = self.root / "original-install-tree"
+        self.target.parent.rename(previous_tree)
+        shutil.copytree(previous_tree, self.target.parent, symlinks=True)
+        self.assertNotEqual(self.target.stat().st_ino, (previous_tree / BASE).stat().st_ino)
+        self.manage("rollback", "--services-stopped")
+        self.assertEqual(self.legacy_state.read_bytes(), b"old release record")
+        self.manage("apply", "--services-stopped")
+        (self.target / "node_modules/paperclipai/dist/index.js").write_text("altered CLI")
+        self.manage("rollback", "--services-stopped", success=False)
 
     def test_rejects_changed_runtime_or_bundle(self):
         self.manage("prepare")

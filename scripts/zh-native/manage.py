@@ -206,8 +206,13 @@ def payload_record(payload):
     files = runtime_paths(roots)
     hashes = {name: [digest(path), stat.S_IMODE(path.stat().st_mode)]
               for name, path in files.items() if path.exists()}
+    cli = payload / "node_modules/paperclipai"
+    identity = [cli / "package.json", cli / "dist/index.js", roots["server"] / "dist/build-info.json",
+                *(directory / "package.json" for directory in roots.values())]
+    require(all(path.resolve(strict=True) == path for path in identity), "Unexpected managed package symlink.")
+    packages = {path.relative_to(payload).as_posix(): digest(path) for path in identity}
     marker = payload / ".paperclip-zh-revision"
-    return {"inode": payload.stat().st_ino, "ui": tree_id(roots["server"] / "ui-dist"),
+    return {"packages": packages, "ui": tree_id(roots["server"] / "ui-dist"),
             "runtime": hashes, "revision": marker_at(marker)}
 
 
@@ -240,9 +245,9 @@ def prepare(bundle, payload, area, wanted):
         require(state["release"] == RELEASE and state["revision"] == wanted["revision"], "A different build is staged.")
         if state["from_version"] is not None:
             return
-        require(previous["inode"] == state["previous"]["inode"] and payload_record(area / "swap") == state["target"],
+        require(previous == state["previous"] and payload_record(area / "swap") == state["target"],
                 "The unactivated staging area changed. Preserve it before preparing again.")
-        if previous == state["previous"] and payload_inventory(payload) == state["inventory"]:
+        if payload_inventory(payload) == state["inventory"]:
             return
     require(previous["revision"] != wanted["revision"] + "\n", "LD3 is installed without its rollback record.")
     live = package_roots(payload)["server"] / "ui-dist"
