@@ -34,6 +34,10 @@
 
 <br/>
 
+## 简体中文稳定版
+
+本分支基于官方稳定版 `2026.1202.0`，已整合[上游中文 PR #11251](https://github.com/paperclipai/paperclip/pull/11251)。使用 managed npm 和 systemd 的部署可下载 [LD2 正式发行包](https://github.com/LastDreamTeam/paperclip_LDVersion/releases/tag/ld-2026.1202.0-zh.2)，按[升级与回滚说明](scripts/zh-native/UPGRADE.zh-CN.md)从官方 `2026.1117.0`、`2026.1202.0` 或 LD1 升级。
+
 # Paperclip is the app people use to manage AI agents for work.
 
 Open-source orchestration for teams of AI agents.
