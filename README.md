@@ -36,7 +36,7 @@
 
 ## 简体中文稳定版
 
-本分支基于官方稳定版 `2026.1202.0`，已整合[上游中文 PR #11251](https://github.com/paperclipai/paperclip/pull/11251)。使用 managed npm 和 systemd 的部署可下载 [LD2 正式发行包](https://github.com/LastDreamTeam/paperclip_LDVersion/releases/tag/ld-2026.1202.0-zh.2)，按[升级与回滚说明](scripts/zh-native/UPGRADE.zh-CN.md)从官方 `2026.1117.0`、`2026.1202.0` 或 LD1 升级。
+本分支基于官方稳定版 `2026.1202.0`，已整合[上游中文 PR #11251](https://github.com/paperclipai/paperclip/pull/11251)。Linux 原生 managed npm 部署可使用 [LD3 中文正式发行包](https://github.com/LastDreamTeam/paperclip_LDVersion/releases/tag/ld-2026.1202.0-zh.3)。它修复了 Debian 12 x86-64 上 Dot Runner 无法启动和本地 Codex ACP 误选旧 CLI 的问题。新机安装、从官方 `2026.1117.0`、`2026.1202.0` 或 LD1/LD2 升级，以及回滚步骤见[原生部署指南](https://github.com/LastDreamTeam/paperclip_LDVersion/blob/ld-2026.1202.0-zh.3/scripts/zh-native/UPGRADE.zh-CN.md)。
 
 # Paperclip is the app people use to manage AI agents for work.
 
