@@ -2,6 +2,7 @@
 
 import { i18n } from "@/i18n";
 import { WebhookUrlWarning } from "./routine-triggers/WebhookUrlWarning";
+import { StatusIcon } from "./StatusIcon";
 import { ResourceStatusChip } from "./ResourceStatusChip";
 import { canBoardConfirmOwnerStop } from "../lib/recovery-reconcile";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -1273,17 +1274,52 @@ it("translates recovery and resource metadata and webhook warnings while preserv
   try {
     await i18n.changeLanguage("zh-CN");
     const node = render(<>
-      <IssueRecoveryActionCard action={buildAction()} onResolve={() => {}} />
+      <IssueRecoveryActionCard action={buildAction({
+        updatedAt: new Date(Date.now() - 180_000).toISOString(),
+        evidence: { summary: "Inbox" },
+        nextAction: "Blocked",
+      })} onResolve={() => {}} />
+      <StatusIcon status="blocked" showLabel onChange={() => {}} />
       <ResourceStatusChip variant="drifted" />
       <ResourceStatusChip variant="ready" label="Ready (operator label)" />
       <WebhookUrlWarning url="http://localhost:3100/hooks" />
     </>);
     expect(node.textContent).toContain("需要恢复");
+    expect(node.textContent).toContain("缺少后续处置");
+    expect(node.textContent).toContain("此任务已结束运行，但尚未选择下一步操作。");
+    expect(node.textContent).toContain("系统将请智能体选择下一步操作");
+    expect(node.textContent).toContain("3 分钟前");
+    expect(node.textContent).toContain("Inbox");
+    expect(node.textContent).toContain("Blocked");
+    expect(node.querySelector("button[aria-label*='已阻塞']")?.lastElementChild?.textContent).toBe("已阻塞");
     expect(node.textContent).toContain("与默认配置不一致");
     expect(node.textContent).toContain("Ready (operator label)");
     expect(node.textContent).toContain("其他应用无法访问这个 localhost URL");
     expect(node.textContent).toContain("GitHub 等服务无法通过它访问你电脑上的 Paperclip");
   } finally {
+    await i18n.changeLanguage(previous);
+  }
+});
+
+it.each([
+  ["deliberate_wait_without_target", "bounded_owner_disposition_repair", "原负责人重试"],
+  ["stranded_assigned_issue", "bounded_recovery_owner", "智能体正在选择下一步操作"],
+  ["workspace_validation", "board_escalation", "等待你处理"],
+  ["configuration_validation", "manual", "需要人工跟进"],
+  ["active_run_watchdog", "manual_repair_required", "请先修复问题再重试"],
+  ["issue_graph_liveness", "monitor", "已安排检查 · Inbox"],
+] as const)("translates %s and its built-in %s follow-up", async (kind, type, expected) => {
+  const previous = i18n.language;
+  try {
+    await i18n.changeLanguage("zh-CN");
+    const node = render(<IssueRecoveryActionCard action={buildAction({
+      kind, wakePolicy: { type, intervalLabel: "Inbox" },
+    })} />);
+    expect(node.querySelector("header p")?.textContent).toMatch(/\p{Script=Han}/u);
+    expect(node.textContent).toContain(expected);
+  } finally {
+    act(() => root?.unmount());
+    root = null;
     await i18n.changeLanguage(previous);
   }
 });

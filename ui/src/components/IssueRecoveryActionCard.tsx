@@ -1,4 +1,5 @@
 import { translateUiLiteral, useUiLiteralLocale } from "@/i18n/LegacyLiteralLocalizer";
+import { i18n } from "@/i18n";
 import { useMutation } from "@tanstack/react-query";
 import { issuesApi } from "../api/issues";
 import { describeError } from "../api/errors";
@@ -770,17 +771,17 @@ function readWakePolicySummary(action: IssueRecoveryAction): string | null {
   if (!policy) return null;
   const type = readEvidenceString(policy.type);
   if (!type) return null;
-  if (type === "wake_owner") return "An agent will be asked to choose the next step";
+  if (type === "wake_owner") return translateUiLiteral("An agent will be asked to choose the next step");
   if (type === "bounded_owner_disposition_repair") {
-    return "Paperclip is retrying the original owner";
+    return translateUiLiteral("Paperclip is retrying the original owner");
   }
-  if (type === "bounded_recovery_owner") return "An agent is choosing the next step";
-  if (type === "board_escalation") return "Waiting for you";
-  if (type === "manual") return "Manual follow-up needed";
-  if (type === "manual_repair_required") return "Needs a fix before Retry";
+  if (type === "bounded_recovery_owner") return translateUiLiteral("An agent is choosing the next step");
+  if (type === "board_escalation") return translateUiLiteral("Waiting for you");
+  if (type === "manual") return translateUiLiteral("Manual follow-up needed");
+  if (type === "manual_repair_required") return translateUiLiteral("Needs a fix before Retry");
   if (type === "monitor") {
     const interval = readEvidenceString(policy.intervalLabel);
-    return interval ? `Check scheduled · ${interval}` : "Check scheduled";
+    return interval ? translateUiLiteral("Check scheduled · {{value1}}", [interval]) : translateUiLiteral("Check scheduled");
   }
   return type.replaceAll("_", " ");
 }
@@ -794,9 +795,9 @@ function formatTimeShort(value: string | Date | null | undefined): string | null
     const diffMs = date.getTime() - now;
     const absMin = Math.round(Math.abs(diffMs) / 60_000);
     if (absMin < 60) {
-      return diffMs >= 0 ? `in ${absMin}m` : `${absMin}m ago`;
+      return translateUiLiteral(diffMs >= 0 ? "in {{value1}}m" : "{{value1}}m ago", [String(absMin)]);
     }
-    return date.toLocaleString(undefined, {
+    return date.toLocaleString(i18n.resolvedLanguage ?? i18n.language, {
       month: "short",
       day: "numeric",
       hour: "numeric",
@@ -899,7 +900,7 @@ function formatTimeAbsolute(value: string | Date | null | undefined): string | n
   if (!value) return null;
   const date = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(date.getTime())) return null;
-  return date.toLocaleString(undefined, {
+  return date.toLocaleString(i18n.resolvedLanguage ?? i18n.language, {
     month: "short",
     day: "numeric",
     hour: "numeric",
@@ -1019,27 +1020,27 @@ export function IssueRecoveryActionCard({
   const divergence = useMemo(() => readWorkspaceDivergence(action), [action]);
   const lineage = useMemo(() => readRecoveryRetryLineage(action, liveness), [action, liveness]);
 
-  const headline = useMemo(() => {
+  const headline = (() => {
     if (cardState === "resolved" && action.outcome) {
-      return `Recovery resolved as ${OUTCOME_LABEL[action.outcome] ?? action.outcome}.`;
+      return translateUiLiteral("Recovery resolved as {{value1}}.", [translateUiLiteral(OUTCOME_LABEL[action.outcome] ?? action.outcome)]);
     }
     if (
       (cardState === "needed" || cardState === "escalated") &&
       action.kind === "active_run_watchdog" &&
       action.ownerType === "board"
     ) {
-      return "This recovery needs a human decision. Review the recorded failure and choose the next step.";
+      return translateUiLiteral("This recovery needs a human decision. Review the recorded failure and choose the next step.");
     }
-    if (lineage) return lineageHeadline(lineage);
-    return KIND_HEADLINE[action.kind] ?? KIND_HEADLINE.missing_disposition;
-  }, [action.kind, action.outcome, action.ownerType, cardState, lineage]);
+    if (lineage) return translateUiLiteral(lineageHeadline(lineage));
+    return translateUiLiteral(KIND_HEADLINE[action.kind] ?? KIND_HEADLINE.missing_disposition);
+  })();
 
   // A lane with no path left must not keep advertising a retry that will never run — whether
   // the budget ran out or the scheduled attempt simply never fired.
   const wakeSummary = lineage?.retryExpired
-    ? "The scheduled retry did not run — a retry or a decision is needed"
+    ? translateUiLiteral("The scheduled retry did not run — a retry or a decision is needed")
     : lineage?.exhausted && !lineage.liveRunId && lineage.lane !== "board"
-    ? "Automatic retries are finished — a decision is needed"
+    ? translateUiLiteral("Automatic retries are finished — a decision is needed")
     : readWakePolicySummary(action);
   const evidenceSummary = pickEvidenceSummary(action);
   const sourceRunId = readEvidenceRunId(action, "sourceRunId") ?? readEvidenceRunId(action, "latestRunId");
@@ -1160,7 +1161,7 @@ export function IssueRecoveryActionCard({
             <span className={tone.labelClass}>{translateUiLiteral(tone.label)}</span>
             <span className="text-muted-foreground/60" aria-hidden>·</span>
             <code className="rounded bg-background/70 px-1.5 py-0.5 font-mono text-(length:--text-micro) tracking-normal text-muted-foreground">
-              {KIND_LABEL[action.kind] ?? action.kind}
+              {KIND_LABEL[action.kind] ? translateUiLiteral(KIND_LABEL[action.kind]) : action.kind}
             </code>
             {updatedAtLabel ? (
               <>
@@ -1247,7 +1248,7 @@ export function IssueRecoveryActionCard({
                     data-testid="recovery-next-retry"
                     data-recovery-retry-expired="true"
                   >
-                    {retryOffset ? `Retry missed ${retryOffset}` : "Retry missed"}
+                    {retryOffset ? translateUiLiteral("Retry missed {{value1}}", [retryOffset]) : translateUiLiteral("Retry missed")}
                   </span>
                 ) : retryOffset ? (
                   <span
@@ -1255,7 +1256,7 @@ export function IssueRecoveryActionCard({
                     title={formatTimeAbsolute(lineage.nextRetryAt) ?? undefined}
                     data-testid="recovery-next-retry"
                   >
-                    {retryOffset === "now" ? "Next try now" : `Next try ${retryOffset}`}
+                    {retryOffset === translateUiLiteral("now") ? translateUiLiteral("Next try now") : translateUiLiteral("Next try {{value1}}", [retryOffset])}
                   </span>
                 ) : lineage.exhausted ? (
                   <span className={RETRY_PILL_CLASS} data-testid="recovery-next-retry">
@@ -1341,7 +1342,7 @@ export function IssueRecoveryActionCard({
         {cardState === "resolved" && action.outcome ? (
           <MetadataRow label="Resolution">
             <span className={cn("font-medium", tone.labelClass)}>
-              Resolved as {OUTCOME_LABEL[action.outcome]}
+              Resolved as {translateUiLiteral(OUTCOME_LABEL[action.outcome])}
               {action.resolvedAt ? ` · ${formatTimeShort(action.resolvedAt) ?? ""}` : ""}
             </span>
           </MetadataRow>
