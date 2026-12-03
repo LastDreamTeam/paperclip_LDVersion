@@ -71,6 +71,10 @@ const CONNECTIVITY_CODES = new Set(["tenant_app_unavailable", "tenant_app_starti
 const UNAVAILABLE_BODY = "Paperclip is temporarily unavailable. Please try again in a moment.";
 
 const CODE_COPY: Record<string, { title: string; body: string }> = {
+  join_request_active_ceo_required: {
+    title: "A CEO is required",
+    body: "Assign a CEO agent to the company, then approve this request.",
+  },
   tenant_app_unavailable: {
     title: "Reconnecting to Paperclip",
     body: "Paperclip is restarting or updating. Please try again in a moment.",

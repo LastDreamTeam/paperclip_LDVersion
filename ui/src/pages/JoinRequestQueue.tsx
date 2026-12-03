@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { UserPlus2 } from "lucide-react";
 import { accessApi } from "@/api/access";
+import { describeError } from "@/api/errors";
 import { QueryErrorState, useQueryView } from "@/components/QueryView";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -13,12 +14,59 @@ import { useToast } from "@/context/ToastContext";
 import { queryKeys } from "@/lib/queryKeys";
 import { useTranslation } from "@/i18n";
 
+/** OpenAI: Keep the decision and its feedback together on the request being reviewed. */
+function JoinRequestActions({ companyId, requestId }: { companyId: string; requestId: string }) {
+  const { t } = useTranslation();
+  const { pushToast } = useToast();
+  const queryClient = useQueryClient();
+  const decision = useMutation({
+    mutationFn: (action: "approve" | "reject") => action === "approve"
+      ? accessApi.approveJoinRequest(companyId, requestId)
+      : accessApi.rejectJoinRequest(companyId, requestId),
+    onSuccess: async (_, action) => {
+      // OpenAI: A decision moves the request between filters and changes the inbox count.
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.access.joinRequestLists(companyId) }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.sidebarBadges(companyId) }),
+        ...(action === "approve" ? [
+          queryClient.invalidateQueries({ queryKey: queryKeys.access.companyMembers(companyId) }),
+          queryClient.invalidateQueries({ queryKey: queryKeys.access.companyUserDirectory(companyId) }),
+          queryClient.invalidateQueries({ queryKey: queryKeys.agents.list(companyId) }),
+        ] : []),
+      ]);
+      pushToast({
+        title: action === "approve"
+          ? t("pages.joinRequestQueue.approvedToast", { defaultValue: "Join request approved" })
+          : t("pages.joinRequestQueue.rejectedToast", { defaultValue: "Join request rejected" }),
+        tone: "success",
+      });
+    },
+  });
+
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center gap-2">
+        <Button variant="outline" onClick={() => decision.mutate("reject")} disabled={decision.isPending}>
+          {t("pages.joinRequestQueue.reject", { defaultValue: "Reject" })}
+        </Button>
+        <Button onClick={() => decision.mutate("approve")} disabled={decision.isPending}>
+          {t("pages.joinRequestQueue.approve", { defaultValue: "Approve" })}
+        </Button>
+      </div>
+      {decision.isError && (
+        <p role="alert" className="text-sm text-destructive">
+          {describeError(decision.error, { translate: translateUiLiteral }).body}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** OpenAI: List the selected organization's join requests and available decisions. */
 export function JoinRequestQueue() {
   const { t } = useTranslation();
   const { selectedCompany, selectedCompanyId } = useCompany();
   const { setBreadcrumbs } = useBreadcrumbs();
-  const { pushToast } = useToast();
-  const queryClient = useQueryClient();
   const [status, setStatus] = useState<"pending_approval" | "approved" | "rejected">("pending_approval");
   const [requestType, setRequestType] = useState<"all" | "human" | "agent">("all");
 
@@ -41,24 +89,6 @@ export function JoinRequestQueue() {
     enabled: !!selectedCompanyId,
   });
   const requestsView = useQueryView(requestsQuery);
-
-  const approveMutation = useMutation({
-    mutationFn: (requestId: string) => accessApi.approveJoinRequest(selectedCompanyId!, requestId),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: queryKeys.access.joinRequests(selectedCompanyId!, `${status}:${requestType}`) });
-      await queryClient.invalidateQueries({ queryKey: queryKeys.access.companyMembers(selectedCompanyId!) });
-      await queryClient.invalidateQueries({ queryKey: queryKeys.access.companyUserDirectory(selectedCompanyId!) });
-      pushToast({ title: t("pages.joinRequestQueue.approvedToast", { defaultValue: "Join request approved" }), tone: "success" });
-    },
-  });
-
-  const rejectMutation = useMutation({
-    mutationFn: (requestId: string) => accessApi.rejectJoinRequest(selectedCompanyId!, requestId),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: queryKeys.access.joinRequests(selectedCompanyId!, `${status}:${requestType}`) });
-      pushToast({ title: t("pages.joinRequestQueue.rejectedToast", { defaultValue: "Join request rejected" }), tone: "success" });
-    },
-  });
 
   if (!selectedCompanyId) {
     return <div className="text-sm text-muted-foreground">{t("pages.joinRequestQueue.selectCompany", { defaultValue: "Select an organization to review join requests." })}</div>;
@@ -162,21 +192,7 @@ export function JoinRequestQueue() {
                 </div>
 
                 {request.status === "pending_approval" ? (
-                  <div className="flex gap-2">
-                    <Button
-                      variant="outline"
-                      onClick={() => rejectMutation.mutate(request.id)}
-                      disabled={rejectMutation.isPending}
-                    >
-                      {t("pages.joinRequestQueue.reject", { defaultValue: "Reject" })}
-                    </Button>
-                    <Button
-                      onClick={() => approveMutation.mutate(request.id)}
-                      disabled={approveMutation.isPending}
-                    >
-                      {t("pages.joinRequestQueue.approve", { defaultValue: "Approve" })}
-                    </Button>
-                  </div>
+                  <JoinRequestActions companyId={selectedCompanyId} requestId={request.id} />
                 ) : null}
               </div>
 
