@@ -1,3 +1,4 @@
+import { openingQuestionDisplay } from "@/lib/onboarding-opening-copy";
 import type { ComponentProps } from "react";
 import type { IssueDocument } from "@paperclipai/shared";
 import type { MentionOption } from "@/components/MarkdownEditor";
@@ -81,7 +82,8 @@ export function TaskChatInteractionCard({
     </div>;
   }
   if (presentation === "timeline" && showUnansweredQuestion && !shouldHideInteractionCard(interaction) && interaction.kind === "ask_user_questions" && interaction.status === "pending") {
-    const prompt = interaction.payload.questionSet?.questions[0]?.prompt ?? interaction.payload.questions[0]?.prompt ?? interaction.title ?? "Question";
+    const displayPayload = openingQuestionDisplay(interaction);
+    const prompt = displayPayload.questionSet?.questions[0]?.prompt ?? displayPayload.questions[0]?.prompt ?? interaction.title ?? "Question";
     return (
       <button
         type="button"

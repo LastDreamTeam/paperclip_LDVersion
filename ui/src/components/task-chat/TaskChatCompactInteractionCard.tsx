@@ -1,3 +1,4 @@
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
 import { openingQuestionDisplay } from "@/lib/onboarding-opening-copy";
 import { itemVerdictHref } from "@/lib/item-verdict-links";
 import { Link } from "@/lib/router";
@@ -158,7 +159,7 @@ const KIND_COPY = {
 } as const;
 
 function statusLabel(status: IssueThreadInteraction["status"]): string {
-  return status.replaceAll("_", " ");
+  return translateUiLiteral(status.replaceAll("_", " "));
 }
 
 function statusTone(status: IssueThreadInteraction["status"]): string {
@@ -208,7 +209,7 @@ function InteractionShell({
     <div className="flex min-w-0 items-center gap-2">
       <Icon aria-hidden className="h-4 w-4 shrink-0 text-muted-foreground" />
       <strong className="min-w-0 truncate text-sm font-medium text-foreground">
-        {interaction.title ?? kind.fallbackTitle}
+        {interaction.title ?? translateUiLiteral(kind.fallbackTitle)}
       </strong>
       {interaction.kind === "request_confirmation" &&
       interaction.payload.target?.type === "issue_document" &&
