@@ -1,3 +1,4 @@
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Agent, ResponsibilityDelegationMode, ResponsibilityDelegationResult } from "@paperclipai/shared";
@@ -229,8 +230,8 @@ export function ResponsibilityDelegateDialog({
                 onValueChange={(value) => setMode(value as ResponsibilityDelegationMode)}
                 options={RESPONSIBILITY_DELEGATION_MODE_OPTIONS.map((option) => ({
                   value: option.value,
-                  title: option.title,
-                  description: option.description,
+                  title: translateUiLiteral(option.title),
+                  description: translateUiLiteral(option.description),
                 }))}
                 className="sm:grid-cols-2"
               />

@@ -1,3 +1,4 @@
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
 import type { ReactNode } from "react";
 import {
   BarChart3,
@@ -180,7 +181,7 @@ export function PluginCategories({ categories, onOpen }: { categories: PluginCat
                 onClick={() => onOpen(id)}
               >
                 <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-                <span className="min-w-0 flex-1 truncate">{label}</span>
+                <span className="min-w-0 flex-1 truncate">{translateUiLiteral(label)}</span>
               </button>
             </li>
           );

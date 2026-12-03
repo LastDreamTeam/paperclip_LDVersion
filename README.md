@@ -343,6 +343,12 @@ Paperclip is a full control plane, not a wrapper. Before you build any of this y
 
 <br/>
 
+## 简体中文界面
+
+本 fork 整合了上游 [简体中文 PR #11251](https://github.com/paperclipai/paperclip/pull/11251)。首次进入时会根据浏览器语言选择中文或英文。登录页、首次设置向导和账户菜单都可以切换语言，选择保存在当前浏览器。
+
+原生 npm 部署需要搭配相同后端版本的中文前端。官方稳定版 `2026.1202.0` 对应分支 [ld-zh-stable-20261202](https://github.com/LastDreamTeam/paperclip_LDVersion/tree/ld-zh-stable-20261202)。本次 `master` 的后端基线为 `4363be606`，对应官方 `2026.1203.0-canary.883400`。从源码构建界面或维护翻译请参阅 [UI 本地化说明](ui/src/i18n/README.md)。
+
 ## Quickstart
 
 Open source. Self-hosted. No Paperclip account required. Follow the [guided quickstart](https://docs.paperclip.ing/guides/getting-started/five-minute-path/) to set up your first agent.

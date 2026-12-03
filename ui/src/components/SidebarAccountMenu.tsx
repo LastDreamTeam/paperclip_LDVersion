@@ -1,4 +1,6 @@
 import { useState, type CSSProperties } from "react";
+import { LocaleSwitcher } from "./LocaleSwitcher";
+import { useTranslation } from "@/i18n";
 import { useQuery } from "@tanstack/react-query";
 import {
   BookOpen,
@@ -254,6 +256,7 @@ export function SidebarAccountMenu({
                 onClick={() => setOpen(false)}
               />
               <ThemeToggle variant="compact-menu-action" onAfterToggle={() => setOpen(false)} />
+              <LocaleSwitcher variant="compact-menu-action" />
               {deploymentMode === "authenticated" ? (
                 <button
                   type="button"
