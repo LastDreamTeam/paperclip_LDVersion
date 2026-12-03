@@ -344,5 +344,10 @@
   "Also failed": "同时失败",
   "Approval this answers": "本次处理的审批",
   "Unpin {{value1}}": "取消固定 {{value1}}",
-  "Pin {{value1}}": "固定 {{value1}}"
+  "Pin {{value1}}": "固定 {{value1}}",
+  "Close {{value1}}": "关闭{{value1}}",
+  "Tab closed.": "标签页已关闭。",
+  "Last tab closed. Choose something to open.": "最后一个标签页已关闭。请选择要打开的视图或资源。",
+  "Moved {{value1}} to position {{value2}} of {{value3}}.": "已将{{value1}}移至第 {{value2}} 位，共 {{value3}} 个标签页。",
+  "tab": "标签页"
 }

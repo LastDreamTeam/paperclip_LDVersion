@@ -1,3 +1,4 @@
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
 import {
   useEffect,
   useLayoutEffect,
@@ -260,7 +261,7 @@ export function SidePanelTabs({
     const index = tabIds.indexOf(tabId);
     const nextFocus = tabIds[index + 1] ?? tabIds[index - 1] ?? null;
     onCloseTab(tabId);
-    setAnnouncement(nextFocus ? "Tab closed." : "Last tab closed. Choose something to open.");
+    setAnnouncement(translateUiLiteral(nextFocus ? "Tab closed." : "Last tab closed. Choose something to open."));
     focusTab(nextFocus);
   }
 
@@ -276,7 +277,7 @@ export function SidePanelTabs({
       const [moved] = ordered.splice(index, 1);
       ordered.splice(target, 0, moved!);
       onReorderTabs(ordered);
-      setAnnouncement(`Moved ${tabs[index]?.label ?? "tab"} to position ${target + 1} of ${tabs.length}.`);
+      setAnnouncement(translateUiLiteral("Moved {{value1}} to position {{value2}} of {{value3}}.", [tabs[index]?.label ?? translateUiLiteral("tab"), String(target + 1), String(tabs.length)]));
       focusTab(tabId);
       return;
     }
@@ -305,7 +306,7 @@ export function SidePanelTabs({
     const [moved] = ordered.splice(from, 1);
     ordered.splice(to, 0, moved!);
     onReorderTabs(ordered);
-    setAnnouncement(`Moved ${tabs[from]?.label ?? "tab"} to position ${to + 1} of ${tabs.length}.`);
+    setAnnouncement(translateUiLiteral("Moved {{value1}} to position {{value2}} of {{value3}}.", [tabs[from]?.label ?? translateUiLiteral("tab"), String(to + 1), String(tabs.length)]));
   }
 
   function handleDragStart(event: DragStartEvent) {
