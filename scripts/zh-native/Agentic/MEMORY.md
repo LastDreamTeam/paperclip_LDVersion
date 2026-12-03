@@ -17,5 +17,7 @@ reference material, not authorization for deployment or configuration changes.
   skill catalog hash. Source tests alone do not prove the npm payload contains
   the fix. File manifests and atomic directory exchange provide rollback.
 
+- Release IDs identify the per-install rollback directory. LD5 has its own ID so an existing LD4 or LD4 RC1 payload and swap can be preserved during upgrade.
+
 Source reviewed on 2026-12-03: `agent-runner-selection.ts`,
 `native-codex-runner.ts`, `summary-slots.ts`, `built-in-agents.ts`, and `manage.py`.

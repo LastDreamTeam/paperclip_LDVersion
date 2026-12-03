@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Package a reproducible LD4 candidate from production UI, TypeScript and catalog builds."""
+"""Package the reproducible native LD5 release from production UI, TypeScript and catalog builds."""
 
 import argparse
 import gzip
@@ -40,7 +40,7 @@ def pack(dist, revision, runner, output):
             and "--build-metadata" in runtime[BOOKWORM_PROBE].read_text("utf-8")
             and "localBookwormCodexRunnerSupported" in runtime["server/dist/services/agent-runner-selection.js"].read_text("utf-8")
             and 'resolvePaperclipRunnerBinaryAsync(undefined, "remote")' in runtime[EXECUTOR].read_text("utf-8")
-            and "resolveCodexLocalCli" in runtime[CODEX].read_text("utf-8"), "Rebuild the candidate runtime packages first.")
+            and "resolveCodexLocalCli" in runtime[CODEX].read_text("utf-8"), "Rebuild the LD5 runtime packages before packaging.")
     catalog = json.loads(runtime["skills/generated/catalog.json"].read_text("utf-8"))
     require(catalog == json.loads(runtime["skills/dist/generated/catalog.json"].read_text("utf-8")),
             "Rebuild the skills catalog so both packaged manifests match.")

@@ -219,8 +219,8 @@ class NativeReleaseTest(unittest.TestCase):
         self.assertEqual(self.marker.read_text(), "b" * 40 + "\n")
         self.manage("rollback", "--services-stopped")
 
-    def test_summary_candidate_has_a_distinct_identity_and_complete_runtime(self):
-        self.assertEqual(RELEASE, "ld-2026.1202.0-zh.4-rc.1")
+    def test_summary_release_has_a_distinct_identity_and_complete_runtime(self):
+        self.assertEqual(RELEASE, "ld-2026.1202.0-zh.5")
         expected = {
             "server/dist/lib/local-bookworm-runner.js",
             "server/dist/lib/agent-runner-platform.js",
