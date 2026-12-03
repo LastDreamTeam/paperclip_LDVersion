@@ -1,3 +1,5 @@
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
+import { t } from "@/i18n";
 import type { ReactNode } from "react";
 import { FileText, TriangleAlert } from "lucide-react";
 import type { Agent, AttentionItem } from "@paperclipai/shared";
@@ -63,7 +65,7 @@ export function ReviewTaskCardBody({ item, companyId, agentMap, userLabelMap, le
   // The feed carries no acceptance checklist yet, so the panel is the state line.
   return <>
     <NeedsYouPanel>
-      <NeedsYouPanelNote>{["In review", assignee ? `Assigned to ${assignee}` : null].filter(Boolean).join(" · ")}</NeedsYouPanelNote>
+      <NeedsYouPanelNote>{[translateUiLiteral("In review"), assignee ? translateUiLiteral("Assigned to {{value1}}", [assignee]) : null].filter(Boolean).join(" · ")}</NeedsYouPanelNote>
     </NeedsYouPanel>
     {footerContext}
     <DecisionCardFooter leading={leading}>
@@ -89,13 +91,13 @@ export function BlockedTaskCardBody({ item, companyId, agentMap, userLabelMap, l
   // blocker chain is the subject itself and blocks its related task.
   const blocked = blocking ? item.subject : item.relatedIssue?.id !== item.subject.id ? item.relatedIssue : null;
   const blockedCount = item.detail?.kind === "blocker" ? item.detail.blockedTaskCount ?? 0 : 0;
-  const status = item.subject.status ? `${item.subject.status[0]!.toUpperCase()}${item.subject.status.slice(1).replaceAll("_", " ")}` : null;
-  const meta = stalledReview ? ["Review stalled", assignee].filter(Boolean).join(" · ")
+  const status = item.subject.status ? translateUiLiteral(item.subject.status[0]!.toUpperCase() + item.subject.status.slice(1).replaceAll("_", " ")) : null;
+  const meta = stalledReview ? [translateUiLiteral("Review stalled"), assignee].filter(Boolean).join(" · ")
     : blocking ? item.whyNow
       : [status, assignee].filter(Boolean).join(" · ") || undefined;
-  const note = stalledReview ? "No reviewer, approval or run is moving this review."
-    : blocked ? `Blocks ${taskLine(blocked)}${blockedCount > 1 ? ` and ${blockedCount - 1} more` : ""}`
-      : blockedCount > 0 ? `Blocks ${blockedCount} ${blockedCount === 1 ? "task" : "tasks"}`
+  const note = stalledReview ? translateUiLiteral("No reviewer, approval or run is moving this review.")
+    : blocked ? blockedCount > 1 ? translateUiLiteral("Blocks {{value1}} and {{value2}} more", [taskLine(blocked), String(blockedCount - 1)]) : translateUiLiteral("Blocks {{value1}}", [taskLine(blocked)])
+      : blockedCount > 0 ? t("boardCopy.blocksTasks", { count: blockedCount })
         : null;
   const panel = <NeedsYouPanel>
     {/* Without a separate blocker the task is the footer's, so the row only says its state (IA4). */}

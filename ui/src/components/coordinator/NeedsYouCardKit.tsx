@@ -1,3 +1,4 @@
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
 import type { ReactNode } from "react";
 import { ArrowUpRight } from "lucide-react";
 import { attentionCardKind, attentionCardType, type AttentionCardType, type AttentionItem } from "@paperclipai/shared";
@@ -39,10 +40,10 @@ const APPROVAL_LABELS: Record<string, string> = {
 /** The card's type, said as what to do ("Review a plan"). */
 export function needsYouCardLabel(item: AttentionItem): string {
   const type = attentionCardType(item);
-  if (type === "board_approval") return APPROVAL_LABELS[String(item.subject.metadata?.type ?? "")] ?? CARD_TYPE_LABELS.board_approval;
-  if (type === "failed_run" && item.sourceKind === "agent_error_alert") return "Fix an agent error";
-  if (type === "budget_stop" && item.subject.metadata?.thresholdType === "soft") return "Review a budget warning";
-  return CARD_TYPE_LABELS[type];
+  if (type === "board_approval") return translateUiLiteral(APPROVAL_LABELS[String(item.subject.metadata?.type ?? "")] ?? CARD_TYPE_LABELS.board_approval);
+  if (type === "failed_run" && item.sourceKind === "agent_error_alert") return translateUiLiteral("Fix an agent error");
+  if (type === "budget_stop" && item.subject.metadata?.thresholdType === "soft") return translateUiLiteral("Review a budget warning");
+  return translateUiLiteral(CARD_TYPE_LABELS[type]);
 }
 
 export type NeedsYouSection = "decisions" | "problems" | "updates";

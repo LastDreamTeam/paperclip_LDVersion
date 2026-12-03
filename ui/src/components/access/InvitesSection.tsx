@@ -1,3 +1,5 @@
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
+import { t } from "@/i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Check, Copy } from "lucide-react";
@@ -210,15 +212,15 @@ export function InvitesSection() {
                   />
                   <span className="min-w-0 space-y-1">
                     <span className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-medium">{option.label}</span>
+                      <span className="text-sm font-medium">{translateUiLiteral(option.label)}</span>
                       {option.value === "operator" ? (
                         <Badge variant="outline" className="border-border text-muted-foreground">
                           Default
                         </Badge>
                       ) : null}
                     </span>
-                    <span className="block max-w-2xl text-sm text-muted-foreground">{option.description}</span>
-                    <span className="block text-sm text-foreground">{option.gets}</span>
+                    <span className="block max-w-2xl text-sm text-muted-foreground">{translateUiLiteral(option.description)}</span>
+                    <span className="block text-sm text-foreground">{translateUiLiteral(option.gets)}</span>
                   </span>
                 </label>
               );
@@ -380,11 +382,11 @@ export function InvitesSection() {
 }
 
 function formatInviteState(state: "active" | "accepted" | "expired" | "revoked") {
-  return state.charAt(0).toUpperCase() + state.slice(1);
+  return state === "active" ? t("boardCopy.activeInvite") : translateUiLiteral(state.charAt(0).toUpperCase() + state.slice(1));
 }
 
 function formatInviteAudience(invite: Awaited<ReturnType<typeof accessApi.listInvites>>["invites"][number]) {
-  if (invite.allowedJoinTypes === "agent") return "Agent";
-  if (invite.allowedJoinTypes === "both") return invite.humanRole ? `Human or agent · ${invite.humanRole}` : "Human or agent";
-  return invite.humanRole ?? "Human";
+  if (invite.allowedJoinTypes === "agent") return translateUiLiteral("Agent");
+  if (invite.allowedJoinTypes === "both") return invite.humanRole ? translateUiLiteral("Human or agent · {{value1}}", [translateUiLiteral(invite.humanRole)]) : translateUiLiteral("Human or agent");
+  return translateUiLiteral(invite.humanRole ?? "Human");
 }

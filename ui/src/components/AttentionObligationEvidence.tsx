@@ -1,3 +1,4 @@
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
 import { ArrowUpRight } from "lucide-react";
 import type { AttentionItem } from "@paperclipai/shared";
 import { Link } from "@/lib/router";
@@ -30,7 +31,7 @@ export function AttentionObligationEvidence({
         const { title, detail } = attentionEvidenceText(entry);
         return (
           <li className={ANALYTICS_MASK_CLASS} key={entry.id} data-attention-evidence={entry.id} data-attention-evidence-source={entry.sourceKind}>
-            <span className="font-medium text-foreground">{attentionEvidenceLabel(item, entry)}: </span>
+            <span className="font-medium text-foreground">{translateUiLiteral(attentionEvidenceLabel(item, entry))}: </span>
             {entry.subject.href ? (
               <Link to={entry.subject.href} className="inline-flex items-center gap-1 hover:text-foreground">
                 {title}

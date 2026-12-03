@@ -1,3 +1,5 @@
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
+import { t } from "@/i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Inbox, LoaderCircle, Save } from "lucide-react";
@@ -12,7 +14,7 @@ import { AgentMultiSelect } from "@/components/AgentMultiSelect";
 import { Button } from "@/components/ui/button";
 import { RadioCardGroup, type RadioCardOption } from "@/components/ui/radio-card";
 
-const MODE_OPTIONS: RadioCardOption[] = [
+const MODE_OPTIONS = [
   {
     value: "open",
     title: "Any of my agents",
@@ -28,7 +30,7 @@ const MODE_OPTIONS: RadioCardOption[] = [
     title: "Off",
     description: "Agents can never archive tasks from your inbox.",
   },
-];
+] satisfies RadioCardOption[];
 
 function policyKey(mode: InboxAgentPolicyMode, allowedAgentIds: string[]): string {
   return `${mode}:${[...allowedAgentIds].sort().join(",")}`;
@@ -146,7 +148,7 @@ export function InboxAgentPolicyControl({ companyId }: { companyId: string | nul
         ariaLabel="Inbox agent archiving policy"
         value={draft.mode}
         onValueChange={(value) => setDraft((current) => (current ? { ...current, mode: value as InboxAgentPolicyMode } : current))}
-        options={MODE_OPTIONS}
+        options={MODE_OPTIONS.map(option => ({ ...option, title: translateUiLiteral(option.title), description: translateUiLiteral(option.description) }))}
         className="max-w-2xl"
       />
 
@@ -164,7 +166,7 @@ export function InboxAgentPolicyControl({ companyId }: { companyId: string | nul
             triggerLabel={
               selectedAgentIds.size === 0
                 ? "Select agents"
-                : `${selectedAgentIds.size} ${selectedAgentIds.size === 1 ? "agent" : "agents"} selected`
+                : t("boardCopy.agentsSelected", { count: selectedAgentIds.size })
             }
             triggerFullWidth={false}
             showSelectionPreview={false}
