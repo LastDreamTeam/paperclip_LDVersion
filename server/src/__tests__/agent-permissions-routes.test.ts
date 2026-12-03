@@ -133,9 +133,11 @@ const mockRunSshCommand = vi.hoisted(() => vi.fn());
 
 function registerModuleMocks() {
   vi.doMock("../lib/agent-runner-platform.js", () => ({
+    ensureLocalAgentRunnerPlatformReady: async () => {},
     localAgentRunnerTarget: () => ({ driver: "local", platform: "linux", architecture: "x64", libc: "glibc", glibcVersion: "2.39" }),
+    localBookwormCodexRunnerSupported: () => false,
     localPaperclipRunnerSupported: () => true,
-  }));
+  } satisfies typeof import("../lib/agent-runner-platform.js")));
   vi.doMock("@paperclipai/adapter-utils/ssh", async (importOriginal) => ({
     ...(await importOriginal<typeof import("@paperclipai/adapter-utils/ssh")>()),
     runSshCommand: mockRunSshCommand,
