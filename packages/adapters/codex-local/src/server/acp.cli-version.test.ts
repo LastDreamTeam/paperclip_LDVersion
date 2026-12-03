@@ -62,6 +62,51 @@ describe("codex ACP lane model CLI floor", () => {
     };
   }
 
+  it("probes the selected local CLI when checking a model's minimum version", async () => {
+    const codex = path.join(cwd, process.platform === "win32" ? "codex.EXE" : "codex");
+    const wrapper = path.join(cwd, "codex-acp");
+    await fs.writeFile(codex, "", { mode: 0o755 });
+    await fs.writeFile(wrapper, "", { mode: 0o755 });
+    vi.stubEnv("CODEX_PATH", undefined);
+    vi.stubEnv("OPENAI_API_KEY", undefined);
+    const result = await testCodexAcpEnvironment({
+      companyId: "company-1",
+      adapterType: "codex_local",
+      config: { cwd, model: "gpt-6.1-sol", agentCommand: wrapper, env: { PATH: cwd } },
+    });
+    expect(result.checks).toContainEqual(expect.objectContaining({ code: "codex_cli_version_incompatible" }));
+    expect(runAdapterExecutionTargetProcess).toHaveBeenCalledWith(
+      expect.any(String), null, codex, ["--version"], expect.objectContaining({ env: { PATH: cwd } }),
+    );
+  });
+
+  it("does not apply the ChatGPT model floor to a local API-key agent", async () => {
+    const wrapper = path.join(cwd, "codex-acp");
+    await fs.writeFile(wrapper, "", { mode: 0o755 });
+    vi.stubEnv("CODEX_PATH", "/from/service/codex");
+    await testCodexAcpEnvironment({
+      companyId: "company-1",
+      adapterType: "codex_local",
+      config: { cwd, model: "gpt-6.1-sol", agentCommand: wrapper, env: { OPENAI_API_KEY: "test-key" } },
+    });
+    expect(runAdapterExecutionTargetProcess).not.toHaveBeenCalled();
+  });
+
+  it("probes a remote agent's explicit CODEX_PATH in its own environment", async () => {
+    vi.stubEnv("CODEX_PATH", "host-codex");
+    const target = sandboxTarget();
+    await testCodexAcpEnvironment({
+      companyId: "company-1",
+      adapterType: "codex_local",
+      config: { cwd, model: "gpt-6.1-sol", env: { CODEX_PATH: "/agent/bin/codex" } },
+      executionTarget: target,
+    });
+    expect(runAdapterExecutionTargetProcess).toHaveBeenCalledWith(
+      expect.any(String), target, "/agent/bin/codex", ["--version"],
+      expect.objectContaining({ env: { CODEX_PATH: "/agent/bin/codex" } }),
+    );
+  });
+
   it("fails the sandbox Test when the shared codex is older than the model's floor", async () => {
     const result = await testCodexAcpEnvironment({
       companyId: "company-1",
