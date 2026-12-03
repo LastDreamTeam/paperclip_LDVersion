@@ -29,4 +29,3 @@ it("translates the seeded onboarding card in both thread views without changing 
   setLocale("en");
   expect(openingQuestionDisplay(seeded)).toEqual(payload);
 });
-

@@ -146,7 +146,7 @@ const MASKED_SURFACES: Array<{ file: string; content: string }> = [
   { file: "components/artifacts/RichArtifactCards.tsx", content: "<ReactMarkdown" },
   { file: "components/artifacts/RichArtifactCards.tsx", content: "{columns.map(" },
   { file: "components/AttentionQueueRow.tsx", content: "{detailLine}" },
-  { file: "components/AttentionObligationEvidence.tsx", content: "{attentionEvidenceLabel(item, entry)}" },
+  { file: "components/AttentionObligationEvidence.tsx", content: "{translateUiLiteral(attentionEvidenceLabel(item, entry))}" },
   { file: "components/coordinator/NeedsYouCardKit.tsx", content: "{children}</p>" },
   { file: "components/coordinator/NeedsYouCardParts.tsx", content: "{receipt.reason}" },
   { file: "components/coordinator/CoordinatorDecisionReceipt.tsx", content: "Reason: {item.reason}" },
