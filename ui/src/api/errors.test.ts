@@ -200,3 +200,13 @@ describe("parseRetryAfter", () => {
     expect(parseRetryAfter(null)).toBeNull();
   });
 });
+
+it("translates the host's fixed route-not-found response only at display time", () => {
+  const message = "API route not found";
+  const translate = (source: string) => source === message ? "找不到该 API 路由。" : source;
+  const error = new ApiError(message, 404, { error: message });
+  expect(describeError(error, { translate }).body).toBe("找不到该 API 路由。");
+  expect(error.message).toBe(message);
+  expect(describeError(new ApiError(message, 404, { message }), { translate }).body).toBe(message);
+  expect(describeError(new ApiError("Private endpoint is missing", 404, { error: "Private endpoint is missing" }), { translate }).body).toBe("Private endpoint is missing");
+});

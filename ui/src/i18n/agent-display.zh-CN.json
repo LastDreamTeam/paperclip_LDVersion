@@ -137,5 +137,9 @@
   "List view": "列表视图",
   "Board view": "看板视图",
   "Revision {{value1}}": "修订版 {{value1}}",
-  "Open {{value1}}": "打开 {{value1}}"
+  "Open {{value1}}": "打开 {{value1}}",
+  "Local trusted": "本地受信任模式",
+  "Authenticated private": "身份验证模式（私有）",
+  "Authenticated public": "身份验证模式（公开）",
+  "API route not found": "找不到该 API 路由。"
 }
