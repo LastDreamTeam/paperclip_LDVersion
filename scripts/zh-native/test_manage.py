@@ -1,16 +1,16 @@
-"""Linux integration tests for the same-version update and its recovery points."""
+"""Exercise native activation, dependency resolution, and recovery in a temporary Linux store."""
 
 import hashlib
 import json
 import os
 from pathlib import Path
-import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
 
-from manage import BASE, OLD, RELEASE, SERVER_COMMIT, exchange, tree_manifest
+from manage import (BASE, CODEX, CONTROLLER, OLD, RELEASE, RUNNER, RUNNER_SHA256, RUNTIME,
+                    SERVER_COMMIT, exchange, runner_platform, runtime_manifest, tree_manifest)
 
 
 @unittest.skipUnless(sys.platform == "linux", "native manager targets Linux")
@@ -22,10 +22,11 @@ class NativeReleaseTest(unittest.TestCase):
         self.store = self.root / ".paperclip/cli"
         self.target = self.store / "installs/npm" / BASE
         self.server = self.target / "node_modules/@paperclipai/server"
+        self.adapter = self.server / "node_modules/@paperclipai/adapter-codex-local"
         self.live = self.server / "ui-dist"
         self.bundle = self.root / "bundle"
         self.marker = self.target / ".paperclip-zh-revision"
-        self.area = self.target / f".{RELEASE}"
+        self.area = self.target.parent / f".{RELEASE}"
         for directory in (self.target / "node_modules/paperclipai", self.server / "dist", self.live,
                           self.store / "installs/npm" / OLD, self.root / ".local/bin", self.bundle / "ui-dist"):
             directory.mkdir(parents=True, exist_ok=True)
@@ -33,8 +34,29 @@ class NativeReleaseTest(unittest.TestCase):
         (self.store / "install.json").write_text("{}")
         (self.store / "current").symlink_to(self.target, target_is_directory=True)
         (self.target / "node_modules/paperclipai/package.json").write_text(json.dumps({"name": "paperclipai", "version": BASE}))
+        (self.target / "node_modules/paperclipai/dist").mkdir()
+        (self.target / "node_modules/paperclipai/dist/index.js").write_text("// CLI entry")
         (self.server / "package.json").write_text(json.dumps({"name": "@paperclipai/server", "version": BASE}))
         (self.server / "dist/build-info.json").write_text(json.dumps({"commit": SERVER_COMMIT}))
+        self.adapter.mkdir(parents=True)
+        (self.adapter / "package.json").write_text(json.dumps({"name": "@paperclipai/adapter-codex-local", "version": BASE}))
+        inputs = {}
+        for name in RUNTIME:
+            package, relative = name.split("/", 1)
+            path = (self.adapter if package == "adapter" else self.server) / relative
+            if name != RUNNER:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(b"official")
+            source = self.bundle / "runtime" / name
+            source.parent.mkdir(parents=True, exist_ok=True)
+            source.write_bytes(b"fixture" if name == RUNNER else name.encode())
+            inputs[name] = source
+        self.original_runner = self.server / "dist/vendor/paperclip-runner/bin/linux-x64/paperclip-runnerd"
+        self.original_runner.parent.mkdir(parents=True)
+        self.original_runner.write_bytes(b"npm-original")
+        self.legacy_state = self.target / ".ld-2026.1202.0-zh.2/state.json"
+        self.legacy_state.parent.mkdir()
+        self.legacy_state.write_bytes(b"old release record")
         for directory, build in ((self.live, "old"), (self.bundle / "ui-dist", "new")):
             (directory / "sw.js").write_text(f'const BUILD_ID = "{build}";\n')
             (directory / f"{build}.js").write_text(build)
@@ -43,9 +65,13 @@ class NativeReleaseTest(unittest.TestCase):
         self.marker.chmod(0o640)
         files = tree_manifest(self.bundle / "ui-dist")
         (self.bundle / "UI_SHA256SUMS").write_bytes(files)
-        (self.bundle / "release.json").write_text(json.dumps({"release": RELEASE, "backend": SERVER_COMMIT,
-            "revision": "b" * 40, "ui_sha256": hashlib.sha256(files).hexdigest(), "worker": "new"}))
-        shutil.copyfile(Path(__file__).with_name("manage.py"), self.bundle / "manage.py")
+        manifest = runtime_manifest(inputs)
+        (self.bundle / "RUNTIME_SHA256SUMS").write_bytes(manifest)
+        (self.bundle / "release.json").write_text(json.dumps({"release": RELEASE, "version": BASE, "backend": SERVER_COMMIT,
+            "revision": "b" * 40, "ui_sha256": hashlib.sha256(files).hexdigest(), "worker": "new",
+            "runtime_sha256": hashlib.sha256(manifest).hexdigest()}))
+        manager = Path(__file__).with_name("manage.py").read_text()
+        (self.bundle / "manage.py").write_text(manager.replace(RUNNER_SHA256, hashlib.sha256(b"fixture").hexdigest()))
         cli = self.root / ".local/bin/paperclipai"
         cli.write_text('#!/bin/sh\nset -eu\nstore="$HOME/.paperclip/cli"\n'
                        'test "$1" = install && test "$2" = --version\n'
@@ -54,7 +80,8 @@ class NativeReleaseTest(unittest.TestCase):
 
     def manage(self, *args, success=True):
         env = {**os.environ, "HOME": str(self.root), "PAPERCLIP_HOME": str(self.store.parent),
-               "PAPERCLIP_CLI": str(self.root / ".local/bin/paperclipai")}
+               "PAPERCLIP_CLI": str(self.root / ".local/bin/paperclipai"),
+               "PATH": str(self.root / ".local/bin") + os.pathsep + os.environ["PATH"]}
         run = subprocess.run([sys.executable, str(self.bundle / "manage.py"), *args],
                              env=env, text=True, capture_output=True)
         self.assertEqual(run.returncode == 0, success, run.stderr)
@@ -67,12 +94,22 @@ class NativeReleaseTest(unittest.TestCase):
             self.manage("prepare")
             self.assertFalse((self.live / "old.js").exists())
             self.assertEqual(self.marker.read_text(), "b" * 40 + "\n")
+            self.assertEqual((self.adapter / CODEX.split("/", 1)[1]).read_text(), CODEX)
+            self.assertEqual((self.server / CONTROLLER.split("/", 1)[1]).read_text(), CONTROLLER)
+            self.assertEqual(self.original_runner.read_bytes(), b"npm-original")
+            sidecar = self.server / RUNNER.split("/", 1)[1]
+            if runner_platform():
+                self.assertEqual(sidecar.read_bytes(), b"fixture")
+                self.assertEqual(sidecar.stat().st_mode & 0o777, 0o755)
         self.manage("rollback", "--services-stopped")
         self.manage("rollback", "--services-stopped")
         self.assertEqual(self.marker.read_text(), self.legacy)
         self.assertEqual(self.marker.stat().st_mode & 0o777, 0o640)
         self.assertEqual((self.live / "old.js").read_text(), "old")
         self.assertFalse((self.live / "new.js").exists())
+        self.assertFalse(sidecar.exists())
+        self.assertEqual((self.adapter / CODEX.split("/", 1)[1]).read_bytes(), b"official")
+        self.assertEqual(self.legacy_state.read_bytes(), b"old release record")
 
     def test_official_same_version_restores_absent_marker_and_keeps_managed_record(self):
         self.marker.unlink()
@@ -83,7 +120,7 @@ class NativeReleaseTest(unittest.TestCase):
         self.assertFalse(self.marker.exists())
         self.assertEqual((self.store / "install.json").read_bytes(), record)
 
-    def test_repeat_after_exchange_repairs_marker_and_cli_activation(self):
+    def test_repeat_after_exchange_finishes_cli_activation(self):
         self.marker.unlink()
         (self.store / "current").unlink()
         (self.store / "current").symlink_to(self.store / "installs/npm" / OLD)
@@ -92,7 +129,7 @@ class NativeReleaseTest(unittest.TestCase):
         state = json.loads(state_file.read_text())
         state["from_version"] = OLD
         state_file.write_text(json.dumps(state))
-        exchange(self.live, self.area / "swap")  # interruption between the directory and marker/CLI changes
+        exchange(self.target, self.area / "swap")  # interruption before the official CLI switch
         self.manage("apply", "--services-stopped")
         self.assertEqual((self.store / "current").resolve().name, BASE)
         self.manage("rollback", "--services-stopped")
@@ -102,9 +139,67 @@ class NativeReleaseTest(unittest.TestCase):
     def test_refuses_damaged_saved_snapshot(self):
         self.manage("prepare")
         self.manage("apply", "--services-stopped")
-        (self.area / "swap/old.js").write_text("changed independently")
+        (self.area / "swap" / self.live.relative_to(self.target) / "old.js").write_text("changed independently")
         self.manage("rollback", "--services-stopped", success=False)
         self.assertTrue((self.live / "new.js").is_file())
+
+    def test_rejects_changed_runtime_or_bundle(self):
+        self.manage("prepare")
+        (self.adapter / CODEX.split("/", 1)[1]).write_text("operator edit")
+        self.manage("apply", "--services-stopped", success=False)
+        (self.bundle / "runtime" / RUNNER).write_text("different executable")
+        self.manage("prepare", success=False)
+
+    def test_does_not_overwrite_changes_between_prepare_and_apply(self):
+        self.manage("prepare")
+        self.original_runner.write_bytes(b"changed after prepare")
+        self.manage("apply", "--services-stopped", success=False)
+        self.assertEqual(self.marker.read_text(), self.legacy)
+        self.manage("prepare")
+        self.manage("apply", "--services-stopped")
+        self.assertEqual(self.original_runner.read_bytes(), b"changed after prepare")
+
+    def test_refuses_external_managed_module_and_respects_store_lock(self):
+        lock = self.store / ".install.lock"
+        lock.write_text(f"{os.getpid()}:test:owner\n")
+        self.manage("prepare", success=False)
+        self.assertTrue(lock.exists())
+        lock.write_text("2147483647:test:interrupted\n")
+        self.manage("prepare")
+        self.assertFalse(lock.exists())
+        outside = self.root / "external"
+        self.adapter.rename(outside)
+        self.adapter.symlink_to(outside, target_is_directory=True)
+        self.manage("prepare", success=False)
+
+    def test_fresh_install_requires_empty_home_and_invokes_the_pinned_official_installer(self):
+        self.manage("install", success=False)
+        seed = self.root / "seed"
+        self.store.rename(seed)
+        cli = self.root / ".local/bin/paperclipai"
+        cli.rename(self.root / "seed-shim")
+        fake = self.root / ".local/bin/npm"
+        fake.write_text('#!/bin/sh\nset -eu\n'
+                        'printf "%s\\n" "$@" > "$HOME/npm-invocation"\n'
+                        f'cp -a "$HOME/seed/installs/npm/{BASE}" "$3"\n')
+        fake.chmod(0o755)
+        node = self.root / ".local/bin/node"
+        node.write_text('#!/bin/sh\nset -eu\n'
+                        'printf "%s\\n" "$@" > "$HOME/node-invocation"\n'
+                        'cp -a "$HOME/seed/current" "$HOME/seed/install.json" "$HOME/seed/.managed-install" "$PAPERCLIP_HOME/cli/"\n'
+                        'mv "$HOME/seed-shim" "$HOME/.local/bin/paperclipai"\n')
+        node.chmod(0o755)
+        instances = self.store.parent / "instances"
+        instances.mkdir()
+        self.manage("install", success=False)
+        instances.rmdir()
+        self.manage("install")
+        invocation = (self.root / "npm-invocation").read_text().splitlines()
+        self.assertIn(f"paperclipai@{BASE}", invocation)
+        node_args = (self.root / "node-invocation").read_text().splitlines()
+        self.assertEqual(node_args[-4:], ["install", "--version", BASE, "--yes"])
+        self.assertEqual(self.marker.read_text(), "b" * 40 + "\n")
+        self.manage("rollback", "--services-stopped")
 
 
 if __name__ == "__main__":

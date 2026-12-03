@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Create a byte-reproducible native LD2 board archive from a production Vite build."""
+"""Package a reproducible native LD3 release from production UI and TypeScript builds."""
 
 import argparse
 import gzip
@@ -12,10 +12,11 @@ import re
 import tarfile
 import tempfile
 
-from manage import BASE, RELEASE, SERVER_COMMIT, require, tree_manifest, worker_id
+from manage import (BASE, CODEX, CONTROLLER, EXECUTOR, RELEASE, RUNNER, RUNNER_SHA256, RUNTIME,
+                    SERVER_COMMIT, digest, require, runtime_manifest, tree_manifest, worker_id)
 
 
-def pack(dist, revision, output):
+def pack(dist, revision, runner, output):
     require(re.fullmatch(r"[0-9a-f]{40}", revision), "A full UI source commit is required.")
     require((dist / "index.html").read_text("utf-8").lstrip().lower().startswith("<!doctype html"),
             "Missing production index.html.")
@@ -26,10 +27,23 @@ def pack(dist, revision, output):
             "The service worker build ID does not match the production JavaScript entry.")
     require(any(revision.encode("ascii") in path.read_bytes() for path in (dist / "assets").glob("*.js")),
             "The requested UI source revision is absent from the compiled JavaScript.")
-    info = {"release": RELEASE, "version": BASE, "backend": SERVER_COMMIT, "revision": revision,
-            "ui_sha256": hashlib.sha256(files).hexdigest(), "worker": worker}
     here = Path(__file__).resolve().parent
-    content = {"UI_SHA256SUMS": files, "release.json": (json.dumps(info, indent=2) + "\n").encode(),
+    repo = here.parent.parent
+    roots = {"server": repo / "server", "adapter": repo / "packages/adapters/codex-local"}
+    runtime = {}
+    for name in RUNTIME:
+        group, path = name.split("/", 1)
+        runtime[name] = runner if name == RUNNER else roots[group] / path
+    require(digest(runner) == RUNNER_SHA256, "Unexpected Bookworm Runner binary.")
+    require("bin/ld-bookworm-x64/paperclip-runnerd" in runtime[CONTROLLER].read_text("utf-8")
+            and 'resolvePaperclipRunnerBinaryAsync(undefined, "remote")' in runtime[EXECUTOR].read_text("utf-8")
+            and "resolveCodexAcpCli" in runtime[CODEX].read_text("utf-8"), "Rebuild both LD3 runtime packages first.")
+    runtime_files = runtime_manifest(runtime)
+    info = {"release": RELEASE, "version": BASE, "backend": SERVER_COMMIT, "revision": revision,
+            "ui_sha256": hashlib.sha256(files).hexdigest(), "runtime_sha256": hashlib.sha256(runtime_files).hexdigest(),
+            "worker": worker}
+    content = {"UI_SHA256SUMS": files, "RUNTIME_SHA256SUMS": runtime_files,
+               "release.json": (json.dumps(info, indent=2) + "\n").encode(),
                "manage.py": (here / "manage.py").read_text("utf-8").encode(),
                "UPGRADE.zh-CN.md": (here / "UPGRADE.zh-CN.md").read_text("utf-8").encode(),
                "LICENSE": (here.parent.parent / "LICENSE").read_text("utf-8").encode()}
@@ -45,14 +59,15 @@ def pack(dist, revision, output):
             def add(name, data):
                 header = tarfile.TarInfo(name)
                 header.size = len(data)
-                header.mode = 0o644
+                header.mode = 0o755 if name == "runtime/" + RUNNER else 0o644
                 archive.addfile(header, io.BytesIO(data))
 
             for name, data in sorted(content.items()):
                 add(name, data)
-            for line in files.decode("utf-8").splitlines():
+            for line in (files + runtime_files).decode("utf-8").splitlines():
                 sha, name = line.split("  ", 1)
-                data = (dist / name.removeprefix("ui-dist/")).read_bytes()
+                path = runtime[name[8:]] if name.startswith("runtime/") else dist / name.removeprefix("ui-dist/")
+                data = path.read_bytes()
                 require(hashlib.sha256(data).hexdigest() == sha, f"Asset changed during packaging: {name}")
                 add(name, data)
         os.replace(temporary, output)
@@ -65,6 +80,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dist", type=Path, default=Path("ui/dist"))
     parser.add_argument("--revision", required=True)
+    parser.add_argument("--runner", type=Path, required=True, help="verified official Bookworm linux/amd64 Runner")
     parser.add_argument("--output", type=Path, default=Path(f"paperclip-{RELEASE}.tar.gz"))
     args = parser.parse_args()
-    pack(args.dist, args.revision, args.output)
+    pack(args.dist, args.revision, args.runner, args.output)
