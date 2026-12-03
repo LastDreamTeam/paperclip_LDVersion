@@ -4,6 +4,9 @@ import { decodeJsxEntities } from "../../vite-jsx-entities";
 
 import legacyZhCN from "./legacy-zh-CN.json";
 import legacyZhCNOverrides from "./legacy-zh-CN.overrides.json";
+import agentDisplay from "./agent-display.zh-CN.json";
+import boardDisplay from "./board-display.zh-CN.json";
+import displayCopy from "./display-copy.zh-CN.json";
 import en from "./locales/en.json";
 import zhCN from "./locales/zh-CN.json";
 
@@ -33,6 +36,9 @@ const translations = {
   ...collectKeyedTranslations(en, zhCN),
   ...(legacyZhCN as LegacyTranslations),
   ...(legacyZhCNOverrides as LegacyTranslations),
+  ...displayCopy,
+  ...boardDisplay,
+  ...agentDisplay,
 };
 
 // Match source templates before interpolating any user content.
@@ -64,4 +70,26 @@ export function translateUiLiteral(source: string, values?: readonly string[], p
 
 export function useUiLiteralLocale() {
   useTranslation();
+}
+
+// The value remains English for filters, routes, callbacks and serialized data.
+// Only the original object can supply a translated value at a display read.
+const displaySources = new WeakMap<object, Map<PropertyKey, string>>();
+
+export function registerUiDisplay<T extends object>(object: T, keys: readonly (keyof T)[]): T {
+  const literals = new Map<PropertyKey, string>();
+  for (const key of keys) {
+    const value = object[key];
+    if (typeof value === "string") literals.set(key, value);
+  }
+  displaySources.set(object, literals);
+  return object;
+}
+
+export function readUiDisplay<T extends object, K extends keyof T>(object: T, key: K): T[K] | string {
+  const value = object[key];
+  if (typeof value === "string" && displaySources.get(object)?.get(key) === value) {
+    return translateUiLiteral(value);
+  }
+  return value;
 }

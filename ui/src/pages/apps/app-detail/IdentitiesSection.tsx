@@ -1,3 +1,4 @@
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Building2, Loader2, Lock, RefreshCw, TriangleAlert, UserRound } from "lucide-react";
 import type {
@@ -68,7 +69,7 @@ function StatusText({ status }: { status: ConnectionGrant["status"] | null }) {
         STATUS_CHIP[tone],
       )}
     >
-      {grantStatusLabel(status)}
+      {translateUiLiteral(grantStatusLabel(status))}
     </span>
   );
 }
@@ -242,12 +243,12 @@ export function IdentitiesSection({
               selectedAgentIds={sharedAgentIds}
               pending={shareAgents.pending}
               triggerLabel={identityAgents.length > 1
-                ? `Shared with ${identityAgents.length - 1} ${identityAgents.length === 2 ? "agent" : "agents"}`
+                ? translateUiLiteral(identityAgents.length === 2 ? "Shared with {{value1}} agent" : "Shared with {{value1}} agents", [String(identityAgents.length - 1)])
                 : "Share this account with other agents"}
               emptyMessage="No other agents yet."
               onSave={(agentIds) => {
                 if (agentIds.size > DEDICATED_ACCOUNT_SHARE_LIMIT) {
-                  setShareLimitError(`Share this account with ${DEDICATED_ACCOUNT_SHARE_LIMIT} agents or fewer. Nothing was saved.`);
+                  setShareLimitError(translateUiLiteral("Share this account with {{value1}} agents or fewer. Nothing was saved.", [String(DEDICATED_ACCOUNT_SHARE_LIMIT)]));
                   return;
                 }
                 setShareLimitError(null);
@@ -473,22 +474,22 @@ function HumanAccessCards({
         options={personal ? [
           {
             value: "personal",
-            title: "Just me",
-            description: "Only you can use this connection.",
+            title: translateUiLiteral("Just me"),
+            description: translateUiLiteral("Only you can use this connection."),
             icon: <UserRound className="h-4 w-4" />,
           },
         ] : [
           {
             value: "selected",
-            title: "Humans I pick",
-            description: "Only selected people in your company.",
+            title: translateUiLiteral("Humans I pick"),
+            description: translateUiLiteral("Only selected people in your company."),
             icon: <UserRound className="h-4 w-4" />,
             disabled: !canEditAudience,
           },
           {
             value: "company",
-            title: "Any human in the company",
-            description: "Anyone in your company can use this connection.",
+            title: translateUiLiteral("Any human in the company"),
+            description: translateUiLiteral("Anyone in your company can use this connection."),
             icon: <Building2 className="h-4 w-4" />,
             disabled: !canEditAudience,
           },
@@ -582,13 +583,13 @@ export function AudienceDialog({
             options={[
               {
                 value: "all",
-                title: "All organization members",
-                description: "Anyone in this organization can have work use this identity.",
+                title: translateUiLiteral("All organization members"),
+                description: translateUiLiteral("Anyone in this organization can have work use this identity."),
               },
               {
                 value: "selected",
-                title: "Selected members",
-                description: "Only the people you choose.",
+                title: translateUiLiteral("Selected members"),
+                description: translateUiLiteral("Only the people you choose."),
               },
             ]}
           />

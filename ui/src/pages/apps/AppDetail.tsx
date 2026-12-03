@@ -1,3 +1,5 @@
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
+import { useTranslation } from "@/i18n";
 import { AppNotFound, AppReadError } from "./app-detail/AppReadError";
 import { AiConnectionPoolConnector } from "@/components/ai-connections/AiConnectionPoolConnector";
 import { aiConnectionRouterPluginKey, googleWorkspaceSelectedScopes, paperclipPeerFromMcpUrl, paperclipPeerInstructionTemplate, type GoogleWorkspaceServiceSelection } from "@paperclipai/shared";
@@ -58,7 +60,7 @@ import {
   galleryEntryFor,
   type AppGalleryDisplayEntry,
 } from "./app-definition-display";
-import { APP_TABS, appTabHref, isAppTabKey, type AppTabKey } from "./app-tabs";
+import { APP_TABS, appTabHref, appTabLabel, isAppTabKey, type AppTabKey } from "./app-tabs";
 import { ConnectionProvenanceChip } from "./ConnectionProvenanceChip";
 import { IdentitiesSection } from "./app-detail/IdentitiesSection";
 import { PermissionsPanel } from "./app-detail/PermissionsPanel";
@@ -117,6 +119,7 @@ function StandardAppDetail({ renderActions, renderAgentSettings, renderConnectio
   const { pushToast } = useToast();
   const { selectedCompanyId } = useCompany();
   const { setBreadcrumbs } = useBreadcrumbs();
+  const { i18n } = useTranslation();
 
   const activeTab: AppTabKey | null = isAppTabKey(tab) ? tab : null;
   const needsCatalog = activeTab === "review" || activeTab === "permissions";
@@ -285,14 +288,15 @@ function StandardAppDetail({ renderActions, renderAgentSettings, renderConnectio
   }, [activeTab, appName, connection, navigate, pushToast, searchParams, selectedCompanyId]);
 
   useEffect(() => {
-    if (!activeTab) return;
+    if (!activeTab || !connectionId) return;
     setBreadcrumbs([
-      { label: "Plugins", href: "/apps" },
+      { label: translateUiLiteral("Plugins"), href: "/apps" },
       ...(pluginHref ? [{ label: baseAppName, href: pluginHref }] : []),
-      { label: appName },
+      { label: appName, href: appTabHref(connectionId, "permissions") },
+      { label: appTabLabel(activeTab) },
     ]);
     return () => setBreadcrumbs([]);
-  }, [setBreadcrumbs, appName, baseAppName, pluginHref, activeTab]);
+  }, [setBreadcrumbs, appName, baseAppName, pluginHref, activeTab, connectionId, i18n.resolvedLanguage]);
 
   const { catalog, active, quarantined, readOnly, canChange } = useMemo(() => {
     const catalog = catalogQuery.data?.catalog ?? [];
@@ -600,7 +604,7 @@ function StandardAppDetail({ renderActions, renderAgentSettings, renderConnectio
       {authorization.fallback}
       {workspaceGate.dialog}
       <div className="flex flex-col gap-4">
-      <ConnectionBackLink label={pluginHref ? baseAppName : "Plugins"} href={pluginHref ?? "/apps"} />
+      <ConnectionBackLink label={pluginHref ? baseAppName : translateUiLiteral("Plugins")} href={pluginHref ?? "/apps"} />
       <AppDetailHeader
         appName={appName}
         connection={connection}
@@ -917,7 +921,7 @@ function ConnectionTabs({ connectionId, active }: { connectionId: string; active
             tab.key === active ? "bg-muted font-medium text-foreground" : "text-muted-foreground hover:text-foreground",
           )}
         >
-          {tab.label}
+          {appTabLabel(tab.key)}
           {tab.key === "review" && waiting > 0 ? (
             <span className="inline-flex h-5 items-center rounded-md bg-(--status-task-todo)/15 px-1.5 text-xs font-normal text-(--status-task-icon-todo) tabular-nums">
               {waiting}
@@ -983,7 +987,7 @@ function StatusBadge({ status }: { status: StatusInfo }) {
   return (
     <span className={cn("inline-flex h-6 items-center gap-1 rounded-md px-2 text-xs", klass[status.tone])}>
       {status.tone === "connected" && <Check className="size-3" aria-hidden />}
-      {status.label}
+      {translateUiLiteral(status.label)}
     </span>
   );
 }

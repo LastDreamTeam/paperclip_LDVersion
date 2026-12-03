@@ -702,7 +702,7 @@
       "agentName": "智能体名称",
       "titlePlaceholder": "职位（例如：工程副总裁）",
       "companySkills": "公司技能",
-      "skillsDescription": "公司技能库中的可选技能。Paperclip 内置运行时技能会自动添加。",
+      "skillsDescription": "可从组织技能库选择技能。Paperclip 会自动添加内置的 Runtime 技能。",
       "noSkills": "尚未安装可选的公司技能。",
       "willBeCeo": "此智能体将担任 CEO",
       "createFailed": "创建智能体失败",

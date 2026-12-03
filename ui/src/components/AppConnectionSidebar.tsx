@@ -1,3 +1,4 @@
+import { translateUiLiteral, useUiLiteralLocale } from "@/i18n/LegacyLiteralLocalizer";
 import { ChevronLeft } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { aiConnectionRouterPluginKey, aiConnectionRouterSlug, humanizeConnectionDisplayName } from "@paperclipai/shared";
@@ -33,6 +34,7 @@ type AppDetailSidebarProps =
   | { kind: "application"; applicationId: string };
 
 function useAppDetailNavigation(props: AppDetailSidebarProps) {
+  useUiLiteralLocale();
   const { selectedCompanyId } = useCompany();
 
   const connectionQuery = useQuery({
@@ -63,7 +65,7 @@ function useAppDetailNavigation(props: AppDetailSidebarProps) {
     ? (connectionsQuery.data?.connections ?? []).filter((candidate) => candidate.applicationId === props.applicationId)
     : [];
   const previousConnection = latestArchivedConnection(appConnections);
-  const appName = connection ? humanizeConnectionDisplayName(connection) : application?.name ?? "App";
+  const appName = connection ? humanizeConnectionDisplayName(connection) : application?.name ?? translateUiLiteral("App");
   const logoEntry = galleryEntryFor(
     (galleryQuery.data?.apps ?? []) as AppGalleryDisplayEntry[],
     connection,
@@ -88,12 +90,12 @@ function useAppDetailNavigation(props: AppDetailSidebarProps) {
     .map((tab) => ({
       key: tab.key,
       to: tabHref(props, tab.key),
-      label: poolPluginKey ? "Settings" : tab.label,
+      label: translateUiLiteral(poolPluginKey ? "Settings" : tab.label),
       icon: tab.icon,
       end: true,
       badge: tab.key === "review" && reviewCount > 0 ? reviewCount : undefined,
       badgeTone: "danger" as const,
-      badgeLabel: "needing review",
+      badgeLabel: translateUiLiteral("needing review"),
     }));
 
   return {

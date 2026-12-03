@@ -1,6 +1,8 @@
+import { agentRoleLabel } from "@/lib/agent-role-label";
 import { companyProjectsQuery } from "@/lib/company-projects-query";
 import { describeError } from "../api/errors";
 import { useSelectedHeartbeatRun } from "../hooks/useSelectedHeartbeatRun";
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
 import { t, useTranslation } from "@/i18n";
 import { grokBotApi } from "@/api/grokBot";
 import { GrokBotWorkSummary } from "@/components/GrokBotWorkSummary";
@@ -43,7 +45,7 @@ import { copyTextToClipboard } from "../lib/clipboard";
 import { AgentSkillsTab } from "./agent-skills/AgentSkillsTab";
 import { AgentConfigForm } from "../components/AgentConfigForm";
 import { agentDisplayAdapterType, getAdapterDisplay } from "../adapters/adapter-display-registry";
-import { adapterLabels, roleLabels, help } from "../components/agent-config-primitives";
+import { adapterLabels, help } from "../components/agent-config-primitives";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { useAdapterCapabilities } from "@/adapters/use-adapter-capabilities";
 import { MarkdownEditor } from "../components/MarkdownEditor";
@@ -323,23 +325,36 @@ const OVERVIEW_ACTIVITY_LIMIT = 200;
 function agentViewDescription(view: AgentDetailView, name: string): string | null {
   switch (view) {
     case "runtime":
-      return `How ${name} runs: harness, model and environment.`;
+      return translateUiLiteral("How {{value1}} runs: harness, model and environment.", [name]);
     case "secrets":
-      return "Secrets this agent can reach. Values are never shown here.";
+      return translateUiLiteral("Secrets this agent can reach. Values are never shown here.");
     case "permissions":
-      return `What ${name} may do without asking, and where.`;
+      return translateUiLiteral("What {{value1}} may do without asking, and where.", [name]);
     case "activity":
-      return `Everything ${name} did and everything done to ${name}.`;
+      return translateUiLiteral("Everything {{value1}} did and everything done to {{value1}}.", [name]);
     case "runs":
-      return `Every execution of ${name}, newest first.`;
+      return translateUiLiteral("Every execution of {{value1}}, newest first.", [name]);
     case "costs":
-      return `What ${name} spent, by model.`;
+      return translateUiLiteral("What {{value1}} spent, by model.", [name]);
     default:
       return null;
   }
 }
 
+export function AgentViewHeading({ view, name }: { view: AgentDetailView; name: string }) {
+  useTranslation();
+  if (view === "run-detail" || view === "channels" || UNTITLED_AGENT_VIEWS.has(view)) return null;
+  const description = agentViewDescription(view, name);
+  return (
+    <div className="mb-4 space-y-1">
+      <h2 className="text-lg font-semibold text-foreground">{agentDetailViewLabel(view)}</h2>
+      {description && <p className="text-sm text-muted-foreground">{description}</p>}
+    </div>
+  );
+}
+
 export function AgentDetail() {
+  const { t } = useTranslation();
   const { companyPrefix, agentId, tab: urlTab, runId: urlRunId } = useParams<{
     companyPrefix?: string;
     agentId: string;
@@ -666,8 +681,8 @@ export function AgentDetail() {
     } else {
       crumbs.push({ label: agentName, href: agentDetailHref(canonicalAgentRef) });
       if (urlRunId) {
-        crumbs.push({ label: "Runs", href: agentDetailHref(canonicalAgentRef, "runs") });
-        crumbs.push({ label: `Run ${urlRunId.slice(0, 8)}` });
+        crumbs.push({ label: translateUiLiteral("Runs"), href: agentDetailHref(canonicalAgentRef, "runs") });
+        crumbs.push({ label: translateUiLiteral("Run {{value1}}", [urlRunId.slice(0, 8)]) });
       } else {
         crumbs.push({ label: agentDetailViewLabel(activeView === "run-detail" ? "overview" : activeView) });
       }
@@ -892,7 +907,7 @@ export function AgentDetail() {
               fitContent
               value={agent.title ?? ""}
               nullable
-              placeholder={roleLabels[agent.role] ?? agent.role}
+              placeholder={agentRoleLabel(agent.role)}
               className="agent-header-custom-title min-w-0 truncate text-sm leading-5 text-muted-foreground"
               onSave={(title) => saveHeaderField({ title: title || null })}
             />
@@ -902,16 +917,16 @@ export function AgentDetail() {
         <AgentActionButtons
           agent={currentAgent}
           companyId={resolvedCompanyId}
-          assignLabel="New task"
+          assignLabel={translateUiLiteral("New task")}
           size="default"
           assignIcon={Paperclip}
           showChat
           showStatus={false}
           workActionsInMenu
-          menuItems={[{ label: "Agent history", icon: HistoryIcon, onSelect: () => setHistoryOpen(true) }]}
+          menuItems={[{ label: translateUiLiteral("Agent history"), icon: HistoryIcon, onSelect: () => setHistoryOpen(true) }]}
           actionsDisabled={agentAction.isPending || (activeView === "advanced" && configSaving)}
           workActionsDisabled={hasInvalidOrgChain}
-          workActionsDisabledReason="Repair this agent's reporting chain before assigning tasks or starting runs"
+          workActionsDisabledReason={translateUiLiteral("Repair this agent's reporting chain before assigning tasks or starting runs")}
           hasPendingNavigationChanges={configDirty}
           onBeforeNavigate={prepareAgentNavigation}
           onActionError={setActionError}
@@ -1047,14 +1062,7 @@ export function AgentDetail() {
         </div>
       )}
 
-      {activeView !== "run-detail" && activeView !== "channels" && !UNTITLED_AGENT_VIEWS.has(activeView) ? (
-        <div className="mb-4 space-y-1">
-          <h2 className="text-lg font-semibold text-foreground">{agentDetailViewLabel(activeView)}</h2>
-          {agentViewDescription(activeView, agent.name) ? (
-            <p className="text-sm text-muted-foreground">{agentViewDescription(activeView, agent.name)}</p>
-          ) : null}
-        </div>
-      ) : null}
+      <AgentViewHeading view={activeView} name={agent.name} />
 
       {/* View content */}
       {isAgentAuditView(activeView) && resolvedCompanyId ? (
@@ -1730,8 +1738,8 @@ export function ConfigurationTab({
         : taskAssignSource === "explicit_grant"
           ? t("pages.agentDetail.assignHintExplicitGrant", { defaultValue: "Enabled via explicit organization permission grant." })
           : taskAssignSource === "simple_default"
-            ? "Enabled by simple organization-wide task assignment defaults."
-            : "Disabled unless explicitly granted.";
+            ? translateUiLiteral("Enabled by simple organization-wide task assignment defaults.")
+            : translateUiLiteral("Disabled unless explicitly granted.");
 
   return (
     <div className={cn("agent-settings-form", content === "permissions" ? "flex flex-col gap-(--agent-detail-module-gap)" : "space-y-6")}>

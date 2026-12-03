@@ -1,3 +1,5 @@
+import { useTranslation } from "@/i18n";
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -62,6 +64,7 @@ function useAgentContextualNavigation({
   agentName,
   labels,
 }: AgentContextualNavigationProps) {
+  const { i18n } = useTranslation();
   const { selectedCompanyId } = useCompany();
   const shouldResolveAgent = !agentId || !agentName;
   const { data: resolvedAgent } = useQuery({
@@ -81,7 +84,7 @@ function useAgentContextualNavigation({
     resolvedId,
     resolvedAgent?.companyId ?? selectedCompanyId,
   );
-  const resolvedName = agentName ?? resolvedAgent?.name ?? "Agent";
+  const resolvedName = agentName ?? resolvedAgent?.name ?? translateUiLiteral("Agent");
 
   const groups = useMemo<MobileContextualNavGroup[]>(() => {
     const result: MobileContextualNavGroup[] = [];
@@ -102,13 +105,13 @@ function useAgentContextualNavigation({
         items: section.items.map((item) => ({
           key: item.value,
           to: agentDetailHref(agentRef, item.value),
-          label: labels?.[item.value] ?? item.label,
+          label: labels?.[item.value] ?? translateUiLiteral(item.label),
           icon: localIcons[item.value],
         })),
       });
     }
     return result;
-  }, [agentRef, labels, pluginTabs]);
+  }, [agentRef, labels, pluginTabs, i18n.resolvedLanguage]);
 
   return { resolvedName, groups };
 }
@@ -125,14 +128,14 @@ export function AgentContextualSidebar(props: AgentContextualNavigationProps) {
       className="border-r border-border bg-background"
     >
       <nav
-        aria-label={`${resolvedName} navigation`}
+        aria-label={translateUiLiteral("{{value1}} navigation", [resolvedName])}
         data-slot="contextual-sidebar-nav"
         className={contextualSidebarStyles.nav}
       >
         {groups.map((section) => (
           <div key={section.key} data-slot="contextual-sidebar-section" className={contextualSidebarStyles.section}>
             <p data-slot="contextual-sidebar-section-label" className={contextualSidebarStyles.sectionLabel}>
-              {section.key}
+              {translateUiLiteral(section.key)}
             </p>
             <div data-slot="contextual-sidebar-group" className={contextualSidebarStyles.group}>
               {section.items.map((item) => (
@@ -157,7 +160,7 @@ export function AgentContextualMobileNav(props: AgentContextualNavigationProps) 
   return (
     <MobileContextualNav
       surface="agent"
-      ariaLabel={`${resolvedName} navigation`}
+      ariaLabel={translateUiLiteral("{{value1}} navigation", [resolvedName])}
       groups={groups}
     />
   );

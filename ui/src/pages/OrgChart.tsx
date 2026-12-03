@@ -1,3 +1,4 @@
+import { agentRoleLabel } from "@/lib/agent-role-label";
 import { useTranslation } from "@/i18n";
 import { AdapterMark } from "@/components/AdapterMark";
 import { models as claudeModels } from "@paperclipai/adapter-claude-local";
@@ -29,7 +30,7 @@ import { EmptyState } from "../components/EmptyState";
 import { PageSkeleton } from "../components/PageSkeleton";
 import { QueryErrorState, useQueryView } from "../components/QueryView";
 import { Download, Network, Upload, Layers, Paperclip } from "lucide-react";
-import { AGENT_ROLE_LABELS, type Agent } from "@paperclipai/shared";
+import type { Agent } from "@paperclipai/shared";
 import { useCloudInstance } from "@/hooks/useCloudInstance";
 import { useHiddenSettings } from "@/hooks/useHiddenSettings";
 
@@ -640,8 +641,8 @@ export function OrgChart({ orgTree: providedOrgTree, agents: providedAgents, mat
                     />
                   )}
                   <div className="org-card-name truncate font-medium text-foreground" title={node.name}>{node.name}</div>
-                  <div className="org-card-title line-clamp-2 text-muted-foreground" title={agent?.title || roleLabel(node.role)}>
-                    {agent?.title || roleLabel(node.role)}
+                  <div className="org-card-title line-clamp-2 text-muted-foreground" title={agent?.title || agentRoleLabel(node.role)}>
+                    {agent?.title || agentRoleLabel(node.role)}
                   </div>
                   {node.leader && <div className="org-card-status truncate text-muted-foreground">{statusLabel}</div>}
                 </div>
@@ -728,10 +729,4 @@ export function OrgChart({ orgTree: providedOrgTree, agents: providedAgents, mat
       </div>
     </div>
   );
-}
-
-const roleLabels: Record<string, string> = AGENT_ROLE_LABELS;
-
-function roleLabel(role: string): string {
-  return roleLabels[role] ?? role;
 }

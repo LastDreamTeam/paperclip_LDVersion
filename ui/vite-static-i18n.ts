@@ -1,14 +1,14 @@
 import path from "node:path";
 import { parseSync, type Plugin } from "vite";
 import { decodeJsxEntities } from "./vite-jsx-entities";
+import { displayField, isComponentDisplayDefault, isDisplayAttribute, labelMapName, staticDisplayFields, type AstNode as Node } from "./vite-ui-copy";
 
 // The static localization pass walks the ESTree/oxc AST that Vite already ships
 // (TypeScript 7 no longer exposes the JavaScript compiler API).
-type Node = { type: string; start: number; end: number; [key: string]: unknown };
-
 const helper = "__paperclipTranslateUiLiteral";
 const localeHook = "__paperclipUseUiLiteralLocale";
-const translatableAttributes = /^(?:alt|aria-description|aria-label|buttonLabel|cancelLabel|confirmLabel|description|empty(?:Message|Text)|error(?:Message|Text)?|help(?:Text)?|hint|label|message|placeholder|subtitle|title|tooltip)$/i;
+const register = "__paperclipRegisterDisplay";
+const read = "__paperclipReadDisplay";
 const userFeedbackCalls = /^(?:(?:window\.)?(?:alert|confirm|prompt)|(?:addToast|pushToast|showToast|toast)|(?:toast|toasts)\.(?:error|info|success|warn|warning))$/;
 const skippedElements = new Set(["code", "kbd", "noscript", "pre", "script", "style", "textarea"]);
 const transparentWrappers = new Set([
@@ -122,6 +122,7 @@ export function staticUiLocalization(): Plugin {
       const replacements = new Map<number, { end: number; value: string }>();
       const componentBodies = new Map<number, Node>();
       const ancestors: Node[] = [];
+      const registrations: [number, { end: number; value: string }][] = [];
 
       /** Keep preformatted examples and explicitly skipped elements verbatim. */
       function isInsideSkippedElement() {
@@ -189,6 +190,20 @@ export function staticUiLocalization(): Plugin {
 
       function collectRenderedExpression(node: Node) {
         if (isTranslationCall(node)) return;
+        // Translate an option only if its exact object and field came from a
+        // literal display definition. A user record with the same label stays raw.
+        if (node.type === "MemberExpression" && !node.optional && (node.object as Node).type !== "Super") {
+          const object = node.object as Node, property = node.property as Node;
+          const field = node.computed ? property.value : property.name;
+          const owner = object.type === "Identifier" ? object.name : null;
+          if ((typeof field === "string" && displayField.test(field)) ||
+              (node.computed && typeof owner === "string" && labelMapName.test(owner))) {
+            const key = node.computed ? source.slice(property.start, property.end) : JSON.stringify(field);
+            replacements.set(node.start, { end: node.end, value: `${read}((${source.slice(object.start, object.end)}), ${key})` });
+            markComponentOwner();
+          }
+          return;
+        }
         if (expressionText(node) !== null) {
           addExpression(node);
           return;
@@ -223,6 +238,29 @@ export function staticUiLocalization(): Plugin {
       /** Visit display positions while leaving editor contents and provider data untouched. */
       function visit(node: Node) {
         if (isInsideSkippedElement()) return;
+        if (node.type === "AssignmentPattern" && isComponentDisplayDefault(node, ancestors)) {
+          collectRenderedExpression(node.right as Node);
+        }
+        // Formatting helpers often read a built-in status map before their caller
+        // renders the result. Restrict these reads to functions producing display text.
+        if (node.type === "MemberExpression" && node.computed && (node.object as Node).type === "Identifier" &&
+            labelMapName.test(String((node.object as Node).name)) && !replacements.has(node.start)) {
+          const fn = ancestors.findLast(a => /^(?:FunctionDeclaration|FunctionExpression|ArrowFunctionExpression)$/.test(a.type));
+          const name = fn && (fn.id as Node | undefined)?.name;
+          if (typeof name === "string" && /^(?:format|humanize|describe)|(?:Label|Title|Description|Summary|Caption|Separator)$/.test(name)) {
+            const parent = ancestors.at(-1);
+            if (parent?.type !== "UpdateExpression" && !(parent?.type === "AssignmentExpression" && parent.left === node)) {
+              collectRenderedExpression(node);
+            }
+          }
+        }
+        if (node.type === "ObjectExpression") {
+          const fields = staticDisplayFields(node, ancestors);
+          if (fields.length) {
+            registrations.push([node.start, { end: node.start, value: `${register}(` }]);
+            registrations.push([node.end, { end: node.end, value: `, ${JSON.stringify(fields.map(f => f.key))})` }]);
+          }
+        }
         if (node.type === "CallExpression") {
           if (isTranslationCall(node)) return;
           const name = callName(node.callee as Node);
@@ -261,7 +299,7 @@ export function staticUiLocalization(): Plugin {
           const nameNode = node.name as Node;
           const name = source.slice(nameNode.start, nameNode.end);
           const value = node.value as Node | null;
-          if (translatableAttributes.test(name) && value) {
+          if (isDisplayAttribute(name, (ancestors.at(-1)?.name as Node | undefined)?.name) && value) {
             if (value.type === "Literal" && typeof value.value === "string") {
               const text = decodeJsxEntities(source.slice(value.start + 1, value.end - 1));
               if (containsEnglish(text)) {
@@ -295,9 +333,9 @@ export function staticUiLocalization(): Plugin {
       }
 
       visit(program);
-      if (!replacements.size) return null;
+      if (!replacements.size && !registrations.length) return null;
 
-      const edits = [...replacements];
+      const edits = [...replacements, ...registrations];
       for (const body of componentBodies.values()) {
         if (body.type === "BlockStatement") {
           const position = afterDirectives(body, body.start + 1);
@@ -312,7 +350,7 @@ export function staticUiLocalization(): Plugin {
       const importPosition = afterDirectives(program, 0);
       edits.push([importPosition, {
         end: importPosition,
-        value: `\nimport { translateUiLiteral as ${helper}, useUiLiteralLocale as ${localeHook} } from "@/i18n/LegacyLiteralLocalizer";\n`,
+        value: `\nimport { translateUiLiteral as ${helper}, useUiLiteralLocale as ${localeHook}, registerUiDisplay as ${register}, readUiDisplay as ${read} } from "@/i18n/LegacyLiteralLocalizer";\n`,
       }]);
       let code = source;
       for (const [start, replacement] of edits.sort((left, right) => right[0] - left[0] || right[1].end - left[1].end)) {

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
+import { translateUiLiteral, useUiLiteralLocale } from "@/i18n/LegacyLiteralLocalizer";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   HUMAN_COMPANY_MEMBERSHIP_ROLE_LABELS,
@@ -41,6 +41,7 @@ const reassignmentIssueStatuses = "backlog,todo,in_progress,in_review,blocked,fa
 type EditableMemberStatus = "pending" | "active" | "suspended";
 
 export function CompanyAccess() {
+  useUiLiteralLocale();
   const { selectedCompany, selectedCompanyId } = useCompany();
   const { setBreadcrumbs } = useBreadcrumbs();
   const { pushToast } = useToast();
@@ -403,12 +404,12 @@ export function CompanyAccess() {
                     </td>
                     <td className="px-3 py-3">
                       {member.membershipRole
-                        ? HUMAN_COMPANY_MEMBERSHIP_ROLE_LABELS[member.membershipRole]
+                        ? translateUiLiteral(HUMAN_COMPANY_MEMBERSHIP_ROLE_LABELS[member.membershipRole])
                         : "Unset"}
                     </td>
                     <td className="px-3 py-3">
                       <Badge variant={member.status === "active" ? "secondary" : member.status === "suspended" ? "destructive" : "outline"}>
-                        {member.status.replace("_", " ")}
+                        {translateUiLiteral(member.status.replace("_", " "))}
                       </Badge>
                     </td>
                     <td className="px-3 py-3 text-right">
@@ -464,7 +465,7 @@ export function CompanyAccess() {
                     <option value="">Unset</option>
                     {Object.entries(HUMAN_COMPANY_MEMBERSHIP_ROLE_LABELS).map(([value, label]) => (
                       <option key={value} value={value}>
-                        {label}
+                        {translateUiLiteral(label)}
                       </option>
                     ))}
                   </select>

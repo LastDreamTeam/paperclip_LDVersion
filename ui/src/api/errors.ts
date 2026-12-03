@@ -38,6 +38,8 @@ export interface ErrorDescription {
 export interface DescribeErrorOptions {
   /** What the user was doing, as a verb phrase: "save the comment". */
   action?: string;
+  /** Translate built-in UI copy; readable diagnostics supplied by a server stay verbatim. */
+  translate?: (source: string, values?: readonly string[]) => string;
 }
 
 /** HTTP statuses that mean "the server or a proxy will likely recover". */
@@ -331,14 +333,13 @@ export function describeError(err: unknown, options: DescribeErrorOptions = {}):
   const coded = errorCodes(err).map((code) => CODE_COPY[code]).find(Boolean);
   const fallback = KIND_COPY[kind];
 
-  let body: string;
-  if (coded) body = coded.body;
-  else if (kind === "transient" || kind === "aborted") body = fallback.body;
-  else body = readableServerMessage(err) ?? fallback.body;
+  const translate = options.translate ?? ((text: string) => text);
+  const serverMessage = coded || kind === "transient" || kind === "aborted" ? null : readableServerMessage(err);
+  const body = serverMessage ?? translate((coded ?? fallback).body);
 
   const title = options.action && kind !== "transient"
-    ? `Couldn't ${options.action}`
-    : (coded?.title ?? fallback.title);
+    ? (options.translate ? options.translate("Couldn't {{value1}}", [options.action]) : `Couldn't ${options.action}`)
+    : translate((coded ?? fallback).title);
   return { title, body, retryable };
 }
 

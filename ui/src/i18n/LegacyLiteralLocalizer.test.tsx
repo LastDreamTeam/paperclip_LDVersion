@@ -5,15 +5,49 @@ import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { setLocale } from ".";
+import { describeError } from "../api/errors";
 import {
   translateLegacyLiteral,
   translateUiLiteral,
   useUiLiteralLocale,
+  readUiDisplay,
+  registerUiDisplay,
 } from "./LegacyLiteralLocalizer";
 
 afterEach(async () => setLocale("en"));
 
 describe("static UI literal localization", () => {
+  it("translates built-in request failures without changing a server's diagnostic text", async () => {
+    await setLocale("zh-CN");
+    const settings = { action: translateUiLiteral("load your settings"), translate: translateUiLiteral };
+    const denied = describeError({ status: 403, body: { message: "Open" } }, settings);
+    expect(denied.title).toBe("无法加载你的设置");
+    expect(denied.body).toBe("Open");
+    expect(describeError({ status: 401 }, settings).body).toBe("登录会话已结束，请重新登录。");
+  });
+  it("localizes the display read while preserving raw metadata and same-named user content", async () => {
+    const option = registerUiDisplay({ value: "Custom", label: "Custom" }, ["label"]);
+    const task = { value: "Custom", label: "Custom" };
+    await setLocale("zh-CN");
+    expect(readUiDisplay(option, "label")).toBe("自定义");
+    expect(readUiDisplay(option, "value")).toBe("Custom");
+    expect(readUiDisplay(task, "label")).toBe("Custom");
+    expect(JSON.stringify(option)).toBe(JSON.stringify(task));
+    await setLocale("en");
+    expect(readUiDisplay(option, "label")).toBe("Custom");
+    option.label = "Delete";
+    await setLocale("zh-CN");
+    expect(readUiDisplay(option, "label")).toBe("Delete");
+  });
+
+  it("preserves technical vocabulary, filenames and CLI arguments", async () => {
+    await setLocale("zh-CN");
+    for (const word of ["Harness / Runtime", "AGENTS.md", "ANTHROPIC_API_KEY", "pnpm install && pnpm dev"]) {
+      expect(translateUiLiteral(word)).toBe(word);
+    }
+    expect(translateUiLiteral("Hermes harness")).toBe("Hermes Harness");
+    expect(translateUiLiteral("Runtime logs")).toBe("Runtime 日志");
+  });
   it("drops a marked English plural suffix only when a Chinese translation exists", async () => {
     const source = "{{value1}} imported agent{{value2}} paused and will not run.";
     await setLocale("zh-CN");

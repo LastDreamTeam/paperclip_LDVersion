@@ -1,3 +1,4 @@
+import { translateUiLiteral, useUiLiteralLocale } from "@/i18n/LegacyLiteralLocalizer";
 import { useMemo, useState } from "react";
 import { Clock, X } from "lucide-react";
 import type { Issue, IssueWorkProduct } from "@paperclipai/shared";
@@ -94,11 +95,11 @@ export function buildMonitorSurfaceCopy(
   if (derived.source === "monitor" && areAutomaticMonitorChecksPaused({ status: issueStatus })) {
     const canCheckNow = canCheckIssueMonitorNow({ status: issueStatus }, derived.serviceName);
     const hint = canCheckNow
-      ? "This task is blocked. You can ask the agent to check now."
-      : "Resume this task to continue checking.";
+      ? translateUiLiteral("This task is blocked. You can ask the agent to check now.")
+      : translateUiLiteral("Resume this task to continue checking.");
     return {
-      bannerTitle: "Automatic checks paused",
-      stripTitle: "Automatic checks paused",
+      bannerTitle: translateUiLiteral("Automatic checks paused"),
+      stripTitle: translateUiLiteral("Automatic checks paused"),
       bannerMeta: [hint],
       stripMeta: [hint],
       tone: "info",
@@ -109,10 +110,10 @@ export function buildMonitorSurfaceCopy(
 
   if (derived.source === "scheduled-retry" && scheduledRetryReason === "environment_provider_wait") {
     return {
-      bannerTitle: "Waiting for the sandbox provider",
-      stripTitle: "Waiting for the sandbox provider",
-      bannerMeta: ["The sandbox provider is unavailable. Work continues automatically when it is back."],
-      stripMeta: ["Work continues automatically when the sandbox provider is back."],
+      bannerTitle: translateUiLiteral("Waiting for the sandbox provider"),
+      stripTitle: translateUiLiteral("Waiting for the sandbox provider"),
+      bannerMeta: [translateUiLiteral("The sandbox provider is unavailable. Work continues automatically when it is back.")],
+      stripMeta: [translateUiLiteral("Work continues automatically when the sandbox provider is back.")],
       tone: "info",
       workspaceWait: true,
     };
@@ -120,10 +121,10 @@ export function buildMonitorSurfaceCopy(
 
   if (derived.source === "scheduled-retry" && scheduledRetryReason === "workspace_busy") {
     return {
-      bannerTitle: "Waiting for workspace",
-      stripTitle: "Waiting for workspace",
-      bannerMeta: ["Another task is using this workspace. Work starts automatically when it is available."],
-      stripMeta: ["Work starts automatically when the workspace is available."],
+      bannerTitle: translateUiLiteral("Waiting for workspace"),
+      stripTitle: translateUiLiteral("Waiting for workspace"),
+      bannerMeta: [translateUiLiteral("Another task is using this workspace. Work starts automatically when it is available.")],
+      stripMeta: [translateUiLiteral("Work starts automatically when the workspace is available.")],
       tone: "info",
       workspaceWait: true,
     };
@@ -133,12 +134,12 @@ export function buildMonitorSurfaceCopy(
   const absolute = formatMonitorAbsolute(derived.nextCheckAt, {}, now); // local time, e.g. "Today, 4:08 PM"
   const awaitingPullRequestReview = derived.source === "monitor" && derived.serviceName?.toLowerCase() === "github" && pendingPullRequestReviews > 0;
   if (derived.source === "monitor" && hasActiveRun) {
-    const hint = "The check can start after the current run finishes saving its work.";
+    const hint = translateUiLiteral("The check can start after the current run finishes saving its work.");
     return {
-      bannerTitle: "Monitor waits for current run",
-      stripTitle: "Monitor waits for current run",
-      bannerMeta: [hint, `Scheduled for ${absolute} (your time)`],
-      stripMeta: [hint, `Scheduled for ${absolute}`],
+      bannerTitle: translateUiLiteral("Monitor waits for current run"),
+      stripTitle: translateUiLiteral("Monitor waits for current run"),
+      bannerMeta: [hint, translateUiLiteral("Scheduled for {{value1}} (your time)", [absolute])],
+      stripMeta: [hint, translateUiLiteral("Scheduled for {{value1}}", [absolute])],
       tone: "info",
       executionWait: true,
       checkUnavailable: true,
@@ -147,20 +148,20 @@ export function buildMonitorSurfaceCopy(
   }
   if (awaitingPullRequestReview) {
     return {
-      bannerTitle: "Pull request review requested",
-      stripTitle: "Pull request review requested",
-      bannerMeta: [`Next check ${eta} · ${absolute} (your time)`],
-      stripMeta: [`Next check ${eta} · ${absolute}`],
+      bannerTitle: translateUiLiteral("Pull request review requested"),
+      stripTitle: translateUiLiteral("Pull request review requested"),
+      bannerMeta: [translateUiLiteral("Next check {{value1}} · {{value2}} (your time)", [eta, absolute])],
+      stripMeta: [translateUiLiteral("Next check {{value1}} · {{value2}}", [eta, absolute])],
       tone: derived.state === "overdue" ? "warning" : "info",
       pullRequestReview: true,
     };
   }
   if (derived.source === "scheduled-retry" && scheduledRetryReason === "ai_connection_pool_wait") {
     return {
-      bannerTitle: "Pool exhausted",
-      stripTitle: "Pool exhausted",
-      bannerMeta: [`Usage recheck ${eta} · ${absolute} (your time)`, "Tasks with a selected account keep it while waiting. Work resumes when usage permits or the agent uses a different account."],
-      stripMeta: [`Usage recheck ${eta} · ${absolute}`, "Tasks with a selected account keep it while waiting."],
+      bannerTitle: translateUiLiteral("Pool exhausted"),
+      stripTitle: translateUiLiteral("Pool exhausted"),
+      bannerMeta: [translateUiLiteral("Usage recheck {{value1}} · {{value2}} (your time)", [eta, absolute]), translateUiLiteral("Tasks with a selected account keep it while waiting. Work resumes when usage permits or the agent uses a different account.")],
+      stripMeta: [translateUiLiteral("Usage recheck {{value1}} · {{value2}}", [eta, absolute]), translateUiLiteral("Tasks with a selected account keep it while waiting.")],
       tone: "info",
       usageWait: true,
     };
@@ -174,26 +175,26 @@ export function buildMonitorSurfaceCopy(
   switch (derived.state) {
     case "scheduled":
     case "retrying":
-      bannerTitle = isScheduledRetryOnly ? `Agent resumes ${eta}` : `Waiting on monitor — resumes ${eta}`;
-      stripTitle = `Resumes ${eta}`;
+      bannerTitle = isScheduledRetryOnly ? translateUiLiteral("Agent resumes {{value1}}", [eta]) : translateUiLiteral("Waiting on monitor — resumes {{value1}}", [eta]);
+      stripTitle = translateUiLiteral("Resumes {{value1}}", [eta]);
       break;
     case "due-now":
-      bannerTitle = isScheduledRetryOnly ? "Agent retry due now" : "Waiting on monitor — due now";
-      stripTitle = "Due now";
-      statusHint = "Checking momentarily…";
+      bannerTitle = isScheduledRetryOnly ? translateUiLiteral("Agent retry due now") : translateUiLiteral("Waiting on monitor — due now");
+      stripTitle = translateUiLiteral("Due now");
+      statusHint = translateUiLiteral("Checking momentarily…");
       break;
     case "overdue":
     default:
-      bannerTitle = isScheduledRetryOnly ? `Agent retry ${eta}` : `Waiting on monitor — ${eta}`;
+      bannerTitle = isScheduledRetryOnly ? translateUiLiteral("Agent retry {{value1}}", [eta]) : translateUiLiteral("Waiting on monitor — {{value1}}", [eta]);
       stripTitle = capitalize(eta);
-      statusHint = "Fires on next tick";
+      statusHint = translateUiLiteral("Fires on next tick");
       break;
   }
 
-  const attemptLabel = derived.attemptCount >= 1 ? `Attempt ${derived.attemptCount}` : null;
-  const serviceLabel = derived.serviceName ? `Watching: ${derived.serviceName}` : null;
+  const attemptLabel = derived.attemptCount >= 1 ? translateUiLiteral("Attempt {{value1}}", [String(derived.attemptCount)]) : null;
+  const serviceLabel = derived.serviceName ? translateUiLiteral("Watching: {{value1}}", [derived.serviceName]) : null;
 
-  const bannerMeta = [statusHint, `${absolute} (your time)`, attemptLabel, serviceLabel].filter(
+  const bannerMeta = [statusHint, translateUiLiteral("{{value1}} (your time)", [absolute]), attemptLabel, serviceLabel].filter(
     (piece): piece is string => Boolean(piece),
   );
   const stripMeta = [statusHint, absolute, attemptLabel, serviceLabel].filter(
@@ -210,6 +211,7 @@ export function buildMonitorSurfaceCopy(
 }
 
 function useMonitorSurfaceCopy(issue: Issue, pendingPullRequestReviews: number, hasActiveRun: boolean): MonitorSurfaceCopy | null {
+  useUiLiteralLocale();
   // `nextCheckAt` is stable for a given issue; derive once to seed the ticking
   // countdown cadence, then re-derive against the live clock so the surfaces
   // roll scheduled → due → overdue on their own.
@@ -218,7 +220,7 @@ function useMonitorSurfaceCopy(issue: Issue, pendingPullRequestReviews: number, 
     return derived.source === "monitor" && areAutomaticMonitorChecksPaused(issue) ? null : derived.nextCheckAt;
   }, [issue]);
   const now = useMonitorCountdown(nextCheckAt);
-  return useMemo(() => buildMonitorSurfaceCopy(deriveMonitorState(issue, now), now, issue.scheduledRetry?.scheduledRetryReason, pendingPullRequestReviews, issue.status, hasActiveRun), [issue, now, pendingPullRequestReviews, hasActiveRun]);
+  return buildMonitorSurfaceCopy(deriveMonitorState(issue, now), now, issue.scheduledRetry?.scheduledRetryReason, pendingPullRequestReviews, issue.status, hasActiveRun);
 }
 
 function CheckNowButton({
