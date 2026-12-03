@@ -1,3 +1,4 @@
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
 import { connectionRemovalToast, GOOGLE_CONTENT_DELETION_NOTICE } from "@/features/connections/googleAccessRemoval";
 import { AGGREGATOR_NAMES, aggregatorManagementUrl, isAppAggregator, type AggregatorAppSnapshot, type AggregatorAppsResponse } from "@paperclipai/shared/aggregator-apps";
 import type { CatalogSource } from "./CatalogSourceFilters";
@@ -989,12 +990,15 @@ export function Browse({ renderAccountDetails = (connection) => connection.conne
 
   const openRow = pluginKey ? rows.find((row) => row.key === pluginKey || row.slug === pluginKey) ?? null : null;
   const openRowName = openRow?.name ?? null;
+  const pluginsLabel = translateUiLiteral("Plugins");
+  const pluginLabel = translateUiLiteral("Plugin");
+  const categoryLabel = categoryId ? translateUiLiteral(PLUGIN_CATEGORIES[categoryId].label) : null;
   useEffect(() => {
-    setBreadcrumbs(pluginKey ? [{ label: "Plugins", href: "/apps" }, { label: openRowName ?? "Plugin" }]
-      : categoryId ? [{ label: "Plugins", href: "/apps" }, { label: PLUGIN_CATEGORIES[categoryId].label }]
-      : [{ label: "Plugins" }]);
+    setBreadcrumbs(pluginKey ? [{ label: pluginsLabel, href: "/apps" }, { label: openRowName ?? pluginLabel }]
+      : categoryLabel ? [{ label: pluginsLabel, href: "/apps" }, { label: categoryLabel }]
+      : [{ label: pluginsLabel }]);
     return () => setBreadcrumbs([]);
-  }, [setBreadcrumbs, pluginKey, openRowName, categoryId]);
+  }, [setBreadcrumbs, pluginKey, openRowName, pluginsLabel, pluginLabel, categoryLabel]);
   useEffect(() => { setQuery(""); setPage(1); }, [categoryId]);
 
   const trimmed = query.trim().toLocaleLowerCase();
@@ -1171,11 +1175,15 @@ export function Browse({ renderAccountDetails = (connection) => connection.conne
             Plugins
           </Button>
           <p className="text-2xl leading-8 font-semibold tracking-tight text-foreground">
-            {PLUGIN_CATEGORIES[categoryId].label}
+            {categoryLabel}
             {loading ? null : <span className="font-normal text-muted-foreground tabular-nums"> ({visibleRows.length.toLocaleString()})</span>}
           </p>
         </div>
-      ) : <PluginsHeader options={PLUGIN_ADD_OPTIONS} onNavigate={navigate} />}
+      ) : <PluginsHeader options={PLUGIN_ADD_OPTIONS.map((option) => ({
+        ...option,
+        title: translateUiLiteral(option.title),
+        description: translateUiLiteral(option.description),
+      }))} onNavigate={navigate} />}
       {pluginKey ? null : <ConnectorsToolbar query={query} onQueryChange={changeQuery} source={source} hideSources={Boolean(categoryId)}
         onSourceChange={value => { setSource(value); setPage(1); }} />}
 
@@ -1221,7 +1229,7 @@ export function Browse({ renderAccountDetails = (connection) => connection.conne
               </Button>
               <PluginPageHeader
                 name={openRow.name}
-                kind={`Connector · ${PLUGIN_CATEGORIES[rowCategory(openRow)].label}`}
+                kind={`Connector · ${translateUiLiteral(PLUGIN_CATEGORIES[rowCategory(openRow)].label)}`}
                 description={openRow.description}
                 brandKey={openRow.brandKey}
                 logoUrl={openRow.logoUrl}
@@ -1250,7 +1258,7 @@ export function Browse({ renderAccountDetails = (connection) => connection.conne
               onNavigate={navigate}
             />
             <PluginInformation
-              category={PLUGIN_CATEGORIES[rowCategory(openRow)].label}
+              category={translateUiLiteral(PLUGIN_CATEGORIES[rowCategory(openRow)].label)}
               signIn={pluginSignIn(openRow.entry?.methods)}
               host={pluginHost(openRow.entry?.methods)}
               docsUrl={openRow.entry?.docsUrl}
@@ -1266,7 +1274,7 @@ export function Browse({ renderAccountDetails = (connection) => connection.conne
             {featuredRows.length > 0 ? <PluginShelf id="plugins-most-used" title="Most used">{featuredRows.map(renderTile)}</PluginShelf> : null}
             {noteworthyRows.length > 0 ? <PluginShelf id="plugins-noteworthy" title="New and noteworthy">{noteworthyRows.map(renderTile)}</PluginShelf> : null}
             {categoryGroups.map((group) => (
-              group.rows.length > 0 ? <PluginShelf key={group.id} id={pluginCategorySectionId(group.id)} title={PLUGIN_CATEGORIES[group.id].label} count={group.total}
+              group.rows.length > 0 ? <PluginShelf key={group.id} id={pluginCategorySectionId(group.id)} title={translateUiLiteral(PLUGIN_CATEGORIES[group.id].label)} count={group.total}
                 onSeeAll={group.total > group.rows.length ? () => openCategory(group.id) : undefined}>{group.rows.map(renderTile)}</PluginShelf> : null
             ))}
             <PluginCategories categories={categoryGroups.map((group) => group.id)} onOpen={openCategory} />

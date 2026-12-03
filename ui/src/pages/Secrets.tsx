@@ -1,3 +1,4 @@
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -2390,7 +2391,7 @@ export function Secrets() {
                     <EmptyState placement="upper"
                       icon={FolderOpen}
                       message="No secrets in this folder yet."
-                      action="New secret here"
+                      action={translateUiLiteral("New secret here")}
                       onAction={openCreateSecret}
                     />
                   ) : showManagedSection ? (
