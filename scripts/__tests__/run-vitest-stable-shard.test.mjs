@@ -92,6 +92,11 @@ test("general shards retain scripts and route-named suites outside the serialize
   ]) assert.ok(general.selectedGeneralServerSuites.includes(file), `missing configured server suite: ${file}`);
 });
 
+test("workspace B runs the full project group when the hosted workflow sends shard 0 of 1", () => {
+  const args = ["--mode", "general", "--group", "general-workspaces-b"];
+  assert.deepEqual(dryRunJson([...args, "--shard-index", "0", "--shard-count", "1"]), dryRunJson(args));
+});
+
 for (const group of ["general-workspaces-b", "general-workspaces-c"]) {
   test(`shard flags are rejected for the ${group} group`, () => {
     const result = dryRun(["--mode", "general", "--group", group, "--shard-index", "0", "--shard-count", "3"]);
@@ -565,7 +570,19 @@ test("the master-pinned --shard lane commands plan exactly what they did before 
 test("--native-server runs only the native group under any workflow", () => {
   for (const envOverrides of [{ GITHUB_WORKFLOW: "PR" }, {}]) {
     const plan = wrapperPlan(["--native-server"], envOverrides);
-    assert.deepEqual(plan.plannedCommands, [...prepCommands, nativeCommand]);
+    assert.deepEqual(plan.plannedCommands, [
+      ...prepCommands,
+      {
+        command: "cargo",
+        args: [
+          "build", "--release", "--locked", "--manifest-path", "runner/Cargo.toml",
+          "-p", "paperclip-runner-core", "--bin", "paperclip-runnerd",
+          "--bin", "fake-codex-app-server", "--example", "recovery-fixture",
+        ],
+        cwd: runnerRoot,
+      },
+      nativeCommand,
+    ]);
     assert.equal(plan.runPackageTests, false);
     assert.equal(plan.runNativeRunnerGroup, true);
   }

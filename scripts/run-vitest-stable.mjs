@@ -346,6 +346,15 @@ function parseCliOptions(argv) {
     fail("--shard-index and --shard-count must be provided together.");
   }
 
+  // The hosted workflow can submit the complete workspace B group as shard 0 of 1.
+  if (
+    mode === generalModeName && group === generalWorkspacesBGroupName &&
+    !process.env.PAPERCLIP_CI_TEST_SELECTION && shardIndex === 0 && shardCount === 1
+  ) {
+    shardIndex = null;
+    shardCount = null;
+  }
+
   const shardAllowed =
     mode === serializedModeName ||
     (mode === generalModeName &&

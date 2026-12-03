@@ -22,7 +22,8 @@ describe("paperclip-board skill web UI guidance", () => {
 
   it("documents the handoff to full search and the search route it opens", () => {
     expect(palette).toMatch(/event\.key === "Enter" && \(event\.metaKey \|\| event\.ctrlKey\)/);
-    expect(palette).toContain("Search all for");
+    expect(palette).toContain('t("command.searchAllFor")');
+    expect(JSON.parse(read("ui/src/i18n/locales/en.json")).command.searchAllFor).toBe("Search all for");
     expect(section).toContain("**Search all**");
     expect(section).toContain("Cmd/Ctrl+Enter");
     expect(read("ui/src/App.tsx")).toContain('<Route path="search"');
