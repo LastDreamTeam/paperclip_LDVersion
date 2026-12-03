@@ -104,7 +104,7 @@ describe("staticUiLocalization", () => {
     const source = '"use client"; export function Editor() { "use strict"; window.prompt("Enter name", "Delete"); return <div><code>Delete</code><textarea>Save</textarea><div data-i18n-skip>Open</div></div> }';
     const result = await handler.call({} as never, source, "/repo/ui/src/Editor.tsx", {} as never);
     const code = typeof result === "string" ? result : result?.code;
-    expect(code?.startsWith('"use client";')).toBe(true);
+    expect(code).toMatch(/^"use client";/);
     expect(code).toContain('"use strict";\n__paperclipUseUiLiteralLocale();');
     expect(code).toContain('window.prompt(__paperclipTranslateUiLiteral("Enter name"), "Delete")');
     expect(code).toContain("<code>Delete</code><textarea>Save</textarea><div data-i18n-skip>Open</div>");
