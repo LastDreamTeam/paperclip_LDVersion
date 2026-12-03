@@ -1,3 +1,4 @@
+import { translateUiLiteral, useUiLiteralLocale } from "@/i18n/LegacyLiteralLocalizer";
 import { useCallback, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "@/lib/router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -54,7 +55,7 @@ import type {
 export function RunButton({
   onClick,
   disabled,
-  label = "Run now",
+  label = translateUiLiteral("Run now"),
   size = "sm",
 }: {
   onClick: () => void;
@@ -62,6 +63,7 @@ export function RunButton({
   label?: string;
   size?: "sm" | "default";
 }) {
+  useUiLiteralLocale();
   return (
     <Button variant="outline" size={size} onClick={onClick} disabled={disabled}>
       <Play className="h-3.5 w-3.5 sm:mr-1" />
@@ -161,11 +163,11 @@ export function AgentActionButtons({
   agent,
   companyId,
   size = "sm",
-  assignLabel = "Assign Task",
+  assignLabel = translateUiLiteral("Assign Task"),
   showAssignIcon = true,
   assignIcon: AssignIcon = Plus,
   showChat = false,
-  runLabel = "Run now",
+  runLabel = translateUiLiteral("Run now"),
   showStatus = true,
   showRun = true,
   actionsDisabled = false,
@@ -223,6 +225,7 @@ export function AgentActionButtons({
   children?: React.ReactNode;
   className?: string;
 }) {
+  useUiLiteralLocale();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { openNewIssue } = useDialogActions();

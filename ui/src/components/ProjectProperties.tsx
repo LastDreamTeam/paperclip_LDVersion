@@ -1,3 +1,4 @@
+import { translateUiLiteral, useUiLiteralLocale } from "@/i18n/LegacyLiteralLocalizer";
 import { authApi } from "@/api/auth";
 import { accessApi } from "@/api/access";
 import { canManageProjectPrivacy } from "@/lib/issuePrivacy";
@@ -215,6 +216,7 @@ function ArchiveDangerZone({
 
 export function ProjectProperties({ project, repositories, onUpdate, onFieldUpdate, getFieldSaveState, onArchive, archivePending }: ProjectPropertiesProps) {
   const { visible: workspaceIsolationControlsVisible } = useWorkspaceIsolationControls();
+  useUiLiteralLocale();
   const { selectedCompanyId } = useCompany();
   const { data: privacySession } = useQuery({ queryKey: queryKeys.auth.session, queryFn: () => authApi.getSession() });
   const { data: privacyAccess } = useQuery({ queryKey: queryKeys.access.currentBoardAccess, queryFn: () => accessApi.getCurrentBoardAccess() });
@@ -668,7 +670,7 @@ export function ProjectProperties({ project, repositories, onUpdate, onFieldUpda
                                 : "bg-muted text-muted-foreground",
                           )}
                         >
-                          {service.status}
+                          {translateUiLiteral(service.status)}
                         </Badge>
                       </div>
                       <div className="text-(length:--text-micro) text-muted-foreground">
@@ -694,7 +696,7 @@ export function ProjectProperties({ project, repositories, onUpdate, onFieldUpda
                               : "text-muted-foreground",
                           )}
                         >
-                          HTTPS {service.exposure.state.replace("_", " ")}
+                          HTTPS {translateUiLiteral(service.exposure.state.replace("_", " "))}
                         </div>
                       ) : null}
                     </div>

@@ -1,3 +1,5 @@
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
+import { useTranslation } from "@/i18n";
 import { useEffect, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { ToolConnection } from "@paperclipai/shared";
@@ -28,6 +30,7 @@ export function AppNotConnected() {
   const navigate = useNavigate();
   const { selectedCompanyId } = useCompany();
   const { setBreadcrumbs } = useBreadcrumbs();
+  const { i18n } = useTranslation();
   const activeTab: AppTabKey | null = isAppTabKey(tab) ? tab : null;
 
   const applicationsQuery = useQuery({
@@ -83,12 +86,12 @@ export function AppNotConnected() {
   useEffect(() => {
     if (!activeTab) return;
     setBreadcrumbs([
-      { label: "Connectors", href: "/apps" },
+      { label: translateUiLiteral("Connectors"), href: "/apps" },
       { label: appName, href: appApplicationTabHref(applicationId, "permissions") },
       { label: appTabLabel(activeTab) },
     ]);
     return () => setBreadcrumbs([]);
-  }, [setBreadcrumbs, appName, applicationId, activeTab]);
+  }, [setBreadcrumbs, appName, applicationId, activeTab, i18n.resolvedLanguage]);
 
   if (tab === "activity") {
     return <Navigate to="/activity?action=tool_" replace />;

@@ -1,3 +1,4 @@
+import { translateUiLiteral, useUiLiteralLocale } from "@/i18n/LegacyLiteralLocalizer";
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Coins, DollarSign, PlayCircle, ReceiptText } from "lucide-react";
@@ -23,6 +24,7 @@ export function agentModelCostRows(rows: readonly CostByAgentModel[] | undefined
 }
 
 export function AgentCostsPanel({ agentId, agentName, companyId }: { agentId: string; agentName: string; companyId: string }) {
+  useUiLiteralLocale();
   const { preset, setPreset, customFrom, setCustomFrom, customTo, setCustomTo, from, to, customReady } = useDateRange();
   const reportFrom = ["custom", "mtd", "ytd"].includes(preset) ? from || undefined : undefined;
   const reportTo = preset === "custom" ? to || undefined : preset;
@@ -50,7 +52,7 @@ export function AgentCostsPanel({ agentId, agentName, companyId }: { agentId: st
       <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Cost period">
         {PRESET_KEYS.map((key) => (
           <Button key={key} variant={preset === key ? "secondary" : "ghost"} size="sm" onClick={() => setPreset(key)} aria-pressed={preset === key}>
-            {PRESET_LABELS[key]}
+            {translateUiLiteral(PRESET_LABELS[key])}
           </Button>
         ))}
       </div>
@@ -66,7 +68,7 @@ export function AgentCostsPanel({ agentId, agentName, companyId }: { agentId: st
       ) : spend.isLoading ? (
         <PageSkeleton variant="costs" />
       ) : spend.error && !spend.data ? (
-        <p role="alert" className="text-sm text-destructive">{agentName}'s costs could not be loaded. Please try again shortly.</p>
+        <p role="alert" className="text-sm text-destructive">{translateUiLiteral("{{value1}}'s costs could not be loaded. Please try again shortly.", [agentName])}</p>
       ) : !row ? (
         <EmptyState icon={DollarSign} message={`No cost events for ${agentName} in this period.`} />
       ) : (

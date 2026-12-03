@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { t, useTranslation } from "@/i18n";
+import { useTranslation } from "@/i18n";
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { ArrowLeft, Layers, Package } from "lucide-react";
 import type { To } from "react-router-dom";
@@ -245,8 +246,8 @@ export function Artifacts() {
       : viewingSelectedStack
         ? t("pages.artifacts.noStackMatchFilters", { defaultValue: "No artifacts in this stack match the current filters." })
         : kind === "all"
-          ? "No artifacts yet. Outputs attached to tasks will appear here."
-          : "No artifacts of this type yet.";
+          ? translateUiLiteral("No artifacts yet. Outputs attached to tasks will appear here.")
+          : translateUiLiteral("No artifacts of this type yet.");
 
   return (
     <div className="w-full max-w-6xl space-y-5">

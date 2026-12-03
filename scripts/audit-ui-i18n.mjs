@@ -3,6 +3,7 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import process from "node:process";
 import { pathToFileURL } from "node:url";
+import { staticDisplayFields, isComponentDisplayDefault, isDisplayAttribute } from "../ui/vite-ui-copy.ts";
 
 const repoRoot = path.resolve(import.meta.dirname, "..");
 const uiRoot = path.join(repoRoot, "ui", "src");
@@ -14,7 +15,6 @@ const uiRequire = createRequire(path.join(repoRoot, "ui", "package.json"));
 const { parseSync } = await import(pathToFileURL(uiRequire.resolve("vite")).href);
 
 const skippedFilePatterns = [/\.d\.ts$/, /\.test\.tsx?$/, /\.stories\.tsx?$/];
-const translatableAttributes = /^(?:alt|aria-description|aria-label|buttonLabel|cancelLabel|confirmLabel|description|empty(?:Message|Text)|error(?:Message|Text)?|help(?:Text)?|hint|label|message|placeholder|subtitle|title|tooltip)$/i;
 const uiObjectProperties = /^(?:ariaLabel|buttonLabel|cancelLabel|confirmLabel|description|empty(?:Message|Text)|error(?:Message|Text)?|help(?:Text)?|hint|label|message|placeholder|subtitle|title|tooltip)$/i;
 const transparentWrappers = new Set([
   "ParenthesizedExpression",
@@ -143,7 +143,14 @@ function scanFile(filePath) {
     }
   }
 
+  const ancestors = [];
   function visit(node, parent) {
+    if (node.type === "AssignmentPattern" && isComponentDisplayDefault(node, ancestors)) {
+      collectExpression(node.right, "component-default");
+    }
+    if (node.type === "ObjectExpression") {
+      for (const field of staticDisplayFields(node, ancestors)) add("display-field:" + field.key, node.start, field.text);
+    }
     if (node.type === "JSXText") {
       const raw = source.slice(node.start, node.end);
       add("jsx-text", node.start + (raw.length - raw.trimStart().length), raw);
@@ -151,7 +158,7 @@ function scanFile(filePath) {
 
     if (node.type === "JSXAttribute") {
       const attributeName = source.slice(node.name.start, node.name.end);
-      if (translatableAttributes.test(attributeName) && node.value) {
+      if (isDisplayAttribute(attributeName, parent?.name?.name) && node.value) {
         if (node.value.type === "Literal" && typeof node.value.value === "string") {
           add(`attribute:${attributeName}`, node.value.start, source.slice(node.value.start + 1, node.value.end - 1));
         } else if (node.value.type === "JSXExpressionContainer" && node.value.expression.type !== "JSXEmptyExpression") {
@@ -203,7 +210,9 @@ function scanFile(filePath) {
       }
     }
 
+    ancestors.push(node);
     for (const child of children(node)) visit(child, node);
+    ancestors.pop();
   }
 
   function isParameterPosition(parent) {
@@ -233,10 +242,8 @@ for (const finding of findings) {
 }
 
 const result = [...unique.values()].sort((left, right) => left.text.localeCompare(right.text));
-// The build transform never rewrites object properties or parameter defaults:
-// their values are often compared or sent to the API. They are listed for
-// reference, but only count as translated once rendered via t() or
-// translateUiLiteral(), so they are excluded from --check coverage.
+// Marked display fields enter the catalog audit; the object itself still carries
+// its original values. Keep plain data/defaults visible for human review.
 const untransformedKind = /^(?:property|parameter):/;
 const rendered = result.filter((entry) => entry.occurrences.some((occurrence) => !untransformedKind.test(occurrence.kind)));
 const jsonMode = process.argv.includes("--json");
@@ -256,6 +263,9 @@ if (checkMode) {
   const legacyChinese = {
     ...JSON.parse(fs.readFileSync(path.join(uiRoot, "i18n", "legacy-zh-CN.json"), "utf8")),
     ...JSON.parse(fs.readFileSync(path.join(uiRoot, "i18n", "legacy-zh-CN.overrides.json"), "utf8")),
+    ...JSON.parse(fs.readFileSync(path.join(uiRoot, "i18n", "display-copy.zh-CN.json"), "utf8")),
+    ...JSON.parse(fs.readFileSync(path.join(uiRoot, "i18n", "board-display.zh-CN.json"), "utf8")),
+    ...JSON.parse(fs.readFileSync(path.join(uiRoot, "i18n", "agent-display.zh-CN.json"), "utf8")),
   };
   const uncovered = rendered.filter(({ text }) => !keyedEnglish.has(text) && typeof legacyChinese[text] !== "string");
   const placeholderMismatches = Object.entries(legacyChinese).filter(([english, chinese]) => {
@@ -277,7 +287,7 @@ if (checkMode) {
   }
 
   console.log(`i18n audit passed: ${files.length} TypeScript files, ${rendered.length} unique UI phrases, 0 uncovered.`);
-  console.log(`${result.length - rendered.length} phrases appear only in object properties or parameter defaults; the build transform leaves these untranslated.`);
+  console.log(`${result.filter(entry => entry.occurrences.some(o => o.kind.startsWith("display-field:"))).length} phrases in source-owned display metadata were audited. ${result.length - rendered.length} phrases occur only in unmarked data or defaults and are reported for review.`);
   process.exit(0);
 }
 

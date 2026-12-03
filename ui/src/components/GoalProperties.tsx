@@ -1,3 +1,4 @@
+import { translateUiLiteral, useUiLiteralLocale } from "@/i18n/LegacyLiteralLocalizer";
 import { useState } from "react";
 import { Link } from "@/lib/router";
 import { useQuery } from "@tanstack/react-query";
@@ -62,7 +63,7 @@ function PickerButton({
               setOpen(false);
             }}
           >
-            {label(opt)}
+            {translateUiLiteral(label(opt))}
           </Button>
         ))}
       </PopoverContent>
@@ -71,6 +72,7 @@ function PickerButton({
 }
 
 export function GoalProperties({ goal, onUpdate }: GoalPropertiesProps) {
+  useUiLiteralLocale();
   const { selectedCompanyId } = useCompany();
 
   const { data: agents } = useQuery({
@@ -113,14 +115,14 @@ export function GoalProperties({ goal, onUpdate }: GoalPropertiesProps) {
         <PropertyRow label="Level">
           {onUpdate ? (
             <PickerButton
-              current={goal.level}
+              current={translateUiLiteral(goal.level)}
               options={GOAL_LEVELS}
               onChange={(level) => onUpdate({ level })}
             >
-              <span className="text-sm capitalize">{goal.level}</span>
+              <span className="text-sm capitalize">{translateUiLiteral(goal.level)}</span>
             </PickerButton>
           ) : (
-            <span className="text-sm capitalize">{goal.level}</span>
+            <span className="text-sm capitalize">{translateUiLiteral(goal.level)}</span>
           )}
         </PropertyRow>
 

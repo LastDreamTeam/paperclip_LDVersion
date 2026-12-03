@@ -1,3 +1,4 @@
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
 import {
   DEFAULT_TRUST_PRESET,
   LOW_TRUST_REVIEW_PRESET,
@@ -163,11 +164,11 @@ export function summarizeLowTrustBoundaryTarget(
   boundary: LowTrustBoundary | null | undefined,
 ) {
   const target = getSingleLowTrustBoundaryTarget(boundary);
-  if (target?.type === "project") return `Project ${target.id.slice(0, 8)}`;
-  if (target?.type === "root_issue") return `Root issue ${target.id.slice(0, 8)}`;
-  if (target?.type === "issue") return `Issue ${target.id.slice(0, 8)}`;
-  if (!boundary || countBoundaryTargets(boundary) === 0) return "No boundary selected";
-  return `${countBoundaryTargets(boundary)} boundaries`;
+  if (target?.type === "project") return translateUiLiteral("Project {{value1}}", [target.id.slice(0, 8)]);
+  if (target?.type === "root_issue") return translateUiLiteral("Root issue {{value1}}", [target.id.slice(0, 8)]);
+  if (target?.type === "issue") return translateUiLiteral("Issue {{value1}}", [target.id.slice(0, 8)]);
+  if (!boundary || countBoundaryTargets(boundary) === 0) return translateUiLiteral("No boundary selected");
+  return translateUiLiteral("{{value1}} boundaries", [String(countBoundaryTargets(boundary))]);
 }
 
 export function lowTrustBoundaryHasScope(boundary: LowTrustBoundary | null | undefined) {

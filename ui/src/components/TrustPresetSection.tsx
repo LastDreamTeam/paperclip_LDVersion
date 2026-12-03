@@ -1,3 +1,4 @@
+import { translateUiLiteral, useUiLiteralLocale } from "@/i18n/LegacyLiteralLocalizer";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { AgentPermissions, TrustPreset } from "@paperclipai/shared";
 import { Check, Lock, ShieldAlert } from "lucide-react";
@@ -25,7 +26,7 @@ const inputClass =
 function formatCount(value: readonly unknown[] | undefined, singular: string, plural: string) {
   const count = value?.length ?? 0;
   if (count === 0) return "-";
-  return `${count} ${count === 1 ? singular : plural}`;
+  return translateUiLiteral(`{{value1}} ${count === 1 ? singular : plural}`, [String(count)]);
 }
 
 function PolicyRow({ label, value }: { label: string; value: string }) {
@@ -76,6 +77,7 @@ export function TrustPresetSection({
   layout?: "select" | "cards";
   aside?: ReactNode;
 }) {
+  useUiLiteralLocale();
   const [policyOpen, setPolicyOpen] = useState(false);
   const preset = getTrustPreset(permissions);
   const boundary = getLowTrustBoundary(permissions);
@@ -153,7 +155,7 @@ export function TrustPresetSection({
                         {allowSingleIssue && <option value="issue">Issue</option>}
                       </select>
                     </Field>
-                    <Field label={BOUNDARY_TARGET_LABELS[targetType]}>
+                    <Field label={translateUiLiteral(BOUNDARY_TARGET_LABELS[targetType])}>
                       <select
                         className={inputClass}
                         value={boundaryValue}
@@ -164,7 +166,7 @@ export function TrustPresetSection({
                           {candidatesLoading
                             ? "Loading…"
                             : targetCandidates.length === 0
-                              ? `No ${targetType === "project" ? "projects" : "issues"} available`
+                              ? translateUiLiteral(targetType === "project" ? "No projects available" : "No issues available")
                               : "Select boundary"}
                         </option>
                         {targetCandidates.map((candidate) => (
@@ -197,7 +199,7 @@ export function TrustPresetSection({
                 <div className="rounded-md border border-border/70 bg-background/70 p-3 text-foreground">
                   <p className="text-sm font-medium">Managed by EE/API</p>
                   <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                    This policy has {summarizeLowTrustBoundaryTarget(boundary).toLowerCase()} and cannot be edited by the CE single-boundary editor.
+                    {translateUiLiteral("This policy has {{value1}} and cannot be edited by the CE single-boundary editor.", [summarizeLowTrustBoundaryTarget(boundary).toLowerCase()])}
                   </p>
                 </div>
               )}
@@ -218,8 +220,8 @@ export function TrustPresetSection({
                 onToggle={() => setPolicyOpen((open) => !open)}
               >
                 <div className="divide-y divide-border/60 text-foreground">
-                  <PolicyRow label="Preset" value="Low-trust review v1" />
-                  <PolicyRow label="Raw output" value="Quarantined from higher-trust agents" />
+                  <PolicyRow label="Preset" value={translateUiLiteral("Low-trust review v1")} />
+                  <PolicyRow label="Raw output" value={translateUiLiteral("Quarantined from higher-trust agents")} />
                   <PolicyRow label="Projects" value={formatCount(boundary?.projectIds, "project", "projects")} />
                   <PolicyRow label="Root issue" value={boundary?.rootIssueId ? boundary.rootIssueId.slice(0, 8) : "-"} />
                   <PolicyRow label="Explicit issues" value={formatCount(boundary?.issueIds, "issue", "issues")} />
@@ -230,7 +232,7 @@ export function TrustPresetSection({
                   <PolicyRow
                     label="EE fields"
                     value={Object.keys(policy ?? {}).some((key) => !["trustPreset", "reviewPreset", "trustBoundary"].includes(key))
-                      ? "Custom advanced policy fields preserved"
+                      ? translateUiLiteral("Custom advanced policy fields preserved")
                       : "-"}
                   />
                 </div>
@@ -261,10 +263,10 @@ export function TrustPresetSection({
                   )}
                 >
                   <span className="flex items-center justify-between gap-2">
-                    <span className="text-sm font-semibold text-foreground">{TRUST_PRESET_LABELS[value]}</span>
+                    <span className="text-sm font-semibold text-foreground">{translateUiLiteral(TRUST_PRESET_LABELS[value])}</span>
                     {selected ? <Check className="size-4 text-foreground" aria-hidden /> : null}
                   </span>
-                  <span className="text-sm leading-5 text-muted-foreground">{TRUST_PRESET_DESCRIPTIONS[value]}</span>
+                  <span className="text-sm leading-5 text-muted-foreground">{translateUiLiteral(TRUST_PRESET_DESCRIPTIONS[value])}</span>
                 </button>
               );
             })}
@@ -293,11 +295,11 @@ export function TrustPresetSection({
             onChange={(event) => handlePresetChange(event.target.value)}
             disabled={disabled}
           >
-            <option value="standard">{TRUST_PRESET_LABELS.standard}</option>
-            <option value="low_trust_review">{TRUST_PRESET_LABELS.low_trust_review}</option>
+            <option value="standard">{translateUiLiteral(TRUST_PRESET_LABELS.standard)}</option>
+            <option value="low_trust_review">{translateUiLiteral(TRUST_PRESET_LABELS.low_trust_review)}</option>
           </select>
         </Field>
-        <p className="text-xs text-muted-foreground">{TRUST_PRESET_DESCRIPTIONS[preset]}</p>
+        <p className="text-xs text-muted-foreground">{translateUiLiteral(TRUST_PRESET_DESCRIPTIONS[preset])}</p>
 
         {containment}
 

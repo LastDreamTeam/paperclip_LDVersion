@@ -1,3 +1,4 @@
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
 /** Redacted presentation contracts shared with the production API. */
 import type { AiProvider, AiAuthMethod, AiManagedConnectionSummary, AiConnectionBinding } from "@paperclipai/shared";
 export type { AiProvider, AiAuthMethod, AiConnectionBinding } from "@paperclipai/shared";
@@ -52,9 +53,9 @@ export function defaultAiConnectionName(ownerName: string | undefined, provider:
 }
 
 export function aiMethodLabel(provider: AiProvider, method: AiAuthMethod) {
-  return method === "subscription"
+  return translateUiLiteral(method === "subscription"
     ? (AI_PROVIDERS[provider].subscriptionName ?? "Subscription unavailable")
-    : provider === "github" ? "Personal access token" : "API key";
+    : provider === "github" ? "Personal access token" : "API key");
 }
 
 export function aiConnectionDisplayLabel(connection: AiConnectionSummary) {

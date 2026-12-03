@@ -372,20 +372,20 @@ function normalizeUserSecretKeyForPreview(input: string) {
 
 
 function modeLabel(managedMode: SecretManagedMode) {
-  return managedMode === "paperclip_managed" ? "Paperclip-managed" : "Linked external";
+  return translateUiLiteral(managedMode === "paperclip_managed" ? "Paperclip-managed" : "Linked external");
 }
 
 function modeDescription(managedMode: SecretManagedMode, canWriteExternalValue = false) {
   if (managedMode === "paperclip_managed") {
-    return "Paperclip owns create and rotation writes for this provider secret.";
+    return translateUiLiteral("Paperclip owns create and rotation writes for this provider secret.");
   }
-  return canWriteExternalValue
+  return translateUiLiteral(canWriteExternalValue
     ? "Paperclip resolves this provider reference and can write new values to it via Update value."
-    : "Paperclip resolves this provider reference but does not rotate the provider value.";
+    : "Paperclip resolves this provider reference but does not rotate the provider value.");
 }
 
 function statusLabel(status: SecretStatus) {
-  return status.charAt(0).toUpperCase() + status.slice(1);
+  return translateUiLiteral(status.charAt(0).toUpperCase() + status.slice(1));
 }
 
 function statusDotTone(status: SecretStatus) {
@@ -3730,7 +3730,7 @@ function ProviderVaultInlineWarning({ config }: { config: CompanySecretProviderC
   if (!message) {
     return (
       <p className="mt-1 text-(length:--text-micro) text-muted-foreground">
-        {config.isDefault ? "Default vault" : "Vault"} · {config.status.replace("_", " ")}
+        {config.isDefault ? "Default vault" : "Vault"} · {translateUiLiteral(config.status.replace("_", " "))}
       </p>
     );
   }
@@ -4856,7 +4856,7 @@ export function SecretUsageTab({ loading, bindings }: { loading: boolean; bindin
         return (
           <li key={binding.id} className="flex flex-col gap-0.5 py-1.5 text-sm">
             <span className="flex min-w-0 items-center gap-1.5">
-              <span className="shrink-0 capitalize text-muted-foreground">{binding.target.type.replaceAll("_", " ")}</span>
+              <span className="shrink-0 capitalize text-muted-foreground">{translateUiLiteral(binding.target.type.replaceAll("_", " "))}</span>
               {binding.target.href ? (
                 <Link to={binding.target.href} className="truncate font-medium hover:underline">
                   {binding.target.label}
@@ -4865,7 +4865,7 @@ export function SecretUsageTab({ loading, bindings }: { loading: boolean; bindin
                 <span className="truncate font-medium">{binding.target.label}</span>
               )}
               {binding.target.status ? (
-                <span className="shrink-0 text-xs text-muted-foreground">· {binding.target.status.replaceAll("_", " ")}</span>
+                <span className="shrink-0 text-xs text-muted-foreground">· {translateUiLiteral(binding.target.status.replaceAll("_", " "))}</span>
               ) : null}
             </span>
             <span className="break-all text-xs text-muted-foreground">

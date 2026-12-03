@@ -72,12 +72,12 @@ describe("staticUiLocalization", () => {
     expect(code).not.toContain("&amp;");
   });
 
-  it("leaves object property strings for explicit translation", async () => {
+  it("keeps option keys and values intact and marks only literal display fields", async () => {
     const plugin = staticUiLocalization();
     const source = `
       export function Tabs() {
         const items = [{ value: "runs", label: "Recent Runs" }];
-        return <PageTabBar items={items} />;
+        return <div>{items.map(item => <button key={item.value} onClick={() => save(item.value)}>{item.label}</button>)}</div>;
       }
     `;
     const transform = plugin.transform;
@@ -85,7 +85,24 @@ describe("staticUiLocalization", () => {
     const handler = typeof transform === "function" ? transform : transform.handler;
     const result = await handler.call({} as never, source, "/repo/ui/src/Tabs.tsx", {} as never);
 
-    expect(result).toBeNull();
+    const code = typeof result === "string" ? result : result?.code;
+    expect(code).toContain('__paperclipRegisterDisplay({ value: "runs", label: "Recent Runs" }, ["label"])');
+    expect(code).toContain('__paperclipReadDisplay((item), "label")');
+    expect(code).toContain('key={item.value}');
+    expect(code).toContain('save(item.value)');
+  });
+
+  it("registers display maps and translates extended UI props while preserving API payloads", async () => {
+    const transform = staticUiLocalization().transform!;
+    const handler = typeof transform === "function" ? transform : transform.handler;
+    const source = 'const STATUS_LABELS = { ok: "Ready" }; function Row({status, title}) { const data = { id: status, title, secret: "Ready" }; return <Picker searchPlaceholder="Search members…" itemId="Ready">{STATUS_LABELS[status]}{title}</Picker> }';
+    const result = await handler.call({} as never, source, "/repo/ui/src/Row.tsx", {} as never);
+    const code = typeof result === "string" ? result : result?.code;
+    expect(code).toContain('__paperclipRegisterDisplay({ ok: "Ready" }, ["ok"])');
+    expect(code).toContain('__paperclipReadDisplay((STATUS_LABELS), status)');
+    expect(code).toContain('searchPlaceholder={__paperclipTranslateUiLiteral("Search members…")}');
+    expect(code).toContain('itemId="Ready"');
+    expect(code).toContain('const data = { id: status, title, secret: "Ready" }');
   });
 
   it("passes a source template and opaque interpolations separately", async () => {

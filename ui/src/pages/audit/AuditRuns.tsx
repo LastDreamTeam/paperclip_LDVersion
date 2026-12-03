@@ -1,3 +1,4 @@
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { HeartbeatRun, RoutineRunSummary } from "@paperclipai/shared";
@@ -40,7 +41,7 @@ function runDuration(run: HeartbeatRun) {
 }
 
 function readableSource(source: string) {
-  return source.replaceAll("_", " ");
+  return translateUiLiteral(source.replaceAll("_", " "));
 }
 
 function routineRunTitle(run: RoutineRunSummary) {

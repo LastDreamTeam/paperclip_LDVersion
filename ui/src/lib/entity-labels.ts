@@ -1,3 +1,4 @@
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
 import { t } from "@/i18n";
 
 const STATUS_FALLBACKS: Record<string, string> = {
@@ -16,13 +17,13 @@ export function entityStatusLabel(status: string): string {
   const translated = t(key);
   if (translated !== key) return translated;
   const fallback = STATUS_FALLBACKS[status];
-  if (fallback) return fallback;
-  return status.replace(/_/g, " ").replace(/\b\w/g, (char) => char.toUpperCase());
+  if (fallback) return translateUiLiteral(fallback);
+  return translateUiLiteral(status.replace(/_/g, " ").replace(/\b\w/g, (char) => char.toUpperCase()));
 }
 
 export function entityPriorityLabel(priority: string): string {
   const key = `priority.${priority}`;
   const translated = t(key);
   if (translated !== key) return translated;
-  return priority.replace(/_/g, " ").replace(/\b\w/g, (char) => char.toUpperCase());
+  return translateUiLiteral(priority.replace(/_/g, " ").replace(/\b\w/g, (char) => char.toUpperCase()));
 }

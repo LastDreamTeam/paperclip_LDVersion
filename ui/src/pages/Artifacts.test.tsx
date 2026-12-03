@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Artifacts } from "./Artifacts";
+import { i18n } from "@/i18n";
 import type { CompanyArtifact, CompanyArtifactGroup } from "../api/artifacts";
 
 const companyState = vi.hoisted(() => ({
@@ -176,6 +177,31 @@ describe("Artifacts page", () => {
   afterEach(() => {
     window.IntersectionObserver = originalIntersectionObserver as typeof IntersectionObserver;
     container.remove();
+  });
+
+  it.each([true, false])("switches the live artifact filters while preserving user titles and query values (v1=%s)", async (v1) => {
+    artifactsV1Flag.enabled = v1;
+    artifactsApiMock.list.mockResolvedValue({ artifacts: [], groups: [sampleGroup({ title: "Images" })], nextCursor: null });
+    const previousLanguage = i18n.language;
+    await i18n.changeLanguage("en");
+    const { root } = renderArtifacts(container, ["/artifacts?q=Documents"]);
+    const labels = () => [...container.querySelectorAll("[data-canonical-tabs] button")].map(button => button.textContent);
+    try {
+      const english = v1 ? ["Tasks", "All files", "Images", "Videos", "Documents", "Text", "Files"] : ["All", "Images", "Videos", "Documents", "Text", "Files"];
+      expect(labels()).toEqual(english);
+      await i18n.changeLanguage("zh-CN");
+      await waitForAssertion(() => {
+        expect(labels()).toEqual(v1 ? ["任务", "全部文件", "图片", "视频", "文档", "文本", "文件"] : ["全部", "图片", "视频", "文档", "文本", "文件"]);
+        expect(container.querySelector<HTMLInputElement>("input")?.value).toBe("Documents");
+        expect(container.textContent).toContain("Images");
+        expect(artifactsApiMock.list).toHaveBeenCalledWith("company-1", expect.objectContaining({ kind: "all", q: "Documents", groupBy: "task" }));
+      });
+      await i18n.changeLanguage("en");
+      await waitForAssertion(() => expect(labels()).toEqual(english));
+    } finally {
+      flushSync(() => root.unmount());
+      await i18n.changeLanguage(previousLanguage);
+    }
   });
 
   it("requests task-grouped artifact stacks by default", async () => {

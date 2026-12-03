@@ -1163,6 +1163,46 @@ describe("AppDetail", () => {
     expect(button.disabled).toBe(false);
   });
 
+  it("localizes connector permissions while keeping the English name and access payloads intact", async () => {
+    const { i18n } = await import("@/i18n");
+    const previous = i18n.language;
+    const customName = "OpenAI · Review";
+    getConnectionMock.mockResolvedValue(connection({
+      name: customName, connectionPurpose: "ai", transport: "runtime_auth", healthStatus: "ok",
+      config: { ai: { provider: "openai", method: "api_key" } }, createdByUserId: null,
+    }));
+    listConnectionGrantsMock.mockResolvedValue({
+      connection: { id: "conn-1" }, grants: [organizationGrant({ members: [{ subjectType: "user", subjectId: "user-2" }] })],
+      capabilities: fullCapabilities(), currentUserId: "user-1", members: [{ userId: "user-2", name: "Demo member" }],
+    });
+    replaceConnectionGrantMembersMock.mockResolvedValue(organizationGrant({ members: [] }));
+    const radio = (label: string) => Array.from(container.querySelectorAll<HTMLButtonElement>('[role="radio"]')).find(el => el.textContent?.includes(label))!;
+    try {
+      await i18n.changeLanguage("en");
+      await renderAppDetail();
+      expect(radio("Humans I pick")).toBeDefined();
+      await act(async () => { await i18n.changeLanguage("zh-CN"); });
+      await flushReact();
+      expect(container.querySelector("h1")?.textContent).toBe(customName);
+      expect(container.textContent).toContain("已连接");
+      expect(radio("我选择的成员").textContent).toContain("仅所选组织成员可使用此连接。");
+      expect(radio("组织中的所有成员").textContent).toContain("组织中的任何成员都能使用此连接。");
+      expect(radio("我选择的智能体").textContent).toContain("仅所选智能体可使用此连接。");
+      expect(radio("所有智能体").textContent).toContain("组织中的所有智能体都能使用此连接。");
+      await act(() => radio("组织中的所有成员").click());
+      await flushReact();
+      expect(replaceConnectionGrantMembersMock).toHaveBeenCalledWith("conn-1", "grant-org", []);
+      await act(() => radio("所有智能体").click());
+      await flushReact();
+      expect(putConnectionInstallsMock).toHaveBeenCalledWith("conn-1", [{ targetType: "company", targetId: "company-1" }]);
+      await act(async () => { await i18n.changeLanguage("en"); });
+      expect(radio("Any agent")).toBeDefined();
+      expect(container.querySelector("h1")?.textContent).toBe(customName);
+    } finally {
+      await act(async () => { await i18n.changeLanguage(previous); });
+    }
+  });
+
   it("saves AI agent access through installs and keeps the response during refresh", async () => {
     getConnectionMock.mockResolvedValue(connection({ connectionPurpose: "ai", transport: "runtime_auth", config: { provider: "openai", method: "api_key" } }));
     const client = await renderAppDetail();

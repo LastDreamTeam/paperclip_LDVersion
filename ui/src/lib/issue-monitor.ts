@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { i18n } from "@/i18n";
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
 import { PROVIDER_QUOTA_MONITOR_SERVICE_NAME } from "@paperclipai/shared";
 
 const SECOND_MS = 1_000;
@@ -74,27 +76,27 @@ function toTimestamp(value: MonitorDate): number {
 
 function formatDuration(durationMs: number): string {
   if (durationMs < MINUTE_MS) {
-    return `${Math.max(1, Math.ceil(durationMs / SECOND_MS))}s`;
+    return translateUiLiteral("{{value1}}s", [String(Math.max(1, Math.ceil(durationMs / SECOND_MS)))]);
   }
   if (durationMs < HOUR_MS) {
-    return `${Math.floor(durationMs / MINUTE_MS)}m`;
+    return translateUiLiteral("{{value1}}m", [String(Math.floor(durationMs / MINUTE_MS))]);
   }
   if (durationMs < DAY_MS) {
     const hours = Math.floor(durationMs / HOUR_MS);
     const minutes = Math.floor((durationMs % HOUR_MS) / MINUTE_MS);
-    return minutes > 0 ? `${hours}h ${minutes}m` : `${hours}h`;
+    return minutes > 0 ? translateUiLiteral("{{value1}}h {{value2}}m", [String(hours), String(minutes)]) : translateUiLiteral("{{value1}}h", [String(hours)]);
   }
 
   const days = Math.floor(durationMs / DAY_MS);
   const hours = Math.floor((durationMs % DAY_MS) / HOUR_MS);
-  return hours > 0 ? `${days}d ${hours}h` : `${days}d`;
+  return hours > 0 ? translateUiLiteral("{{value1}}d {{value2}}h", [String(days), String(hours)]) : translateUiLiteral("{{value1}}d", [String(days)]);
 }
 
 export function formatMonitorEta(nextCheckAt: MonitorDate, now: MonitorDate = new Date()): string {
   const deltaMs = toTimestamp(nextCheckAt) - toTimestamp(now);
-  if (deltaMs > 0) return `in ${formatDuration(deltaMs)}`;
-  if (deltaMs > -DUE_NOW_GRACE_MS) return "due now";
-  return `overdue by ${formatDuration(Math.abs(deltaMs))}`;
+  if (deltaMs > 0) return translateUiLiteral("in {{value1}}", [formatDuration(deltaMs)]);
+  if (deltaMs > -DUE_NOW_GRACE_MS) return translateUiLiteral("due now");
+  return translateUiLiteral("overdue by {{value1}}", [formatDuration(Math.abs(deltaMs))]);
 }
 
 export function formatMonitorEtaLabel(nextCheckAt: MonitorDate, now: MonitorDate = new Date()): string {
@@ -132,10 +134,11 @@ export function formatMonitorAbsolute(
 ): string {
   const target = new Date(toTimestamp(nextCheckAt));
   const reference = new Date(toTimestamp(now));
-  const targetYmd = zonedYmd(target, options.locale, options.timeZone);
-  const referenceYmd = zonedYmd(reference, options.locale, options.timeZone);
+  const locale = options.locale ?? (i18n.resolvedLanguage || "en-US");
+  const targetYmd = zonedYmd(target, locale, options.timeZone);
+  const referenceYmd = zonedYmd(reference, locale, options.timeZone);
 
-  const time = new Intl.DateTimeFormat(options.locale, {
+  const time = new Intl.DateTimeFormat(locale, {
     hour: "numeric",
     minute: "2-digit",
     timeZone: options.timeZone,
@@ -145,20 +148,22 @@ export function formatMonitorAbsolute(
     targetYmd.year === referenceYmd.year &&
     targetYmd.month === referenceYmd.month &&
     targetYmd.day === referenceYmd.day;
-  if (isToday) return `Today, ${time}`;
+  if (isToday) return translateUiLiteral("Today, {{value1}}", [time]);
 
-  const weekday = new Intl.DateTimeFormat(options.locale, {
+  const weekday = new Intl.DateTimeFormat(locale, {
     weekday: "short",
     timeZone: options.timeZone,
   }).format(target);
-  const date = new Intl.DateTimeFormat(options.locale, {
+  const date = new Intl.DateTimeFormat(locale, {
     month: "short",
     day: "numeric",
     year: targetYmd.year === referenceYmd.year ? undefined : "numeric",
     timeZone: options.timeZone,
   }).format(target);
 
-  return `${weekday} ${date}, ${time}`;
+  return new Intl.DateTimeFormat(locale).resolvedOptions().locale.startsWith("zh")
+    ? `${date}（${weekday}）${time}`
+    : `${weekday} ${date}, ${time}`;
 }
 
 export function formatMonitorAbsoluteFull(
@@ -166,14 +171,15 @@ export function formatMonitorAbsoluteFull(
   options: MonitorDateTimeFormatOptions = {},
 ): string {
   const date = new Date(toTimestamp(nextCheckAt));
-  const datePart = new Intl.DateTimeFormat(options.locale, {
+  const locale = options.locale ?? (i18n.resolvedLanguage || "en-US");
+  const datePart = new Intl.DateTimeFormat(locale, {
     weekday: "long",
     year: "numeric",
     month: "long",
     day: "numeric",
     timeZone: options.timeZone,
   }).format(date);
-  const timePart = new Intl.DateTimeFormat(options.locale, {
+  const timePart = new Intl.DateTimeFormat(locale, {
     hour: "numeric",
     minute: "2-digit",
     second: "2-digit",
@@ -272,9 +278,7 @@ export function useMonitorCountdown(nextCheckAt: MonitorDate | null | undefined)
 export function formatMonitorOffset(nextCheckAt: MonitorDate): string {
   const now = new Date(Date.now());
   const deltaMs = toTimestamp(nextCheckAt) - now.getTime();
-  if (Math.round(Math.abs(deltaMs) / MINUTE_MS) === 0) return "now";
-  const eta = formatMonitorEta(nextCheckAt, now);
-  if (eta === "due now") return "now";
-  if (eta.startsWith("overdue by ")) return `${eta.slice("overdue by ".length)} ago`;
-  return eta;
+  if (Math.round(Math.abs(deltaMs) / MINUTE_MS) === 0 || (deltaMs <= 0 && deltaMs > -DUE_NOW_GRACE_MS)) return translateUiLiteral("now");
+  if (deltaMs < 0) return translateUiLiteral("{{value1}} ago", [formatDuration(-deltaMs)]);
+  return formatMonitorEta(nextCheckAt, now);
 }

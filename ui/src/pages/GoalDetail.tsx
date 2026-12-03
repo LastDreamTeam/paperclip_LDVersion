@@ -1,3 +1,4 @@
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
 import { companyProjectsQuery } from "@/lib/company-projects-query";
 import { useEffect } from "react";
 import { useParams } from "@/lib/router";
@@ -147,7 +148,7 @@ export function GoalDetail() {
       <div className="space-y-3">
         <div className="flex items-center gap-2">
           <span className="text-xs uppercase text-muted-foreground">
-            {goal.level}
+            {translateUiLiteral(goal.level)}
           </span>
           <StatusBadge status={goal.status} />
           <div className="ml-auto">

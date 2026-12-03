@@ -1,3 +1,4 @@
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
 import { companyProjectsQuery } from "@/lib/company-projects-query";
 import { isLockedIssueStub } from "@/components/LockedIssueChip";
 import { IssuePullRequestLinks } from "../IssuePullRequestLinks";
@@ -56,6 +57,7 @@ import {
   canCheckIssueMonitorNow,
   formatMonitorAbsolute,
   formatMonitorAbsoluteFull,
+  deriveMonitorState,
   formatMonitorEta,
   formatMonitorEtaLabel,
   formatMonitorOffset,
@@ -1348,24 +1350,24 @@ export function IssueProperties({
   const monitorPaused = areAutomaticMonitorChecksPaused(issue);
   const canCheckMonitorNow = canCheckIssueMonitorNow(issue, monitorServiceName);
   const monitorNow = useMonitorCountdown(monitorPaused ? null : monitorNextCheckAt);
-  const monitorRelative = monitorNextCheckAt ? formatMonitorEta(monitorNextCheckAt, monitorNow) : null;
-  const monitorIsDueNow = monitorRelative === "due now";
-  const monitorIsOverdue = Boolean(monitorRelative?.startsWith("overdue by "));
+  const monitorTiming = monitorNextCheckAt ? deriveMonitorState({ monitorNextCheckAt }, monitorNow).state : null;
+  const monitorIsDueNow = monitorTiming === "due-now";
+  const monitorIsOverdue = monitorTiming === "overdue";
   const monitorPrimary = monitorNextCheckAt
-    ? monitorPaused ? "Automatic checks paused" : formatMonitorEtaLabel(monitorNextCheckAt, monitorNow)
+    ? monitorPaused ? translateUiLiteral("Automatic checks paused") : formatMonitorEtaLabel(monitorNextCheckAt, monitorNow)
     : monitorState?.status === "cleared"
-      ? "Cleared"
-      : "None";
+      ? translateUiLiteral("Cleared")
+      : translateUiLiteral("None");
   const monitorSecondary = monitorNextCheckAt
     ? monitorPaused
-      ? canCheckMonitorNow ? "Check now to request a manual check" : "Resume this task to continue checking"
+      ? canCheckMonitorNow ? translateUiLiteral("Check now to request a manual check") : translateUiLiteral("Resume this task to continue checking")
       : monitorIsDueNow
-      ? "checking momentarily…"
-      : `${formatMonitorAbsolute(monitorNextCheckAt, {}, monitorNow)}${monitorIsOverdue ? " · fires on next tick" : monitorAttemptCount > 0 ? ` · Attempt ${monitorAttemptCount}` : ""}`
+      ? translateUiLiteral("checking momentarily…")
+      : [formatMonitorAbsolute(monitorNextCheckAt, {}, monitorNow), monitorIsOverdue ? translateUiLiteral("fires on next tick") : monitorAttemptCount > 0 ? translateUiLiteral("Attempt {{value1}}", [String(monitorAttemptCount)]) : null].filter(Boolean).join(" · ")
     : monitorState?.status === "cleared"
       ? [
-          monitorLastTriggeredAt ? `last checked ${timeAgo(monitorLastTriggeredAt)}` : null,
-          monitorAttemptCount > 0 ? `after attempt ${monitorAttemptCount}` : null,
+          monitorLastTriggeredAt ? translateUiLiteral("last checked {{value1}}", [timeAgo(monitorLastTriggeredAt)]) : null,
+          monitorAttemptCount > 0 ? translateUiLiteral("after attempt {{value1}}", [String(monitorAttemptCount)]) : null,
         ].filter(Boolean).join(" · ")
       : null;
   const monitorTrigger = (
@@ -1402,7 +1404,7 @@ export function IssueProperties({
             <div>
               <div className="text-xs text-muted-foreground">Next check</div>
               <div className="text-sm">{formatMonitorAbsoluteFull(monitorNextCheckAt)}</div>
-              <div className="text-xs text-muted-foreground">{monitorPaused ? "Automatic checks paused" : monitorRelative}</div>
+              <div className="text-xs text-muted-foreground">{monitorPaused ? translateUiLiteral("Automatic checks paused") : formatMonitorEta(monitorNextCheckAt, monitorNow)}</div>
             </div>
             <div>
               <div className="text-xs text-muted-foreground">Watching</div>

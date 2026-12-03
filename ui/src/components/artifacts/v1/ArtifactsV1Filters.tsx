@@ -1,5 +1,6 @@
 import type { ArtifactGroupBy, ArtifactKindFilter } from "@/api/artifacts";
 import { TabFilters, type TabBarItem } from "@/components/TabBar";
+import { translateUiLiteral, useUiLiteralLocale } from "@/i18n/LegacyLiteralLocalizer";
 
 /**
  * The Artifacts page's one row of views (mock node 2129:133457): Tasks —
@@ -8,7 +9,7 @@ import { TabFilters, type TabBarItem } from "@/components/TabBar";
  */
 export type ArtifactsV1View = "tasks" | Exclude<ArtifactKindFilter, never>;
 
-export const ARTIFACTS_V1_VIEWS: TabBarItem<ArtifactsV1View>[] = [
+export const ARTIFACTS_V1_VIEWS = [
   { value: "tasks", label: "Tasks" },
   { value: "all", label: "All files" },
   { value: "image", label: "Images" },
@@ -16,11 +17,13 @@ export const ARTIFACTS_V1_VIEWS: TabBarItem<ArtifactsV1View>[] = [
   { value: "document", label: "Documents" },
   { value: "text", label: "Text" },
   { value: "file", label: "Files" },
-];
+] satisfies TabBarItem<ArtifactsV1View>[];
 
 /** Any grouping reads as the Tasks view; flat views are named by their kind. */
 export const artifactsV1View = (groupBy: ArtifactGroupBy, kind: ArtifactKindFilter): ArtifactsV1View => (groupBy !== "none" ? "tasks" : kind);
 
 export function ArtifactsV1Filters({ view, onViewChange }: { view: ArtifactsV1View; onViewChange: (view: ArtifactsV1View) => void }) {
-  return <TabFilters items={ARTIFACTS_V1_VIEWS} value={view} onValueChange={onViewChange} size="standard" label="Show artifacts by task or by type" />;
+  useUiLiteralLocale();
+  const items = ARTIFACTS_V1_VIEWS.map(item => ({ ...item, label: translateUiLiteral(item.label) }));
+  return <TabFilters items={items} value={view} onValueChange={onViewChange} size="standard" label={translateUiLiteral("Show artifacts by task or by type")} />;
 }

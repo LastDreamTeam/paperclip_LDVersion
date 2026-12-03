@@ -19,12 +19,21 @@ its Chinese translation to `legacy-zh-CN.json`. Put deliberate terminology
 corrections in `legacy-zh-CN.overrides.json`; overrides win over generated or
 bulk-imported legacy entries.
 
-The build transform (`ui/vite-static-i18n.ts`) only wraps JSX text, the
-translatable JSX attributes, literals rendered directly in JSX expressions, and
-user-feedback calls, including the title and body of a toast. Data objects and
-parameter defaults can also carry identifiers used for routing and API requests.
-Translate their display labels at the rendering site using `t()` or
-`translateUiLiteral()`. The audit reports these object properties separately.
+The build transform covers JSX text, display props and their component defaults,
+feedback messages, and literal option metadata. For a source-defined option or
+label dictionary, it records which fields carry product copy. A display read
+resolves the current language from that original object. API callbacks, filters
+and serialization continue to see its original values. Names, task content,
+paths, model IDs and arbitrary server diagnostics may coincide with a UI label.
+Keep those values opaque. For metadata from a shared package or labels that are
+destructured before rendering, translate the known display field explicitly.
+
+The agent, board and general display catalogs are `agent-display.zh-CN.json`,
+`board-display.zh-CN.json` and `display-copy.zh-CN.json`. Preserve established
+technical names such as Runtime, Harness, Codex and MCP, and leave commands,
+environment-variable names and filenames intact. Translate the surrounding
+instructions and human-facing labels. Test the actual component in both languages,
+including a user-defined name that happens to match an English option.
 
 Before committing, run from the repository root:
 
@@ -36,4 +45,6 @@ pnpm --filter @paperclipai/ui build
 
 `--check` scans production TypeScript/TSX files, fails on uncovered phrases that
 the build transform or an explicit `translateUiLiteral()` call renders, and
-verifies that dynamic placeholders are preserved exactly.
+verifies that dynamic placeholders are preserved exactly. Its count describes
+source phrases. Check production routes for copy supplied by shared definitions,
+server status codes or component props as well.

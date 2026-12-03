@@ -1,3 +1,4 @@
+import { translateUiLiteral, useUiLiteralLocale } from "@/i18n/LegacyLiteralLocalizer";
 import { useQuery } from "@tanstack/react-query";
 import { agentsApi } from "../api/agents";
 import { queryKeys } from "../lib/queryKeys";
@@ -20,6 +21,54 @@ const failedPhases = {
   pausing: "Agent pause failed", resuming: "Agent resume failed",
   terminating: "Agent termination failed", cleaning_up: "Agent cleanup failed",
 };
+
+// These are the fixed messages produced by the lifecycle worker. Keep messages from
+// other versions and adapters verbatim, including any user-provided details.
+const failureReasons = new Set([
+  "Set the responsible user before selecting this agent's AI connection.",
+  "Connect an AI account and choose the responsible user's personal default for this provider.",
+  "The selected AI connection is unavailable. Choose an available connection in Configuration.",
+  "Choose an AI connection compatible with this agent's harness and model in Configuration.",
+  "Reconnect or validate the selected AI account in Configuration.",
+  "The credential is not shared with the responsible user. Ask its owner for access or choose an authorized connection.",
+  "The execution test did not pass. Open Configuration and run the agent test to inspect the failed checks.",
+  "This agent's environment requires a managed AI connection and an isolated Runner home. Check both in Configuration, then retry.",
+  "Authentication failed. Check the agent's AI connection or sign in to its execution tool, then retry.",
+  "The selected model is unavailable. Choose a model supported by the agent's AI connection in Configuration, then retry.",
+  "The execution command was not found. Check the command and its installation in the agent's environment, then retry.",
+  "The working directory is unavailable. Check the working directory in Configuration, then retry.",
+  "The execution test timed out. Paperclip will retry automatically. If this continues, run the agent test in Configuration.",
+  "The execution test did not return the expected response. Run the agent test in Configuration to inspect the failed checks.",
+  "The remote Runner is being updated to match this Paperclip version. Paperclip will check again automatically.",
+  "The test environment is unavailable. Check the agent's environment in Configuration. Paperclip will retry automatically.",
+  "A required plugin is unavailable. Check the plugin's status in Settings. Paperclip will retry automatically.",
+  "A required plugin returned an invalid result. Check the plugin's status in Settings. Paperclip will retry automatically.",
+  "Paperclip could not complete this step. It will retry automatically. If this continues, contact your instance administrator.",
+]);
+const failurePhases = [
+  "Agent preparation", "Execution configuration check", "Stopping agent execution",
+  "Starting agent resources", "Agent resource cleanup", "Agent setup",
+];
+const failureStages = ["required plugin step", "finding required plugins", "saving progress"];
+const pausedVerification = "Automatic verification is paused. Update Configuration or choose Retry now.";
+
+function lifecycleErrorDisplay(message: string) {
+  const separator = " failed. ";
+  const split = message.indexOf(separator);
+  if (split < 0) return message;
+  const [phase, stage, ...extra] = message.slice(0, split).split(": ");
+  const detail = message.slice(split + separator.length);
+  const paused = detail.endsWith(` ${pausedVerification}`);
+  const reason = paused ? detail.slice(0, -(pausedVerification.length + 1)) : detail;
+  if (!failurePhases.includes(phase) || extra.length || (stage !== undefined && !failureStages.includes(stage)) || !failureReasons.has(reason)) {
+    return message;
+  }
+
+  const step = stage === undefined ? translateUiLiteral(phase)
+    : translateUiLiteral(`{{value1}}: ${stage}`, [translateUiLiteral(phase)]);
+  const failure = translateUiLiteral("{{value1}} failed. {{value2}}", [step, translateUiLiteral(reason)]);
+  return paused ? translateUiLiteral(`{{value1}} ${pausedVerification}`, [failure]) : failure;
+}
 
 function pendingPhase(state?: AgentLifecycleState) {
   return state && state in phases ? phases[state as keyof typeof phases] : undefined;
@@ -47,6 +96,7 @@ export function AgentLifecycleStatus({ agent, onRetry, retryPending, refreshErro
   retryPending: boolean;
   refreshError?: boolean;
 }) {
+  useUiLiteralLocale();
   const phase = pendingPhase(agent.lifecycleState);
   if (!phase && !refreshError) return null;
   return <div role="status" aria-live="polite" className="space-y-2 text-sm">
@@ -54,18 +104,18 @@ export function AgentLifecycleStatus({ agent, onRetry, retryPending, refreshErro
     {phase && <div className="flex flex-wrap items-center gap-2">
       <Badge variant={agent.lifecycleError ? "destructive" : "secondary"}>
         {!agent.lifecycleError && <Loader2 aria-hidden="true" className="mr-1 size-3 animate-spin motion-reduce:animate-none" />}
-        {agent.lifecycleError ? failedPhases[agent.lifecycleState as keyof typeof failedPhases] : phase[0]}
+        {translateUiLiteral(agent.lifecycleError ? failedPhases[agent.lifecycleState as keyof typeof failedPhases] : phase[0])}
       </Badge>
-      {!agent.lifecycleError && <span className="text-muted-foreground">{phase[1]}</span>}
+      {!agent.lifecycleError && <span className="text-muted-foreground">{translateUiLiteral(phase[1])}</span>}
     </div>}
     {phase && agent.lifecycleError && <div className="flex flex-wrap items-center gap-2 text-destructive">
-      <span>{agent.lifecycleError}</span>
+      <span>{lifecycleErrorDisplay(agent.lifecycleError)}</span>
       <Button variant="outline" size="sm" disabled={retryPending} onClick={onRetry}>
-        {retryPending ? "Retrying…" : "Retry now"}
+        {translateUiLiteral(retryPending ? "Retrying…" : "Retry now")}
       </Button>
     </div>}
-    {phase && agent.lifecycleError && <p className="text-muted-foreground">{agent.lifecycleState === "verifying" || agent.lifecycleState === "resuming"
+    {phase && agent.lifecycleError && <p className="text-muted-foreground">{translateUiLiteral(agent.lifecycleState === "verifying" || agent.lifecycleState === "resuming"
       ? "Retry now checks the saved configuration again immediately."
-      : "Paperclip retries automatically; Retry now checks again immediately."}</p>}
+      : "Paperclip retries automatically; Retry now checks again immediately.")}</p>}
   </div>;
 }

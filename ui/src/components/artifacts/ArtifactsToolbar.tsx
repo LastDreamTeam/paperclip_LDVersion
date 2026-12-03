@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { ToolbarSearch } from "@/components/ToolbarSearch";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
+import { translateUiLiteral, useUiLiteralLocale } from "@/i18n/LegacyLiteralLocalizer";
 
 export const ARTIFACT_KIND_FILTERS: { value: ArtifactKindFilter; label: string }[] = [
   { value: "all", label: "All" },
@@ -23,12 +24,14 @@ export const ARTIFACT_GROUP_OPTIONS: { value: ArtifactGroupBy; label: string }[]
 ];
 
 export function artifactGroupByLabel(value: ArtifactGroupBy): string {
-  return ARTIFACT_GROUP_OPTIONS.find((option) => option.value === value)?.label ?? "None";
+  return translateUiLiteral(ARTIFACT_GROUP_OPTIONS.find((option) => option.value === value)?.label ?? "None");
 }
 
 /** Canonical collection filters; compact standalone, standard in the toolbar. */
 export function ArtifactKindFilters({ kind, onKindChange, size = "compact" }: { kind: ArtifactKindFilter; onKindChange: (value: ArtifactKindFilter) => void; size?: TabSize }) {
-  return <TabFilters items={ARTIFACT_KIND_FILTERS} value={kind} onValueChange={onKindChange} size={size} label="Filter artifacts by type" />;
+  useUiLiteralLocale();
+  const items = ARTIFACT_KIND_FILTERS.map(item => ({ ...item, label: translateUiLiteral(item.label) }));
+  return <TabFilters items={items} value={kind} onValueChange={onKindChange} size={size} label={translateUiLiteral("Filter artifacts by type")} />;
 }
 
 export interface ArtifactsToolbarProps {
@@ -44,6 +47,7 @@ export interface ArtifactsToolbarProps {
 
 /** Shared shipped Artifacts controls. Canonical proposal: Components / Toolbars / Artifacts. */
 export function ArtifactsToolbar({ query: draftQuery, onQueryChange: setDraftQuery, groupBy, onGroupByChange: selectGroupBy, kind, onKindChange: selectKind, filters }: ArtifactsToolbarProps) {
+  useUiLiteralLocale();
   const grouping = groupBy !== "none";
   return (
     <div data-canonical-toolbar="artifacts" role="toolbar" aria-label="Artifacts controls" className="flex flex-col items-start gap-4">
@@ -76,7 +80,7 @@ export function ArtifactsToolbar({ query: draftQuery, onQueryChange: setDraftQue
                 onSelect={() => selectGroupBy(option.value)}
                 className="justify-between"
               >
-                {option.label}
+                {translateUiLiteral(option.label)}
                 {groupBy === option.value ? <Check className="h-3.5 w-3.5" /> : null}
               </DropdownMenuItem>
             ))}

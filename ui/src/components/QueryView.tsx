@@ -27,6 +27,7 @@
 import { useCallback, type ReactNode } from "react";
 import { AlertTriangle, RefreshCcw } from "lucide-react";
 import { classifyError, describeError, isTransientError, type ErrorKind } from "@/api/errors";
+import { translateUiLiteral, useUiLiteralLocale } from "@/i18n/LegacyLiteralLocalizer";
 import { PageSkeleton } from "@/components/PageSkeleton";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -138,8 +139,9 @@ const NOT_RETRYABLE: ReadonlySet<ErrorKind> = new Set(["auth", "forbidden", "not
  * from `describeError` and a Retry button. Never renders a raw error code.
  */
 export function QueryErrorState({ error, size = "panel", action, onRetry, retrying = false, className }: QueryErrorStateProps) {
+  useUiLiteralLocale();
   const kind = classifyError(error);
-  const { title, body } = describeError(error, { action });
+  const { title, body } = describeError(error, { action, translate: translateUiLiteral });
   const retryButton = onRetry && !NOT_RETRYABLE.has(kind) ? (
     <Button
       type="button"
