@@ -26,9 +26,10 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { queryKeys } from "@/lib/queryKeys";
 import { cn, formatDateTime, relativeTime } from "@/lib/utils";
+import { translateUiLiteral, useUiLiteralLocale } from "@/i18n/LegacyLiteralLocalizer";
 
 const SUMMARIZER_KEY = "summarizer";
-const TERMINAL_ISSUE_STATUSES = new Set(["done", "cancelled"]);
+const TERMINAL_ISSUE_STATUSES = new Set(["done", "cancelled", "blocked"]);
 const LATEST_REVISION_SELECT_VALUE = "__latest__";
 const MAX_REVISION_OPTIONS = 30;
 
@@ -44,6 +45,18 @@ export interface SummarySlotCardProps {
 
 function issueLabel(issue: SummarySlotIssueRef) {
   return issue.identifier ? `${issue.identifier}: ${issue.title}` : issue.title;
+}
+
+/** Translate server-owned diagnostics while preserving opaque task labels and provider error codes. */
+function generationFailureMessage(reason: string | null | undefined): string {
+  if (!reason) return translateUiLiteral("The generation task ended before writing a summary.");
+  const issue = /^Summary generation task (.+) (is blocked before writing a summary\. Open the task for details\.|was cancelled before writing a summary\.|finished without writing a summary\.)$/s.exec(reason);
+  if (issue) return translateUiLiteral(`Summary generation task {{value1}} ${issue[2]}`, [issue[1]!]);
+  const run = /^Summary generation run (failed|timed out|cancelled|interrupted)( \([a-z0-9_]+\))? before writing a summary\. Open the generation task for details\.$/.exec(reason);
+  if (run) return translateUiLiteral(`Summary generation run ${run[1]}{{value1}} before writing a summary. Open the generation task for details.`, [run[2] ?? ""]);
+  const wake = /^The summary generation wake was (skipped|cancelled|failed) before execution\. Open the generation task for details\.$/.exec(reason);
+  if (wake) return translateUiLiteral(`The summary generation wake was ${wake[1]} before execution. Open the generation task for details.`);
+  return translateUiLiteral(reason);
 }
 
 function revisionLabel(revision: SummarySlotRevision) {
@@ -125,6 +138,56 @@ function useGenerationStatus(generatingIssueId: string | null): LiveGenerationSt
   return generatingIssueId ? status : null;
 }
 
+/** Keep progress and draft subscriptions mounted only for an active generation. */
+function GeneratingSummary({ companyId, generatingIssue }: { companyId: SummarySlotCardProps["companyId"]; generatingIssue: SummarySlotIssueRef }) {
+  const liveStatusLine = resolveGenerationStatusLine(useGenerationStatus(generatingIssue.id));
+  const draftStream = useSummaryDraftStream(companyId, generatingIssue);
+  const generationStatusLine = draftStream.statusLine ?? liveStatusLine;
+  return (
+    <div className="flex items-start gap-3 text-sm">
+      <Loader2 className="mt-0.5 h-4 w-4 shrink-0 animate-spin text-muted-foreground" />
+      <div className="min-w-0 space-y-1">
+        <p className="font-medium text-foreground">Generating summary</p>
+        {generationStatusLine ? (
+          <p
+            className="animate-pulse truncate text-muted-foreground"
+            aria-live="polite"
+            data-testid="summary-generation-status-line"
+            title={generationStatusLine}
+          >
+            {generationStatusLine}
+          </p>
+        ) : null}
+        {draftStream.draft ? (
+          <div
+            className="mt-2 rounded-md border border-border bg-muted/20 p-3"
+            data-testid="summary-generation-draft"
+            aria-live="polite"
+          >
+            <MarkdownBody className="text-sm leading-7 text-foreground">
+              {draftStream.draft}
+            </MarkdownBody>
+            {!draftStream.draftClosed ? (
+              <span
+                className="mt-1 inline-block h-4 w-px animate-pulse bg-foreground align-text-bottom"
+                aria-hidden="true"
+                data-testid="summary-generation-caret"
+              />
+            ) : null}
+          </div>
+        ) : null}
+        <p className="text-muted-foreground">
+          Summarizer is working in{" "}
+          <Link className="underline" to={`/issues/${generatingIssue.identifier ?? generatingIssue.id}`}>
+            {issueLabel(generatingIssue)}
+          </Link>
+          .
+        </p>
+      </div>
+    </div>
+  );
+}
+
 function setupState(state: BuiltInAgentState | undefined) {
   if (!state) return null;
   return state.status === "not_provisioned"
@@ -143,6 +206,7 @@ export function SummarySlotCard({
   description,
   className,
 }: SummarySlotCardProps) {
+  useUiLiteralLocale();
   const queryClient = useQueryClient();
   const [selectedRevisionId, setSelectedRevisionId] = useState<string | null>(null);
   const [configureOpen, setConfigureOpen] = useState(false);
@@ -180,13 +244,18 @@ export function SummarySlotCard({
     queryKey: slotQueryKey,
     queryFn: () => summarySlotsApi.get(selector!),
     enabled: Boolean(selector && summariesEnabled),
-    refetchInterval: (query) => query.state.data?.slot?.status === "generating" ? 3_000 : false,
+    refetchInterval: (query) => {
+      const data = query.state.data;
+      return data?.slot?.status === "generating" && data.generatingIssue && !TERMINAL_ISSUE_STATUSES.has(data.generatingIssue.status)
+        ? 3_000 : false;
+    },
   });
   const slotView = useQueryView(slotQuery);
   const slotReady = slotView.kind === "ready" || slotView.kind === "stale";
 
   const revisionsQuery = useQuery({
-    queryKey: revisionsQueryKey,
+    // A polled document may advance before the live invalidation is delivered.
+    queryKey: [...revisionsQueryKey, slotQuery.data?.document?.latestRevisionId],
     queryFn: () => summarySlotsApi.revisions(selector!),
     enabled: Boolean(selector && summariesEnabled && slotQuery.data?.document),
   });
@@ -194,16 +263,12 @@ export function SummarySlotCard({
   const generateMutation = useMutation({
     mutationFn: () => summarySlotsApi.generate(selector!),
     onMutate: () => setActionError(null),
-    onSuccess: async () => {
-      setSelectedRevisionId(null);
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: slotQueryKey }),
-        queryClient.invalidateQueries({ queryKey: revisionsQueryKey }),
-      ]);
-    },
+    onSuccess: () => setSelectedRevisionId(null),
     onError: (error) => {
       setActionError(error instanceof Error ? error.message : "Summary generation could not be started.");
     },
+    // Dispatch may fail after the generation task and its failure were already saved.
+    onSettled: () => queryClient.invalidateQueries({ queryKey: slotQueryKey }),
   });
 
   const resumeSummarizer = useMutation({
@@ -236,16 +301,21 @@ export function SummarySlotCard({
     .slice(0, MAX_REVISION_OPTIONS - (latestDocument ? 1 : 0));
   const revisionSelectValue = historicalRevision?.id ?? LATEST_REVISION_SELECT_VALUE;
   const latestSelectLabel = latestDocument ? latestRevisionOptionLabel(latestDocument, latestRevision) : "Latest";
+  const displayedRevision = historicalRevision ?? latestRevision;
+  const writtenAt = displayedRevision?.createdAt ?? slotQuery.data?.slot?.lastGeneratedAt ?? latestDocument?.updatedAt;
+  const authorId = displayedRevision ? displayedRevision.createdByAgentId : latestDocument?.updatedByAgentId ?? slotQuery.data?.slot?.lastGeneratedByAgentId;
+  const builtInAuthor = authorId && summarizerState?.agent?.id === authorId ? summarizerState.agent.name : null;
+  const author = useQuery({
+    queryKey: queryKeys.agents.detail(authorId ?? "__none__"),
+    queryFn: () => agentsApi.get(authorId!, companyId!),
+    enabled: Boolean(authorId && companyId && !builtInAuthor),
+    retry: false,
+  });
   const generatingIssue = slotQuery.data?.generatingIssue ?? null;
-  const liveStatusLine = resolveGenerationStatusLine(useGenerationStatus(generatingIssue?.id ?? null));
-  const draftStream = useSummaryDraftStream(companyId, generatingIssue);
-  // The token-streamed STATUS line is more responsive than the server-derived
-  // progress snippet; prefer it and fall back to the Phase 1 status line.
-  const generationStatusLine = draftStream.statusLine ?? liveStatusLine;
   const isGenerating = slotQuery.data?.slot?.status === "generating"
     && generatingIssue
     && !TERMINAL_ISSUE_STATUSES.has(generatingIssue.status);
-  const generationFailed = slotQuery.data?.slot?.status === "failed";
+  const generationFailed = slotQuery.data?.slot?.status === "failed" || (slotQuery.data?.slot?.status === "generating" && !isGenerating);
   const canGenerateFirstSummary = summarizerState?.status === "ready";
 
   if (experimentalQuery.isLoading || !summariesEnabled) return null;
@@ -383,52 +453,17 @@ export function SummarySlotCard({
             </Button>
           }
         >
-          {slotQuery.data?.slot?.failureReason ?? "The generation task ended before writing a summary."}
+          <p>{generationFailureMessage(slotQuery.data?.slot?.failureReason)}</p>
+          {generatingIssue ? (
+            <Link className="underline" to={`/issues/${generatingIssue.identifier ?? generatingIssue.id}`}>
+              {issueLabel(generatingIssue)}
+            </Link>
+          ) : null}
         </InlineBanner>
       ) : null}
 
       {slotReady && isGenerating && generatingIssue ? (
-        <div className="flex items-start gap-3 text-sm">
-          <Loader2 className="mt-0.5 h-4 w-4 shrink-0 animate-spin text-muted-foreground" />
-          <div className="min-w-0 space-y-1">
-            <p className="font-medium text-foreground">Generating summary</p>
-            {generationStatusLine ? (
-              <p
-                className="animate-pulse truncate text-muted-foreground"
-                aria-live="polite"
-                data-testid="summary-generation-status-line"
-                title={generationStatusLine}
-              >
-                {generationStatusLine}
-              </p>
-            ) : null}
-            {draftStream.draft ? (
-              <div
-                className="mt-2 rounded-md border border-border bg-muted/20 p-3"
-                data-testid="summary-generation-draft"
-                aria-live="polite"
-              >
-                <MarkdownBody className="text-sm leading-7 text-foreground">
-                  {draftStream.draft}
-                </MarkdownBody>
-                {!draftStream.draftClosed ? (
-                  <span
-                    className="mt-1 inline-block h-4 w-px animate-pulse bg-foreground align-text-bottom"
-                    aria-hidden="true"
-                    data-testid="summary-generation-caret"
-                  />
-                ) : null}
-              </div>
-            ) : null}
-            <p className="text-muted-foreground">
-              Summarizer is working in{" "}
-              <Link className="underline" to={`/issues/${generatingIssue.identifier ?? generatingIssue.id}`}>
-                {issueLabel(generatingIssue)}
-              </Link>
-              .
-            </p>
-          </div>
-        </div>
+        <GeneratingSummary companyId={companyId} generatingIssue={generatingIssue} />
       ) : null}
 
       {slotReady && !latestDocument && !isGenerating && !generationFailed && canGenerateFirstSummary ? (
@@ -456,8 +491,13 @@ export function SummarySlotCard({
           </MarkdownBody>
 
           <div className="flex flex-col gap-3 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
-            <span title={formatDateTime(historicalRevision?.createdAt ?? latestRevision?.createdAt ?? latestDocument.updatedAt)}>
-              Updated {relativeTime(historicalRevision?.createdAt ?? latestRevision?.createdAt ?? latestDocument.updatedAt)}
+            <span className="flex flex-wrap items-center gap-x-2">
+              {writtenAt ? <span title={formatDateTime(writtenAt)}>Updated {relativeTime(writtenAt)}</span> : null}
+              {authorId ? <span>{translateUiLiteral("Written by")}{" "}
+                <Link className="underline" to={`/agents/${authorId}/overview`}>
+                  {builtInAuthor || author.data?.name || authorId}
+                </Link>
+              </span> : null}
             </span>
 
             {revisions.length > 1 ? (

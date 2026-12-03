@@ -67,6 +67,7 @@ type ResolvedSelector = SummarySlotScopeSelector & {
 };
 
 type SummarySlotRow = typeof summarySlots.$inferSelect;
+type DbTransaction = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
 function mapSlot(row: SummarySlotRow): SummarySlot {
   return {
@@ -193,19 +194,19 @@ export function summarySlotService(db: Db) {
     }
   }
 
+  /** Scope both reads and write locks to the same logical slot, including null overview scopes. */
+  function slotCondition(sel: ResolvedSelector) {
+    return and(
+      eq(summarySlots.companyId, sel.companyId),
+      eq(summarySlots.scopeKind, sel.scopeKind),
+      eq(summarySlots.slotKey, sel.slotKey),
+      sel.scopeId === null ? isNull(summarySlots.scopeId) : eq(summarySlots.scopeId, sel.scopeId),
+    );
+  }
+
+  /** Load the current persisted slot before projecting task recovery state. */
   function findSlotRow(sel: ResolvedSelector) {
-    return db
-      .select()
-      .from(summarySlots)
-      .where(
-        and(
-          eq(summarySlots.companyId, sel.companyId),
-          eq(summarySlots.scopeKind, sel.scopeKind),
-          eq(summarySlots.slotKey, sel.slotKey),
-          sel.scopeId === null ? isNull(summarySlots.scopeId) : eq(summarySlots.scopeId, sel.scopeId),
-        ),
-      )
-      .then((rows) => rows[0] ?? null);
+    return db.select().from(summarySlots).where(slotCondition(sel)).then((rows) => rows[0] ?? null);
   }
 
   async function loadDocument(companyId: string, documentId: string | null) {
@@ -240,28 +241,36 @@ export function summarySlotService(db: Db) {
     };
   }
 
-  function isIssueActive(row: typeof issues.$inferSelect | null): boolean {
+  /** A generation may only dispatch or write while its linked task accepts work. */
+  function isIssueActive(row: Pick<typeof issues.$inferSelect, "status"> | null): boolean {
     return !!row && !TERMINAL_ISSUE_STATUSES.has(row.status as IssueStatus);
   }
 
+  /** Resolve persisted task, run and wake evidence for an unfinished generation. */
   async function projectGenerationState(
     slot: SummarySlotRow,
     issue: typeof issues.$inferSelect | null,
   ): Promise<SummarySlotRow> {
-    if (slot.status !== "generating") return slot;
+    if (slot.status === "idle" || (slot.status === "failed" && !slot.generatingIssueId)) return slot;
     const issueFailure = issue
       ? summaryGenerationIssueFailureReason(issue)
       : "Summary generation task is no longer available.";
     if (issueFailure) return { ...slot, status: "failed", failureReason: issueFailure };
-    if (!issue?.assigneeAgentId) return slot;
+    if (!issue?.assigneeAgentId) {
+      return { ...slot, status: "failed", failureReason: "The summary generation task has no assigned agent. Retry generation." };
+    }
 
+    // Older runs sometimes only have the checkout link on the issue. Prefer an explicit run target.
+    const runIssueId = sql`coalesce(${heartbeatRuns.nativeIssueId}::text, ${heartbeatRuns.issueId}::text, ${heartbeatRuns.contextSnapshot}->>'issueId',
+      case when ${heartbeatRuns.id} in (${issue.checkoutRunId}::uuid, ${issue.executionRunId}::uuid) then ${issue.id}::text end)`;
     const run = await db
       .select({ status: heartbeatRuns.status, errorCode: heartbeatRuns.errorCode })
       .from(heartbeatRuns)
       .where(and(
         eq(heartbeatRuns.companyId, slot.companyId),
         eq(heartbeatRuns.agentId, issue.assigneeAgentId),
-        sql`coalesce(${heartbeatRuns.nativeIssueId}::text, ${heartbeatRuns.issueId}::text, ${heartbeatRuns.contextSnapshot}->>'issueId') = ${issue.id}`,
+        sql`${runIssueId} = ${issue.id}`,
+        slot.status === "failed" ? gte(heartbeatRuns.createdAt, slot.updatedAt) : undefined,
       ))
       .orderBy(
         sql`case when ${heartbeatRuns.status} in ('queued', 'running', 'scheduled_retry') then 0 else 1 end`,
@@ -270,21 +279,40 @@ export function summarySlotService(db: Db) {
       )
       .limit(1)
       .then((rows) => rows[0]);
-    if (!run || !["failed", "timed_out", "cancelled", "interrupted"].includes(run.status)) return slot;
+    // A reopened issue alone is insufficient: require work dispatched since the recorded failure.
+    const active = { ...slot, status: "generating" as const, failureReason: null };
+    if (run && ["queued", "running", "scheduled_retry"].includes(run.status)) return active;
 
-    const pendingWake = await db
-      .select({ id: agentWakeupRequests.id })
+    // A pending continuation can still write. A refused assignment can finish before any run exists.
+    const wake = await db
+      .select({ status: agentWakeupRequests.status, reason: agentWakeupRequests.reason })
       .from(agentWakeupRequests)
       .where(and(
         eq(agentWakeupRequests.companyId, slot.companyId),
         eq(agentWakeupRequests.agentId, issue.assigneeAgentId),
         sql`${agentWakeupRequests.payload}->>'issueId' = ${issue.id}`,
-        inArray(agentWakeupRequests.status, ["queued", "deferred_issue_execution", "claimed"]),
+        inArray(agentWakeupRequests.status, ["queued", "deferred_issue_execution", "claimed", "skipped", "cancelled", "failed"]),
         isNull(agentWakeupRequests.runId),
+        slot.status === "failed" ? gte(agentWakeupRequests.requestedAt, slot.updatedAt) : undefined,
       ))
+      .orderBy(
+        sql`case when ${agentWakeupRequests.status} in ('queued', 'deferred_issue_execution', 'claimed') then 0 else 1 end`,
+        desc(agentWakeupRequests.requestedAt),
+        desc(agentWakeupRequests.id),
+      )
       .limit(1)
       .then((rows) => rows[0]);
-    if (pendingWake) return slot;
+    if (wake && ["queued", "deferred_issue_execution", "claimed"].includes(wake.status)) return active;
+    if (!run) {
+      if (!wake) return slot;
+      const reason = wake.reason === "heartbeat.wakeOnDemand.disabled"
+        ? "The Summarizer has on-demand wakeups disabled. Enable on-demand wakeups and retry generation."
+        : `The summary generation wake was ${wake.status} before execution. Open the generation task for details.`;
+      return { ...slot, status: "failed", failureReason: reason };
+    }
+    if (run.status === "succeeded") {
+      return { ...slot, status: "failed", failureReason: "The Summarizer finished its run without saving a summary revision. Open the generation task for details." };
+    }
 
     const code = run.errorCode && /^[a-z0-9_]{1,96}$/.test(run.errorCode) ? ` (${run.errorCode})` : "";
     return {
@@ -334,11 +362,14 @@ export function summarySlotService(db: Db) {
     return { slot: mapSlot(slotRow), revisions: revisions.map(mapRevision) };
   }
 
-  async function upsertSlot(
+  /** Publish a generation only while the slot still matches the caller's observed generation. */
+  async function claimGeneration(
     sel: ResolvedSelector,
-    patch: Partial<typeof summarySlots.$inferInsert>,
-  ): Promise<SummarySlotRow> {
+    existing: SummarySlotRow | null,
+    issueId: string,
+  ): Promise<SummarySlotRow | null> {
     const now = new Date();
+    const patch = { status: "generating" as const, failureReason: null, generatingIssueId: issueId };
     const [slot] = await db
       .insert(summarySlots)
       .values({
@@ -346,7 +377,6 @@ export function summarySlotService(db: Db) {
         scopeKind: sel.scopeKind,
         scopeId: sel.scopeId,
         slotKey: sel.slotKey,
-        status: "idle",
         createdAt: now,
         updatedAt: now,
         ...patch,
@@ -359,9 +389,16 @@ export function summarySlotService(db: Db) {
           summarySlots.slotKey,
         ],
         set: { ...patch, updatedAt: now },
+        // A delayed duplicate must never put an already-written or superseded slot back into generating.
+        setWhere: existing ? and(
+          eq(summarySlots.id, existing.id),
+          eq(summarySlots.status, existing.status),
+          existing.generatingIssueId ? eq(summarySlots.generatingIssueId, existing.generatingIssueId) : isNull(summarySlots.generatingIssueId),
+          sql`date_trunc('milliseconds', ${summarySlots.updatedAt}) = ${existing.updatedAt.toISOString()}::timestamptz`,
+        ) : sql`false`,
       })
       .returning();
-    return slot;
+    return slot ?? null;
   }
 
   async function resolveGenerationTargetProject(sel: ResolvedSelector): Promise<{
@@ -477,10 +514,12 @@ export function summarySlotService(db: Db) {
     ].join("\n");
   }
 
+  /** Build the issue's writeback instructions, with a durable link to the attempt it supersedes. */
   function generationIssueDescription(
     sel: ResolvedSelector,
     scopeSnapshot: string,
     generationIssueId: string | null = null,
+    previousIssue: SummarySlotIssueRef | null = null,
   ): string {
     const target = sel.scopeId ? `\`${sel.scopeId}\`` : "the workspaces overview";
     const summarySlotPath = `/api/companies/${encodeURIComponent(sel.companyId)}/summary-slots/${encodeURIComponent(sel.scopeKind)}/${encodeURIComponent(sel.slotKey)}`;
@@ -489,6 +528,7 @@ export function summarySlotService(db: Db) {
     const pathParams = { companyId: sel.companyId, scopeKind: sel.scopeKind, slotKey: sel.slotKey };
     return [
       `Generate the ${scopeLabel(sel.scopeKind)} summary for ${target}.`,
+      ...(previousIssue ? [`Retry of [${previousIssue.identifier ?? "previous summary task"}](/issues/${previousIssue.id}).`] : []),
       "",
       "Call `/summarize-status`. Its API quick reference has the full request shapes; use these resolved routes for this generation:",
       "",
@@ -541,6 +581,7 @@ export function summarySlotService(db: Db) {
     return `Summarize ${scopeLabel(sel.scopeKind)} on ${timestamp}`;
   }
 
+  /** Create or reuse the generation task and let exactly one caller queue its assignment. */
   async function generate(
     input: SummarySlotSelectorInput,
     actor: SummaryGenerateActor,
@@ -559,13 +600,13 @@ export function summarySlotService(db: Db) {
 
     // Dedupe: if a generation is already active, return the in-flight state.
     const existing = await findSlotRow(sel);
-    if (existing && existing.status === "generating" && existing.generatingIssueId) {
-      const active = await loadIssueRef(sel.companyId, existing.generatingIssueId);
-      const projected = await projectGenerationState(existing, active.row);
-      if (isIssueActive(active.row) && projected.status === "generating") {
+    const previous = existing?.generatingIssueId ? await loadIssueRef(sel.companyId, existing.generatingIssueId) : null;
+    if (existing && previous?.ref) {
+      const projected = await projectGenerationState(existing, previous.row);
+      if (isIssueActive(previous.row) && projected.status === "generating") {
         return {
-          slot: mapSlot(existing),
-          generatingIssue: active.ref!,
+          slot: mapSlot(projected),
+          generatingIssue: previous.ref,
           alreadyGenerating: true,
         };
       }
@@ -575,13 +616,12 @@ export function summarySlotService(db: Db) {
     const scopeSnapshot = await buildScopeSnapshot(sel, existing?.lastGeneratedAt ?? null);
     const createdAt = new Date();
     const generationVersion = existing?.generatingIssueId ?? existing?.updatedAt.toISOString() ?? "initial";
-    let issueDeduplicated = false;
     const created = await issuesSvc.create(sel.companyId, {
       projectId,
       projectWorkspaceId,
       executionWorkspaceId,
       title: generationIssueTitle(sel, createdAt),
-      description: generationIssueDescription(sel, scopeSnapshot),
+      description: generationIssueDescription(sel, scopeSnapshot, null, previous?.ref),
       status: "todo",
       priority: "medium",
       assigneeAgentId: summarizerAgentId,
@@ -595,24 +635,26 @@ export function summarySlotService(db: Db) {
         sel.slotKey,
         generationVersion,
       ].join(":"),
-      onDeduplicated: (reason) => {
-        issueDeduplicated = reason === "idempotency_key";
-      },
     });
     const generationIssue = (
       await issuesSvc.update(created.id, {
-        description: generationIssueDescription(sel, scopeSnapshot, created.id),
+        description: generationIssueDescription(sel, scopeSnapshot, created.id, previous?.ref),
       })
     ) ?? created;
 
-    const slotRow = await upsertSlot(sel, {
-      status: "generating",
-      failureReason: null,
-      generatingIssueId: generationIssue.id,
-    });
+    const claimed = await claimGeneration(sel, existing, generationIssue.id);
+    if (!claimed) {
+      const current = await getSlot(sel);
+      if (!current.slot) throw conflict("Summary generation changed. Refresh the slot and retry.");
+      if (current.generatingIssue) return { slot: current.slot, generatingIssue: current.generatingIssue, alreadyGenerating: true };
+      // The concurrent winner already finished; keep its document and skip a second wake.
+      const completed = await loadIssueRef(sel.companyId, generationIssue.id);
+      if (!completed.ref) throw conflict("Summary generation task is no longer available");
+      return { slot: current.slot, generatingIssue: completed.ref, alreadyGenerating: true };
+    }
 
     return {
-      slot: mapSlot(slotRow),
+      slot: mapSlot(claimed),
       generatingIssue: {
         id: generationIssue.id,
         identifier: generationIssue.identifier ?? null,
@@ -620,41 +662,32 @@ export function summarySlotService(db: Db) {
         status: generationIssue.status as IssueStatus,
         assigneeAgentId: generationIssue.assigneeAgentId ?? null,
       },
-      alreadyGenerating: issueDeduplicated,
+      alreadyGenerating: false,
     };
   }
 
-  async function assertSummarizerWriter(
+  /** Lock the task, run and slot before deciding whether to commit or replay its revision. */
+  async function lockWritableSlot(
+    tx: DbTransaction,
     sel: ResolvedSelector,
-    slotRow: SummarySlotRow | null,
-    input: { generationIssueId?: string | null },
+    generationIssueId: string | null | undefined,
     actor: SummaryWriteActor,
-  ): Promise<void> {
-    if (!actor.agentId) {
-      throw forbidden("Only the Summarizer built-in agent may write summaries");
+  ): Promise<SummarySlotRow> {
+    if (!generationIssueId || !actor.agentId || !actor.runId) {
+      throw forbidden("Summary writes must identify the agent, run and generation task");
     }
-    const agent = await agents.getById(actor.agentId);
-    if (!agent || agent.companyId !== sel.companyId) {
-      throw forbidden("Only the Summarizer built-in agent may write summaries");
+    // Issue finalization takes its issue lock before the slot lock. Following the same order
+    // serializes blocking a task with writes that still claim its old checkout.
+    const [issue] = await tx.select({
+      assigneeAgentId: issues.assigneeAgentId, description: issues.description, status: issues.status,
+      checkoutRunId: issues.checkoutRunId, executionRunId: issues.executionRunId,
+    }).from(issues).where(and(
+      eq(issues.id, generationIssueId), eq(issues.companyId, sel.companyId),
+    )).for("share");
+    if (!issue || issue.assigneeAgentId !== actor.agentId) {
+      throw forbidden("Generation task is not assigned to this agent");
     }
-    const marker = readBuiltInAgentMarker(agent.metadata);
-    if (marker?.key !== SUMMARIZER_BUILT_IN_KEY) {
-      throw forbidden("Only the Summarizer built-in agent may write summaries");
-    }
-
-    // The write must originate from the linked, in-flight generation task.
-    const generationIssueId = input.generationIssueId ?? null;
-    if (!generationIssueId) {
-      throw forbidden("Summary writes must identify the active generation task");
-    }
-    if (!slotRow?.generatingIssueId || slotRow.generatingIssueId !== generationIssueId) {
-      throw forbidden("Summary write does not match the active generation task");
-    }
-    const issueRef = await loadIssueRef(sel.companyId, generationIssueId);
-    if (!issueRef.row) {
-      throw forbidden("Linked generation task not found");
-    }
-    const payloadMatch = issueRef.row.description?.match(/```json\n([\s\S]*?)\n```/);
+    const payloadMatch = issue.description?.match(/```json\n([\s\S]*?)\n```/);
     let payload: Record<string, unknown> | null = null;
     try {
       payload = payloadMatch ? (JSON.parse(payloadMatch[1]) as Record<string, unknown>) : null;
@@ -669,17 +702,32 @@ export function summarySlotService(db: Db) {
     ) {
       throw forbidden("Generation task does not target this summary slot");
     }
-    if (issueRef.row.assigneeAgentId !== actor.agentId) {
-      throw forbidden("Generation task is not assigned to this agent");
+    const [run] = await tx.select({
+      status: heartbeatRuns.status,
+      createdAt: heartbeatRuns.createdAt,
+      boundIssueId: sql<string | null>`coalesce(${heartbeatRuns.nativeIssueId}::text, ${heartbeatRuns.issueId}::text, ${heartbeatRuns.contextSnapshot}->>'issueId')`,
+    }).from(heartbeatRuns).where(and(
+      eq(heartbeatRuns.id, actor.runId), eq(heartbeatRuns.companyId, sel.companyId), eq(heartbeatRuns.agentId, actor.agentId),
+    )).for("share");
+    const [slot] = await tx.select().from(summarySlots).where(slotCondition(sel)).for("update");
+    if (!slot) throw forbidden("Summary write does not match an existing generation task");
+    const replay = slot.status === "idle" && !slot.generatingIssueId && !!slot.documentId;
+    if (!replay && slot.generatingIssueId !== generationIssueId) {
+      throw forbidden("Summary write does not match the active generation task");
     }
-    const runId = actor.runId ?? null;
-    const runMatches =
-      !!runId && (issueRef.row.checkoutRunId === runId || issueRef.row.executionRunId === runId);
-    if (!runMatches) {
+    const ownsCheckout = issue.checkoutRunId === actor.runId || issue.executionRunId === actor.runId;
+    if (!run || (run.boundIssueId && run.boundIssueId !== generationIssueId) ||
+      (!ownsCheckout && !(replay && run.boundIssueId === generationIssueId))) {
       throw forbidden("Summary write must run from the linked generation task");
     }
+    if (!replay && (!isIssueActive(issue) || run.status !== "running" ||
+      (slot.status === "failed" && run.createdAt < slot.updatedAt))) {
+      throw conflict("Summary generation stopped before this write. Retry generation.");
+    }
+    return slot;
   }
 
+  /** Commit exactly one revision for a live generation, or acknowledge its already-committed retry. */
   async function write(
     input: SummarySlotSelectorInput & {
       markdown: string;
@@ -693,39 +741,50 @@ export function summarySlotService(db: Db) {
   ): Promise<WriteSummarySlotResponse> {
     const sel = resolveSelector(input);
     await assertTargetVisible(sel);
-    const slotRow = await findSlotRow(sel);
-    await assertSummarizerWriter(sel, slotRow, input, actor);
+    const agent = actor.agentId ? await agents.getById(actor.agentId) : null;
+    if (!agent || agent.companyId !== sel.companyId || readBuiltInAgentMarker(agent.metadata)?.key !== SUMMARIZER_BUILT_IN_KEY) {
+      throw forbidden("Only the Summarizer built-in agent may write summaries");
+    }
 
-    const now = new Date();
     const result = await db.transaction(async (tx) => {
-      const currentSlot = slotRow
-        ? await tx
-            .select()
-            .from(summarySlots)
-            .where(eq(summarySlots.id, slotRow.id))
-            .then((rows) => rows[0] ?? null)
-        : null;
-      if (!currentSlot || currentSlot.generatingIssueId !== input.generationIssueId) {
-        throw conflict("Summary generation was superseded by a newer task");
-      }
+      const currentSlot = await lockWritableSlot(tx, sel, input.generationIssueId, actor);
+      const now = new Date();
 
       let documentRow: typeof documents.$inferSelect;
       let revisionRow: typeof documentRevisions.$inferSelect;
 
-      const existingDocument = currentSlot?.documentId
+      const existingDocument = currentSlot.documentId
         ? await tx
             .select()
             .from(documents)
             .where(and(eq(documents.id, currentSlot.documentId), eq(documents.companyId, sel.companyId)))
+            .for("update")
             .then((rows) => rows[0] ?? null)
         : null;
 
-      if (existingDocument) {
-        if (input.baseRevisionId && input.baseRevisionId !== existingDocument.latestRevisionId) {
-          throw conflict("Summary was updated by someone else", {
-            currentRevisionId: existingDocument.latestRevisionId,
-          });
+      // Replays may arrive after the model lost the callback receipt or released the checkout.
+      // Only the exact writer, run, document, and committed payload can recover the acknowledgement.
+      if (!currentSlot.generatingIssueId) {
+        const [revision] = existingDocument?.latestRevisionId ? await tx.select().from(documentRevisions).where(and(
+          eq(documentRevisions.id, existingDocument.latestRevisionId),
+          eq(documentRevisions.companyId, sel.companyId),
+          eq(documentRevisions.documentId, existingDocument.id),
+        )) : [];
+        if (currentSlot.status === "idle" && existingDocument && revision && revision.createdByRunId === actor.runId &&
+          revision.createdByAgentId === actor.agentId && revision.body === input.markdown &&
+          revision.title === (input.title ?? null) && revision.changeSummary === (input.changeSummary ?? null) &&
+          currentSlot.lastModel === (input.model ?? null)) {
+          return { slot: currentSlot, document: existingDocument, revision };
         }
+        throw conflict("Summary generation has already finished");
+      }
+      // Null means the caller observed an empty slot, including for older clients that omit the field.
+      if ((input.baseRevisionId ?? null) !== (existingDocument?.latestRevisionId ?? null)) {
+        throw conflict("Summary was updated by someone else", {
+          currentRevisionId: existingDocument?.latestRevisionId ?? null,
+        });
+      }
+      if (existingDocument) {
         const nextRevisionNumber = existingDocument.latestRevisionNumber + 1;
         [revisionRow] = await tx
           .insert(documentRevisions)

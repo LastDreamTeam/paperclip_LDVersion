@@ -2112,6 +2112,14 @@ export function builtInAgentService(db: Db) {
       if (company.requireBoardApprovalForNewAgents) {
         const result = await provision(companyId, definition.key);
         if (result.approval) pendingApprovals += 1;
+        // Provision only inspects an approved hire in these companies. Install
+        // an available stock skill revision so the next run gets its new pin.
+        const agent = result.state.agent;
+        if (agent && agent.status !== "pending_approval" && result.state.resources.some(
+          (resource) => resource.resourceKind === "skill" && resource.stockStatus === "stock_update_available",
+        )) {
+          await materializeSkill(agent, definition, "reconcile");
+        }
       } else {
         await ensure(companyId, definition.key);
       }

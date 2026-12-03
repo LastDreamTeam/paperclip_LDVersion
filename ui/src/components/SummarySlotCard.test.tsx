@@ -15,6 +15,8 @@ import type {
 } from "@paperclipai/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SummarySlotCard } from "./SummarySlotCard";
+import { i18n } from "@/i18n";
+import { formatDateTime } from "@/lib/utils";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -32,7 +34,9 @@ const mockSummarySlotsApi = vi.hoisted(() => ({
   generate: vi.fn(),
 }));
 const mockBuiltInAgentsApi = vi.hoisted(() => ({ list: vi.fn() }));
-const mockAgentsApi = vi.hoisted(() => ({ resume: vi.fn() }));
+const mockAgentsApi = vi.hoisted(() => ({ resume: vi.fn(), get: vi.fn() }));
+const mockDraft = vi.hoisted(() => vi.fn(() => ({ statusLine: null, draft: null, draftClosed: false })));
+vi.mock("@/components/useSummaryDraftStream", () => ({ useSummaryDraftStream: mockDraft }));
 
 vi.mock("@/api/instanceSettings", () => ({ instanceSettingsApi: mockInstanceSettingsApi }));
 vi.mock("@/api/summarySlots", () => ({ summarySlotsApi: mockSummarySlotsApi }));
@@ -228,6 +232,7 @@ describe("SummarySlotCard", () => {
   let container: HTMLDivElement;
 
   beforeEach(() => {
+    mockAgentsApi.get.mockImplementation(async (id: string) => ({ id, name: id === "agent-summarizer" ? "Summarizer" : "Earlier writer" }));
     container = document.createElement("div");
     document.body.appendChild(container);
     mockInstanceSettingsApi.getExperimental.mockResolvedValue({
@@ -460,6 +465,61 @@ describe("SummarySlotCard", () => {
     expect(container.querySelector('[data-testid="markdown-body"]')?.parentElement?.className).not.toContain("border");
   });
 
+  it("reads back a failed dispatch, links its task and localizes the reason without losing its code", async () => {
+    const language = i18n.language;
+    try {
+      await i18n.changeLanguage("zh-CN");
+      let response: GetSummarySlotResponse = { slot: null, document: null, generatingIssue: null };
+      mockSummarySlotsApi.get.mockImplementation(async () => response);
+      mockSummarySlotsApi.generate.mockImplementationOnce(async () => {
+        response = {
+          slot: slot({ status: "failed", generatingIssueId: "issue-1", failureReason: "Summary generation run failed (provider_connection_failed) before writing a summary. Open the generation task for details." }),
+          document: null,
+          generatingIssue: issue({ status: "blocked" }),
+        };
+        throw new Error("Dispatch failed");
+      });
+      root = renderCard(container);
+      await flushQueries();
+      const generate = container.querySelector<HTMLButtonElement>("button");
+      expect(generate).not.toBeNull();
+      await act(async () => { generate!.click(); });
+      await flushQueries();
+      expect(container.textContent).toContain("摘要运行失败 (provider_connection_failed)");
+      expect(container.querySelector('a[href="/issues/PAP-14000"]')).not.toBeNull();
+      expect(mockDraft).not.toHaveBeenCalled();
+    } finally {
+      await i18n.changeLanguage(language);
+    }
+  });
+
+  it("updates the revision author and time when polling completes a refresh without a live event", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    try {
+      const older = revision({ id: "rev-1", createdByAgentId: "previous-agent" });
+      const newer = revision({ id: "rev-2", revisionNumber: 2, body: "New saved summary", createdAt: "2026-07-15T03:15:00Z" });
+      let settled = false;
+      mockSummarySlotsApi.get.mockImplementation(async () => ({
+        slot: slot({ status: settled ? "idle" : "generating", documentId: "doc-1", generatingIssueId: settled ? null : "issue-1" }),
+        document: summaryDocument({ latestRevisionId: settled ? newer.id : older.id, latestRevisionNumber: settled ? 2 : 1, body: settled ? newer.body : older.body }),
+        generatingIssue: settled ? null : issue({ status: "in_progress" }),
+      }));
+      mockSummarySlotsApi.revisions.mockImplementation(async () => ({ slot: null, revisions: settled ? [newer, older] : [older] }));
+      root = renderCard(container);
+      await flushQueries();
+      expect(container.querySelector('a[href="/agents/previous-agent/overview"]')?.textContent).toBe("Earlier writer");
+      settled = true;
+      await act(async () => { await vi.advanceTimersByTimeAsync(3_000); });
+      await flushQueries();
+      expect(container.textContent).toContain("New saved summary");
+      expect(container.querySelector('a[href="/agents/agent-summarizer/overview"]')?.textContent).toBe("Summarizer");
+      expect([...container.querySelectorAll("[title]")].some(el => el.getAttribute("title") === formatDateTime(newer.createdAt))).toBe(true);
+      expect(container.querySelector('a[href="/agents/previous-agent/overview"]')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("switches to a historical revision from a dated dropdown", async () => {
     // Local, not UTC: the dropdown renders these dates in the machine's
     // timezone, so `2026-07-14T17:10:00.000Z` is the 15th at UTC+9 and the
@@ -576,6 +636,8 @@ describe("SummarySlotCard", () => {
 
     expect(container.textContent).toContain("Summary generation failed");
     expect(container.textContent).toContain("PAP-14000 finished without writing a summary");
+    expect(container.querySelector('a[href="/issues/PAP-14000"]')).not.toBeNull();
+    expect(mockDraft).not.toHaveBeenCalled();
     expect(container.querySelector('[role="note"]')?.className).toContain("text-red-700");
     const retryButton = [...container.querySelectorAll<HTMLButtonElement>("button")].find(
       (button) => button.textContent === "Retry",

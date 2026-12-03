@@ -29,7 +29,7 @@ import {
   routines,
   routineTriggers,
 } from "@paperclipai/db";
-import { readPaperclipSkillSyncPreference } from "@paperclipai/adapter-utils/server-utils";
+import { readPaperclipSkillSyncPreference, writePaperclipSkillSyncPreference } from "@paperclipai/adapter-utils/server-utils";
 import {
   getEmbeddedPostgresTestSupport,
   startEmbeddedPostgresTestDatabase,
@@ -38,6 +38,7 @@ import { agentInstructionRevisionService } from "../services/agent-instruction-r
 import { agentInstructionsService } from "../services/agent-instructions.ts";
 import { agentService } from "../services/agents.ts";
 import { approvalService } from "../services/approvals.ts";
+import { companySkillService } from "../services/company-skills.js";
 import {
   builtInAgentService as createBuiltInAgentService,
   deriveBuiltInAgentStatus,
@@ -1477,29 +1478,40 @@ describeEmbeddedPostgres("built-in agents", () => {
     });
   });
 
-  it.each([false, true])("reconciles Summarizer stock skills while preserving configuration and custom documents (modified=%s)", async (modified) => {
+  it.each([
+    { requireApproval: false, modified: false },
+    { requireApproval: true, modified: false },
+    { requireApproval: true, modified: true },
+  ])("reconciles versioned Summarizer skills at startup (board approvals=$requireApproval, customized=$modified)", async ({ requireApproval, modified }) => {
     const companyId = await seedCompany({ requireApproval: false });
     const service = builtInAgentService(db);
     const created = await service.ensure(companyId, "summarizer");
     await writeInstructionEntry(created.agent!, "AGENTS.md", "# Operator summary instructions\nKeep this document.\n");
+    const definition = listBuiltInAgentDefinitions().find((item) => item.key === "summarizer")!;
+    const skillResource = created.resources.find((item) => item.resourceKind === "skill")!;
+    const [packagePath, stockMarkdown] = Object.entries(definition.bundle!.skill.files)[0]!;
+    const frontmatter = stockMarkdown.slice(0, stockMarkdown.indexOf("\n# Summarize status"));
+    const oldMarkdown = frontmatter + "\n# Previous stock procedure\n";
+    const currentMarkdown = modified ? oldMarkdown + "Operator addition.\n" : oldMarkdown;
+    const skills = companySkillService(db);
+    const [imported] = await skills.importPackageFiles(companyId,
+      { [packagePath]: currentMarkdown }, { onConflict: "replace" });
+    const installedSkill = imported!.skill;
+    expect(installedSkill.id).toBe(skillResource.resourceId);
+    expect(installedSkill.currentVersionId).toBeTruthy();
     const savedConfig = {
-      ...created.agent!.adapterConfig,
+      ...writePaperclipSkillSyncPreference(created.agent!.adapterConfig, [{ key: installedSkill.key, versionId: installedSkill.currentVersionId }]),
       model: "selected-model",
       engine: "cli",
       extraArgs: ["--skip-git-repo-check"],
       env: { SUMMARY_LANGUAGE: { type: "plain", value: "en" } },
     };
     await db.update(agents).set({ adapterType: "codex_local", adapterConfig: savedConfig }).where(eq(agents.id, created.agentId!));
-    const definition = listBuiltInAgentDefinitions().find((item) => item.key === "summarizer")!;
-    const skillResource = created.resources.find((item) => item.resourceKind === "skill")!;
-    const packagePath = Object.keys(definition.bundle!.skill.files)[0]!;
-    const oldMarkdown = "---\nname: summarize-status\n---\n\n# Previous stock procedure\n";
-    const currentMarkdown = modified ? oldMarkdown + "Operator addition.\n" : oldMarkdown;
-    await db.update(companySkills).set({ markdown: currentMarkdown }).where(eq(companySkills.id, skillResource.resourceId!));
     await db.update(builtInManagedResources).set({ stockHash: stockHash({ [packagePath]: oldMarkdown }), stockVersion: "2026-08-02" })
       .where(and(eq(builtInManagedResources.companyId, companyId), eq(builtInManagedResources.resourceKind, "skill")));
-
-    const reconciled = await service.ensure(companyId, "summarizer");
+    await db.update(companies).set({ requireBoardApprovalForNewAgents: requireApproval }).where(eq(companies.id, companyId));
+    await expect(reconcileBuiltInAgentsOnStartup(db)).resolves.toMatchObject({ pendingApprovals: 0, companyFailures: 0 });
+    const reconciled = await service.get(companyId, "summarizer");
     expect(reconciled.agentId).toBe(created.agentId);
     expect(reconciled.agent).toMatchObject({ adapterType: "codex_local", adapterConfig: {
       model: savedConfig.model, engine: savedConfig.engine, extraArgs: savedConfig.extraArgs, env: savedConfig.env,
@@ -1508,12 +1520,12 @@ describeEmbeddedPostgres("built-in agents", () => {
     expect(reconciled.resources.find((item) => item.resourceKind === "skill")).toMatchObject({
       stockStatus: modified ? "operator_modified" : "stock_current",
     });
-    const [skill] = await db.select().from(companySkills).where(eq(companySkills.id, skillResource.resourceId!));
-    if (modified) expect(skill!.markdown).toBe(currentMarkdown);
-    else {
-      expect(skill!.markdown).toContain("call_api");
-      expect(skill!.markdown).toContain("generationIssueId");
-    }
+    const pin = readPaperclipSkillSyncPreference(reconciled.agent!.adapterConfig).desiredSkillEntries.find(entry => entry.key === installedSkill.key);
+    expect(pin?.versionId).toBeTruthy();
+    if (modified) expect(pin!.versionId).toBe(installedSkill.currentVersionId);
+    else expect(pin!.versionId).not.toBe(installedSkill.currentVersionId);
+    const pinned = await skills.getVersion(companyId, installedSkill.id, pin!.versionId!);
+    expect(pinned?.fileInventory.find(file => file.path === "SKILL.md")?.content).toBe(modified ? currentMarkdown : stockMarkdown);
   });
 
   it("restores Summarizer instruction drift on reset", async () => {

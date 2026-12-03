@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import { eq } from "drizzle-orm";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { eq, sql } from "drizzle-orm";
 import {
   activityLog,
   agents,
@@ -534,6 +534,42 @@ describeEmbeddedPostgres("summary slot service", () => {
       expect(retry.generatingIssue.id).not.toBe(generated.generatingIssue.id);
     });
 
+    it("fails a completed checkout with no persisted revision and allows exactly one retry", async () => {
+      const companyId = await seedCompany();
+      const projectId = await seedProject(companyId);
+      const agentId = await seedSummarizer(companyId);
+      const svc = summarySlotService(db);
+      const selector = projectSelector(companyId, projectId);
+      const generated = await svc.generate(selector, { userId: "board-user" });
+      const runId = await seedRun(companyId, agentId);
+      await db.update(issues).set({ executionRunId: runId, status: "in_progress" }).where(eq(issues.id, generated.generatingIssue.id));
+      await db.update(heartbeatRuns).set({ status: "succeeded", finishedAt: new Date() }).where(eq(heartbeatRuns.id, runId));
+
+      expect(await svc.getSlot(selector)).toMatchObject({ slot: { status: "failed", failureReason: expect.stringContaining("without saving") }, document: null });
+      const retries = await Promise.all([svc.generate(selector, {}), svc.generate(selector, {})]);
+      expect(retries[0]!.generatingIssue.id).not.toBe(generated.generatingIssue.id);
+      expect(new Set(retries.map(r => r.generatingIssue.id)).size).toBe(1);
+      expect(retries.filter(r => !r.alreadyGenerating)).toHaveLength(1);
+      const [retry] = await db.select().from(issues).where(eq(issues.id, retries[0]!.generatingIssue.id));
+      expect(retry!.description).toContain(`[${generated.generatingIssue.identifier}](/issues/${generated.generatingIssue.id})`);
+    });
+
+    it("reports a refused wake before a run exists and keeps a pending replacement active", async () => {
+      const companyId = await seedCompany();
+      const projectId = await seedProject(companyId);
+      const agentId = await seedSummarizer(companyId);
+      const svc = summarySlotService(db);
+      const selector = projectSelector(companyId, projectId);
+      const generated = await svc.generate(selector, {});
+      const payload = { issueId: generated.generatingIssue.id };
+      await db.insert(agentWakeupRequests).values({
+        companyId, agentId, source: "assignment", status: "skipped", reason: "heartbeat.wakeOnDemand.disabled", payload,
+      });
+      expect((await svc.getSlot(selector)).slot).toMatchObject({ status: "failed", failureReason: expect.stringContaining("on-demand wakeups disabled") });
+      await db.insert(agentWakeupRequests).values({ companyId, agentId, source: "assignment", status: "queued", payload });
+      expect((await svc.getSlot(selector)).slot?.status).toBe("generating");
+    });
+
     it.each(["queued", "running", "scheduled_retry"])("keeps a %s retry active after an earlier failed run", async (status) => {
       const companyId = await seedCompany();
       const projectId = await seedProject(companyId);
@@ -708,17 +744,18 @@ describeEmbeddedPostgres("summary slot service", () => {
       const runId2 = await seedRun(companyId, summarizerAgentId);
       await db.update(issues).set({ checkoutRunId: runId2 }).where(eq(issues.id, second.generatingIssue.id));
 
-      await expect(
-        svc.write(
+      for (const baseRevisionId of [null, undefined, randomUUID()]) {
+        await expect(svc.write(
           {
             ...projectSelector(companyId, projectId),
             markdown: "# Summary v2",
-            baseRevisionId: randomUUID(),
+            baseRevisionId,
             generationIssueId: second.generatingIssue.id,
           },
           { agentId: summarizerAgentId, runId: runId2 },
-        ),
-      ).rejects.toMatchObject({ status: 409 });
+        )).rejects.toMatchObject({ status: 409 });
+      }
+      expect((await svc.getSlot(projectSelector(companyId, projectId))).document?.latestRevisionId).toBe(first.revision.id);
 
       const ok = await svc.write(
         {
@@ -730,6 +767,75 @@ describeEmbeddedPostgres("summary slot service", () => {
         { agentId: summarizerAgentId, runId: runId2 },
       );
       expect(ok.revision.revisionNumber).toBe(2);
+    });
+
+    it("reuses a failed slot's reopened task only after a new wake or run and lets that run write", async () => {
+      const companyId = await seedCompany();
+      const projectId = await seedProject(companyId);
+      const agentId = await seedSummarizer(companyId);
+      const selector = projectSelector(companyId, projectId);
+      const { svc, generationIssueId, runId } = await startGeneration(companyId, projectId, agentId);
+      await db.update(heartbeatRuns).set({ createdAt: new Date(0), issueId: generationIssueId }).where(eq(heartbeatRuns.id, runId));
+      await issueService(db).update(generationIssueId, { status: "blocked" });
+      await issueService(db).update(generationIssueId, { status: "todo" });
+      expect((await svc.getSlot(selector)).slot?.status).toBe("failed");
+
+      const [wake] = await db.insert(agentWakeupRequests).values({
+        companyId, agentId, source: "assignment", status: "queued", payload: { issueId: generationIssueId },
+      }).returning();
+      const resumed = await svc.generate(selector, {});
+      expect(resumed).toMatchObject({ slot: { status: "generating", failureReason: null }, alreadyGenerating: true, generatingIssue: { id: generationIssueId } });
+      const newRunId = await seedRun(companyId, agentId);
+      await db.update(heartbeatRuns).set({ issueId: generationIssueId }).where(eq(heartbeatRuns.id, newRunId));
+      await db.update(agentWakeupRequests).set({ status: "claimed", runId: newRunId }).where(eq(agentWakeupRequests.id, wake!.id));
+      await db.update(issues).set({ checkoutRunId: newRunId, status: "in_progress" }).where(eq(issues.id, generationIssueId));
+      const [clickA, clickB] = await Promise.all([svc.generate(selector, {}), svc.generate(selector, {})]);
+      expect([clickA, clickB].every(r => r.alreadyGenerating && r.generatingIssue.id === generationIssueId)).toBe(true);
+      const result = await svc.write({ ...selector, markdown: "Recovered on the original task.", generationIssueId }, { agentId, runId: newRunId });
+      expect(result).toMatchObject({ slot: { status: "idle" }, revision: { createdByRunId: newRunId, revisionNumber: 1 } });
+    });
+
+    it("waits for an overlapping task update and rejects the stopped callback before touching the old revision", async () => {
+      const companyId = await seedCompany();
+      const projectId = await seedProject(companyId);
+      const agentId = await seedSummarizer(companyId);
+      const selector = projectSelector(companyId, projectId);
+      const { svc, generationIssueId, runId } = await startGeneration(companyId, projectId, agentId);
+      const valid = await svc.write({ ...selector, markdown: "Last valid summary", generationIssueId }, { agentId, runId });
+      const next = await startGeneration(companyId, projectId, agentId);
+      let attempted: Promise<unknown> | undefined;
+      await db.transaction(async tx => {
+        await tx.update(issues).set({ status: "blocked" }).where(eq(issues.id, next.generationIssueId));
+        const [blocker] = await tx.execute<{ pid: number }>(sql`select pg_backend_pid() as pid`);
+        attempted = svc.write({ ...selector, markdown: "Late callback", generationIssueId: next.generationIssueId, baseRevisionId: valid.revision.id },
+          { agentId, runId: next.runId }).then(written => written, error => error);
+        // Wait for the writer's issue lock to be observed rather than relying on a timer race.
+        await vi.waitFor(async () => {
+          const waiting = await db.execute(sql`select 1 from pg_stat_activity where datname = current_database()
+            and ${blocker!.pid}::integer = any(pg_blocking_pids(pid))`);
+          expect(waiting.length).toBeGreaterThan(0);
+        }, { timeout: 5_000 });
+      });
+      await expect(attempted).resolves.toMatchObject({ status: 409 });
+      expect((await svc.getSlot(selector)).document?.latestRevisionId).toBe(valid.revision.id);
+      expect((await svc.listRevisions(selector)).revisions).toHaveLength(1);
+    });
+
+    it("acknowledges concurrent identical writes and a lost receipt after checkout release with one revision", async () => {
+      const companyId = await seedCompany();
+      const projectId = await seedProject(companyId);
+      const agentId = await seedSummarizer(companyId);
+      const { svc, runId, generationIssueId } = await startGeneration(companyId, projectId, agentId);
+      const selector = projectSelector(companyId, projectId);
+      const input = { ...selector, markdown: "The release is ready for review.", generationIssueId, model: "fixture" };
+      const actor = { agentId, runId };
+      const [first, second] = await Promise.all([svc.write(input, actor), svc.write(input, actor)]);
+      expect(second.revision.id).toBe(first.revision.id);
+      await db.update(issues).set({ status: "done", checkoutRunId: null, executionRunId: null }).where(eq(issues.id, generationIssueId));
+      await db.update(heartbeatRuns).set({ issueId: generationIssueId, status: "succeeded" }).where(eq(heartbeatRuns.id, runId));
+      expect((await svc.write(input, actor)).revision.id).toBe(first.revision.id);
+      await expect(svc.write({ ...input, markdown: "Changed after completion" }, actor)).rejects.toMatchObject({ status: 409 });
+      expect((await svc.listRevisions(selector)).revisions).toHaveLength(1);
     });
 
     it("rejects writes from a non-Summarizer agent", async () => {

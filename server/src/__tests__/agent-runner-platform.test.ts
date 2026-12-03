@@ -109,8 +109,40 @@ describe("local runner platform probe", () => {
       expect(module.localAgentRunnerTarget()).toMatchObject({ libc: "unknown" });
       expect(module.localAgentRunnerTarget()).not.toHaveProperty("glibcVersion");
       expect(module.localPaperclipRunnerSupported()).toBe(false);
+      expect(probe.execFile).toHaveBeenCalledTimes(1);
     },
   );
+
+  it.each([
+    ["ld.so (Debian GLIBC 2.36-9+deb12u14) stable release version 2.36.", "2.36"],
+    ["ld.so (GNU libc) stable release version 2.39.", "2.39"],
+    ["musl libc (x86_64)\nVersion 1.2.5", undefined],
+    ["ld.so (other loader) stable release version 2.36.", undefined],
+    ["ld.so (GNU libc) stable release version 2.36.bad.", undefined],
+    ["unrecognized\nld.so (GNU libc) stable release version 2.36.", undefined],
+  ] as const)("measures only an identified GNU loader after getconf times out: %s", async (banner, version) => {
+    probe.execFile.mockImplementationOnce((_command, _args, _options, callback) => {
+      callback(Object.assign(new Error("timeout"), { code: "ETIMEDOUT" }), "", "");
+    }).mockImplementationOnce((_command, _args, _options, callback) => {
+      callback(null, banner + "\nCopyright", "");
+    });
+    const module = await import("../lib/agent-runner-platform.js");
+    expect(module.localAgentRunnerTarget().glibcVersion).toBe(version);
+    expect(module.localAgentRunnerTarget().libc).toBe(version ? "glibc" : "unknown");
+    expect(probe.execFile).toHaveBeenCalledTimes(2);
+    expect(probe.execFile).toHaveBeenLastCalledWith("/lib64/ld-linux-x86-64.so.2", ["--version"], {
+      encoding: "utf8", timeout: 1_000, killSignal: "SIGKILL", maxBuffer: 1_024, env: { LC_ALL: "C" },
+    }, expect.any(Function));
+    expect(process.report.getReport).not.toHaveBeenCalled();
+  });
+
+  it("does not try the x64 loader when getconf fails on arm64", async () => {
+    Object.defineProperty(process, "arch", { ...architecture, value: "arm64" });
+    reply("", new Error("missing getconf"));
+    const module = await import("../lib/agent-runner-platform.js");
+    expect(module.localAgentRunnerTarget()).toMatchObject({ libc: "unknown" });
+    expect(probe.execFile).toHaveBeenCalledTimes(1);
+  });
 
   it.each(["ENOENT", "ETIMEDOUT", "ERR_CHILD_PROCESS_STDIO_MAXBUFFER"])(
     "keeps discovery available and fails closed on %s", async code => {
@@ -118,7 +150,7 @@ describe("local runner platform probe", () => {
       const module = await import("../lib/agent-runner-platform.js");
       expect(module.localAgentRunnerTarget()).toMatchObject({ libc: "unknown" });
       expect(module.localPaperclipRunnerSupported()).toBe(false);
-      expect(probe.execFile).toHaveBeenCalledTimes(1);
+      expect(probe.execFile).toHaveBeenCalledTimes(2);
     },
   );
 
