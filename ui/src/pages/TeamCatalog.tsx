@@ -1925,9 +1925,14 @@ export function StepPreview({
       {plan.issuePlans.length > 0 && (
         <PreviewSection title={`Starter tasks · ${plan.issuePlans.length}`}>
           {plan.issuePlans.map((p) => (
-            <PlanRow key={p.slug} slug={p.slug} action={p.action} plannedName={p.plannedTitle === starterTaskTitles[team.id]
-                ? translateUiLiteral(p.plannedTitle)
-                : p.plannedTitle} reason={p.reason} canRename={false} />
+            <PlanRow
+              key={p.slug}
+              slug={p.slug}
+              action={p.action}
+              plannedName={p.plannedTitle === starterTaskTitles[team.id] ? translateUiLiteral(p.plannedTitle) : p.plannedTitle}
+              reason={p.reason}
+              canRename={false}
+            />
           ))}
         </PreviewSection>
       )}

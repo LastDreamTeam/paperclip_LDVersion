@@ -20,3 +20,15 @@ export function openingQuestionDisplay(interaction: AskUserQuestionsInteraction)
     } : question),
   };
 }
+
+/** Match the shipped greeting while preserving the original author name and any customized text. */
+export function onboardingGreetingDisplay(body: string, authorizationReason?: string | null): string {
+  if (authorizationReason !== "onboarding first-task greeting") return body;
+  const prefix = "Welcome to Paperclip! I'm ";
+  const suffix = ", your first agent teammate. Pick how you'd like to start and I'll take it from there.";
+  if (!body.startsWith(prefix) || !body.endsWith(suffix)) return body;
+  return translateUiLiteral(
+    "Welcome to Paperclip! I'm {{value1}}, your first agent teammate. Pick how you'd like to start and I'll take it from there.",
+    [body.slice(prefix.length, -suffix.length)],
+  );
+}

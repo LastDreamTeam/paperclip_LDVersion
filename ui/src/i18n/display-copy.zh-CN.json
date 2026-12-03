@@ -957,5 +957,6 @@
   "Existing slug matched; skip strategy.": "相同标识已存在，将跳过此项。",
   "Existing slug matched; rename strategy.": "相同标识已存在，将使用新名称。",
   "Recurring task will be imported as a routine.": "此周期性任务将导入为例行任务。",
-  "Each imported agent defaults to its package adapter; override here before install. Deeper per-adapter model config is editable on the agent after install.": "每个智能体默认使用团队包指定的适配器，可以在此更改。安装后，可在智能体设置中调整模型配置。"
+  "Each imported agent defaults to its package adapter; override here before install. Deeper per-adapter model config is editable on the agent after install.": "每个智能体默认使用团队包指定的适配器，可以在此更改。安装后，可在智能体设置中调整模型配置。",
+  "Welcome to Paperclip! I'm {{value1}}, your first agent teammate. Pick how you'd like to start and I'll take it from there.": "欢迎使用 Paperclip！我是 {{value1}}，你的第一位智能体同事。选一种开始方式，接下来交给我。"
 }
