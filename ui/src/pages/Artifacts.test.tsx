@@ -191,7 +191,7 @@ describe("Artifacts page", () => {
       expect(labels()).toEqual(english);
       await i18n.changeLanguage("zh-CN");
       await waitForAssertion(() => {
-        expect(labels()).toEqual(v1 ? ["任务", "全部文件", "图片", "视频", "文档", "文本", "文件"] : ["全部", "图片", "视频", "文档", "文本", "文件"]);
+        expect(labels()).toEqual(v1 ? ["任务", "全部文件", "图片", "视频", "文档", "文本", "其他文件"] : ["全部", "图片", "视频", "文档", "文本", "文件"]);
         expect(container.querySelector<HTMLInputElement>("input")?.value).toBe("Documents");
         expect(container.textContent).toContain("Images");
         expect(artifactsApiMock.list).toHaveBeenCalledWith("company-1", expect.objectContaining({ kind: "all", q: "Documents", groupBy: "task" }));
