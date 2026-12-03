@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { AlarmClock, Archive, ArrowRightLeft, Ban, Clock, MoreHorizontal, ExternalLink, RotateCcw, UserRound } from "lucide-react";
 import type { AttentionItem } from "@paperclipai/shared";
@@ -42,11 +43,11 @@ function tomorrowMorningIso(): string {
 }
 
 /** Snooze presets, resolved to a future ISO timestamp at click time. */
-const SNOOZE_PRESETS: ReadonlyArray<{ label: string; resolve: () => string }> = [
-  { label: "1 hour", resolve: () => new Date(Date.now() + HOUR_MS).toISOString() },
-  { label: "4 hours", resolve: () => new Date(Date.now() + 4 * HOUR_MS).toISOString() },
-  { label: "Tomorrow morning", resolve: tomorrowMorningIso },
-  { label: "Next week", resolve: () => new Date(Date.now() + 7 * DAY_MS).toISOString() },
+const SNOOZE_PRESETS: ReadonlyArray<{ label: string; key: string; resolve: () => string }> = [
+  { label: "1 hour", key: "snoozeHour", resolve: () => new Date(Date.now() + HOUR_MS).toISOString() },
+  { label: "4 hours", key: "snoozeFourHours", resolve: () => new Date(Date.now() + 4 * HOUR_MS).toISOString() },
+  { label: "Tomorrow morning", key: "snoozeTomorrow", resolve: tomorrowMorningIso },
+  { label: "Next week", key: "snoozeNextWeek", resolve: () => new Date(Date.now() + 7 * DAY_MS).toISOString() },
 ];
 
 export interface AttentionCloseMenuProps {
@@ -284,7 +285,7 @@ export function SnoozeSubmenu({ onSnooze, label = "Snooze for me" }: { onSnooze:
       <DropdownMenuSubContent>
         {SNOOZE_PRESETS.map((preset) => (
           <DropdownMenuItem key={preset.label} onSelect={() => onSnooze(preset.resolve())}>
-            {preset.label}
+            {t(`boardCopy.${preset.key}`)}
           </DropdownMenuItem>
         ))}
         <DropdownMenuSeparator />

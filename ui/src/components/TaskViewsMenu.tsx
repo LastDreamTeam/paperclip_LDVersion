@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import { translateUiLiteral, useUiLiteralLocale } from "@/i18n/LegacyLiteralLocalizer";
 import { Check, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -31,6 +32,7 @@ export function TaskViewsMenu({
 }) {
   useUiLiteralLocale();
   const active = taskView(value);
+  const activeLabel = active.key === "active" ? t("boardCopy.activeTasks") : translateUiLiteral(active.label);
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -38,9 +40,9 @@ export function TaskViewsMenu({
           size="sm"
           variant="outline"
           className="h-8 gap-1.5"
-          aria-label={`Change view — currently ${translateUiLiteral(active.label)}`}
+          aria-label={`Change view — currently ${activeLabel}`}
         >
-          <span className="max-w-(--sz-160px) truncate font-medium">{translateUiLiteral(active.label)}</span>
+          <span className="max-w-(--sz-160px) truncate font-medium">{activeLabel}</span>
           <ChevronDown aria-hidden="true" className="h-3.5 w-3.5 text-muted-foreground" />
         </Button>
       </DropdownMenuTrigger>
@@ -70,7 +72,7 @@ export function TaskViewsMenu({
                     className={cn("mt-0.5 size-3.5 shrink-0", selected ? "opacity-100" : "opacity-0")}
                   />
                   <span className="min-w-0">
-                    <span className={cn("block truncate", selected && "font-medium")}>{translateUiLiteral(view.label)}</span>
+                    <span className={cn("block truncate", selected && "font-medium")}>{view.key === "active" ? t("boardCopy.activeTasks") : translateUiLiteral(view.label)}</span>
                     <span className="block text-(length:--text-nano) text-muted-foreground">{translateUiLiteral(view.hint)}</span>
                   </span>
                 </DropdownMenuItem>

@@ -23,6 +23,8 @@ function collectKeyedTranslations(
   }
   if (english && chinese && typeof english === "object" && typeof chinese === "object") {
     for (const key of Object.keys(english)) {
+      // Context-specific labels such as "Active" apply only at their keyed call sites.
+      if (key === "boardCopy") continue;
       collectKeyedTranslations(
         (english as Record<string, unknown>)[key],
         (chinese as Record<string, unknown>)[key],

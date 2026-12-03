@@ -86,7 +86,7 @@ type RecentTaskLink = Omit<RecentTaskEntry, "recordedAt">;
 function NavigationPinButton({ pinKey, label, pins, className }: { pinKey: string; label: string; pins: PinControls; className: string }) {
   const pinned = pins.keys.has(pinKey);
   const Icon = pinned ? PinOff : Pin;
-  const actionLabel = `${pinned ? "Unpin" : "Pin"} ${label}`;
+  const actionLabel = translateUiLiteral(pinned ? "Unpin {{value1}}" : "Pin {{value1}}", [label]);
   return <button type="button" aria-label={actionLabel} title={actionLabel} aria-pressed={pinned} disabled={!pins.canPin}
     onClick={() => pins.toggle(pinKey)} className={cn("absolute top-1/2 flex -translate-y-1/2 items-center justify-center rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring hover:text-foreground", pinned ? "text-foreground" : "text-muted-foreground", className)}>
     <Icon aria-hidden className="size-3.5" />

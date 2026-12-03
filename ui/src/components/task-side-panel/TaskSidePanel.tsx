@@ -606,7 +606,7 @@ function TaskSidePanelForScope({
   useEffect(() => {
     if (activeTab) return;
     window.requestAnimationFrame(() => {
-      bodyRef.current?.querySelector<HTMLInputElement>('input[aria-label="Search tabs and resources…"]')?.focus();
+      bodyRef.current?.querySelector<HTMLInputElement>('input[data-side-panel-search]')?.focus();
     });
   }, [activeTab]);
 
@@ -790,6 +790,7 @@ function TaskSidePanelForScope({
               ? "h-(--side-panel-tab-height) w-(--side-panel-tab-height) rounded-md"
               : "h-(--side-panel-tab-height) w-(--side-panel-tab-height) rounded-(--side-panel-control-radius)",
           )}
+          data-side-panel-add-tab
           aria-label="Open a new tab"
         >
           <Plus aria-hidden />

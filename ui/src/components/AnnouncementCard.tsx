@@ -1,3 +1,4 @@
+import { translateUiLiteral, useUiLiteralLocale } from "@/i18n/LegacyLiteralLocalizer";
 import { useId, useState, type MouseEvent } from "react";
 import { ArrowUpRight, X } from "lucide-react";
 import type { Announcement, AnnouncementAction } from "@paperclipai/shared";
@@ -15,8 +16,13 @@ export interface AnnouncementCardProps {
   className?: string;
 }
 
-function Action({ action, primary, onClick }: { action: AnnouncementAction; primary?: boolean; onClick: () => void }) {
-  const content = <>{action.label}{!primary && action.kind === "external" && <ArrowUpRight className="size-3.5 shrink-0" aria-hidden="true" />}</>;
+/** Translate the release announcement's copy. A custom feed owns its own messages. */
+function announcementCopy(announcementId: string, text: string) {
+  return announcementId === "2026-09-14-connectors" ? translateUiLiteral(text) : text;
+}
+
+function Action({ action, announcementId, primary, onClick }: { action: AnnouncementAction; announcementId: string; primary?: boolean; onClick: () => void }) {
+  const content = <>{announcementCopy(announcementId, action.label)}{!primary && action.kind === "external" && <ArrowUpRight className="size-3.5 shrink-0" aria-hidden="true" />}</>;
   const onAuxClick = (event: MouseEvent<HTMLAnchorElement>) => { if (event.button === 1) onClick(); };
   return (
     <Button asChild variant={primary ? "default" : "ghost"} size="sm" className="h-auto min-h-9 min-w-0 whitespace-normal py-2 text-left">
@@ -28,6 +34,7 @@ function Action({ action, primary, onClick }: { action: AnnouncementAction; prim
 }
 
 export function AnnouncementCard({ announcement, onDismiss, imageSrc, animationSrc, className }: AnnouncementCardProps) {
+  useUiLiteralLocale();
   const titleId = useId();
   const [failedImage, setFailedImage] = useState<string | null>(null);
   const src = imageSrc ?? `/api/announcements/${encodeURIComponent(announcement.id)}/image`;
@@ -44,22 +51,22 @@ export function AnnouncementCard({ announcement, onDismiss, imageSrc, animationS
       }}
     >
       {(showImage || animationDocument) && <div className="relative h-(--announcement-image-mobile-height) w-full shrink-0 overflow-hidden bg-muted md:h-(--announcement-image-height)">
-        {showImage && <img src={src} alt={showAnimation ? "" : announcement.image!.alt} referrerPolicy="no-referrer" onError={() => setFailedImage(src)} className="h-full w-full object-cover" />}
-        {showAnimation && <div role="img" aria-label={announcement.animation!.alt} className="pointer-events-none absolute inset-0">
-          <iframe title={announcement.animation!.alt} aria-hidden="true" tabIndex={-1} sandbox="" referrerPolicy="no-referrer" srcDoc={animationDocument!} className="h-full w-full border-0" />
+        {showImage && <img src={src} alt={showAnimation ? "" : announcementCopy(announcement.id, announcement.image!.alt)} referrerPolicy="no-referrer" onError={() => setFailedImage(src)} className="h-full w-full object-cover" />}
+        {showAnimation && <div role="img" aria-label={announcementCopy(announcement.id, announcement.animation!.alt)} className="pointer-events-none absolute inset-0">
+          <iframe title={announcementCopy(announcement.id, announcement.animation!.alt)} aria-hidden="true" tabIndex={-1} sandbox="" referrerPolicy="no-referrer" srcDoc={animationDocument!} className="h-full w-full border-0" />
         </div>}
       </div>}
       <Button variant="secondary" size="icon" aria-label="Dismiss announcement" onClick={onDismiss} className="absolute right-2 top-2 z-10 size-8 rounded-full shadow-sm">
         <X className="size-4" aria-hidden="true" />
       </Button>
       <div className={cn("flex flex-col gap-1 px-4 py-4", !showImage && !animationDocument && "pr-12")}>
-        <p className="text-xs text-muted-foreground">{announcement.eyebrow}</p>
-        <h2 id={titleId} className="break-words text-base font-semibold leading-snug">{announcement.title}</h2>
-        <p className="break-words text-sm leading-snug text-muted-foreground">{announcement.description}</p>
+        <p className="text-xs text-muted-foreground">{announcementCopy(announcement.id, announcement.eyebrow)}</p>
+        <h2 id={titleId} className="break-words text-base font-semibold leading-snug">{announcementCopy(announcement.id, announcement.title)}</h2>
+        <p className="break-words text-sm leading-snug text-muted-foreground">{announcementCopy(announcement.id, announcement.description)}</p>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2 border-t px-3 py-2">
-        {announcement.secondaryLink && <Action action={announcement.secondaryLink} onClick={onDismiss} />}
-        <div className="ml-auto min-w-0 max-w-full"><Action action={announcement.primaryAction} primary onClick={onDismiss} /></div>
+        {announcement.secondaryLink && <Action announcementId={announcement.id} action={announcement.secondaryLink} onClick={onDismiss} />}
+        <div className="ml-auto min-w-0 max-w-full"><Action announcementId={announcement.id} action={announcement.primaryAction} primary onClick={onDismiss} /></div>
       </div>
     </Card>
   );

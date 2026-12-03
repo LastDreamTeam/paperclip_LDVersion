@@ -1970,5 +1970,34 @@
       "issue": "任务",
       "code": "代码"
     }
+  },
+  "boardCopy": {
+    "decisions_one": "{{count}} 条待决事项",
+    "decisions_other": "{{count}} 条待决事项",
+    "problems_one": "{{count}} 个待处理事项",
+    "problems_other": "{{count}} 个待处理事项",
+    "updates_one": "{{count}} 条动态",
+    "updates_other": "{{count}} 条动态",
+    "blockedTasks_one": "此任务阻塞了 {{count}} 个任务，目前无人处理。可解除阻塞、重新分配，或提醒负责人。",
+    "blockedTasks_other": "此任务阻塞了 {{count}} 个任务，目前无人处理。可解除阻塞、重新分配，或提醒负责人。",
+    "agentsSelected_one": "已选择 {{count}} 个智能体",
+    "agentsSelected_other": "已选择 {{count}} 个智能体",
+    "activeInvite": "有效",
+    "activeMember": "已启用",
+    "activeTasks": "未关闭",
+    "otherFiles": "其他文件",
+    "triggeredRun": "{{source}}的运行",
+    "blocksTasks_one": "阻塞了 {{count}} 个任务",
+    "blocksTasks_other": "阻塞了 {{count}} 个任务",
+    "trigger_timer": "定时触发",
+    "trigger_on_demand": "手动触发",
+    "snoozeHour": "1 小时后",
+    "snoozeFourHours": "4 小时后",
+    "snoozeTomorrow": "明早",
+    "snoozeNextWeek": "下周",
+    "blockerNeedsHuman_one": "阻塞了 {{count}} 个任务，需要人工处理。",
+    "blockerNeedsHuman_other": "阻塞了 {{count}} 个任务，需要人工处理。",
+    "blockerNeedsOwner_one": "阻塞了 {{count}} 个任务，请选择下一位负责人或后续操作。",
+    "blockerNeedsOwner_other": "阻塞了 {{count}} 个任务，请选择下一位负责人或后续操作。"
   }
 }

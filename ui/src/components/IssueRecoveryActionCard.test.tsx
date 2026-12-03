@@ -1291,7 +1291,7 @@ it("translates recovery and resource metadata and webhook warnings while preserv
     expect(node.textContent).toContain("3 分钟前");
     expect(node.textContent).toContain("Inbox");
     expect(node.textContent).toContain("Blocked");
-    expect(node.querySelector("button[aria-label*='已阻塞']")?.lastElementChild?.textContent).toBe("已阻塞");
+    expect(node.querySelector("button[aria-label*='受阻']")?.lastElementChild?.textContent).toBe("受阻");
     expect(node.textContent).toContain("与默认配置不一致");
     expect(node.textContent).toContain("Ready (operator label)");
     expect(node.textContent).toContain("其他应用无法访问这个 localhost URL");

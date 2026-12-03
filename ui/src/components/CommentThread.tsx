@@ -1,3 +1,4 @@
+import { onboardingGreetingDisplay } from "@/lib/onboarding-opening-copy";
 import { AgentIdentity } from "./AgentIdentity";
 import { ANALYTICS_MASK_CLASS } from "@/lib/analytics/privacy";
 import { AgentAvatar } from "@/components/AgentAvatar";
@@ -398,7 +399,7 @@ function CommentCard({
       {isDeleted ? (
         <div className="text-sm italic text-muted-foreground">Comment deleted</div>
       ) : (
-        <MarkdownBody className="text-sm" softBreaks externalReferences={externalReferences}>{comment.body}</MarkdownBody>
+        <MarkdownBody className="text-sm" softBreaks externalReferences={externalReferences}>{onboardingGreetingDisplay(comment.body, comment.metadata?.authorizationReason)}</MarkdownBody>
       )}
       {companyId && !isPending && !isDeleted ? (
         <div className="mt-2 space-y-2">

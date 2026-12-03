@@ -209,12 +209,21 @@ async function runRecordedStep(
   }
 }
 
-async function startSmokeLabServices(request: APIRequestContext, companyId: string) {
-  await json(await request.post(`/api/companies/${companyId}/smoke-lab/services/start`));
-}
-
-async function installFixtures(request: APIRequestContext, companyId: string): Promise<FixtureInstall> {
-  return await json<FixtureInstall>(await request.post(`/api/companies/${companyId}/smoke-lab/install-fixtures`));
+/** Each scenario mutates the HTTP fixture's in-memory catalog. Install against a fresh service URL. */
+async function installFreshFixtures(request: APIRequestContext, companyId: string): Promise<FixtureInstall> {
+  const base = `/api/companies/${companyId}/smoke-lab`;
+  await json(await request.post(`${base}/services/stop`));
+  const { services } = await json<{ services: Array<{ id: string; status: string; url: string | null }> }>(
+    await request.post(`${base}/services/start`),
+  );
+  const fixtures = await json<FixtureInstall>(await request.post(`${base}/install-fixtures`));
+  const httpConnection = fixtures.connections.find((connection) => connection.transport === "mcp_remote");
+  expect(services).toContainEqual(expect.objectContaining({
+    id: "http-mcp-fixture",
+    status: "running",
+    url: httpConnection?.config?.url,
+  }));
+  return fixtures;
 }
 
 function connectionForScenario(fixtures: FixtureInstall, scenario: SmokeLabScenario): ToolConnection {
@@ -322,10 +331,8 @@ export const defineSmokeLabSuite = (label: string, scenarios: SmokeLabScenario[]
     const isPartialRun = scenarios.length < ciSmokeLabScenarios.length;
 
     try {
-      await startSmokeLabServices(request, seed.companyId);
-
       for (const scenario of scenarios) {
-        const fixtures = await installFixtures(request, seed.companyId);
+        const fixtures = await installFreshFixtures(request, seed.companyId);
         const connection = connectionForScenario(fixtures, scenario);
 
         await runRecordedStep(page, request, seed, smokeRun.id, scenario, "connect", async () => {
@@ -451,6 +458,7 @@ export const defineSmokeLabSuite = (label: string, scenarios: SmokeLabScenario[]
         partial: isPartialRun,
         failed,
       }).catch(() => undefined);
+      await json(await request.post(`/api/companies/${seed.companyId}/smoke-lab/services/stop`));
     }
 
     const completed = await json<{

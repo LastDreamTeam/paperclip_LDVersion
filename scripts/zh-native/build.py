@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Package a reproducible native LD3 release from production UI and TypeScript builds."""
+"""Package a reproducible native LD4 release from production UI and TypeScript builds."""
 
 import argparse
 import gzip
@@ -12,7 +12,7 @@ import re
 import tarfile
 import tempfile
 
-from manage import (BASE, CODEX, CONTROLLER, EXECUTOR, RELEASE, RUNNER, RUNNER_SHA256, RUNTIME,
+from manage import (BASE, CODEX, CONTROLLER, EXECUTOR, PLATFORM, RELEASE, RUNNER, RUNNER_SHA256, RUNTIME,
                     SERVER_COMMIT, digest, require, runtime_manifest, tree_manifest, worker_id)
 
 
@@ -37,7 +37,8 @@ def pack(dist, revision, runner, output):
     require(digest(runner) == RUNNER_SHA256, "Unexpected Bookworm Runner binary.")
     require("bin/ld-bookworm-x64/paperclip-runnerd" in runtime[CONTROLLER].read_text("utf-8")
             and 'resolvePaperclipRunnerBinaryAsync(undefined, "remote")' in runtime[EXECUTOR].read_text("utf-8")
-            and "resolveCodexAcpCli" in runtime[CODEX].read_text("utf-8"), "Rebuild both LD3 runtime packages first.")
+            and "/lib64/ld-linux-x86-64.so.2" in runtime[PLATFORM].read_text("utf-8")
+            and "resolveCodexAcpCli" in runtime[CODEX].read_text("utf-8"), "Rebuild both LD4 runtime packages first.")
     runtime_files = runtime_manifest(runtime)
     info = {"release": RELEASE, "version": BASE, "backend": SERVER_COMMIT, "revision": revision,
             "ui_sha256": hashlib.sha256(files).hexdigest(), "runtime_sha256": hashlib.sha256(runtime_files).hexdigest(),
@@ -46,6 +47,7 @@ def pack(dist, revision, runner, output):
                "release.json": (json.dumps(info, indent=2) + "\n").encode(),
                "manage.py": (here / "manage.py").read_text("utf-8").encode(),
                "UPGRADE.zh-CN.md": (here / "UPGRADE.zh-CN.md").read_text("utf-8").encode(),
+               "CODEX.zh-CN.md": (here / "CODEX.zh-CN.md").read_text("utf-8").encode(),
                "LICENSE": (here.parent.parent / "LICENSE").read_text("utf-8").encode()}
     content["SHA256SUMS"] = "".join(f"{hashlib.sha256(data).hexdigest()}  {name}\n"
                                     for name, data in sorted(content.items())).encode()
