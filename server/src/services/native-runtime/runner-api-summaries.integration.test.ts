@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
-import { chmod, writeFile } from "node:fs/promises";
+import { chmod, mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { eq } from "drizzle-orm";
 import { agents, companies, heartbeatRuns, issues, projects, summarySlots } from "@paperclipai/db";
@@ -8,12 +8,13 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { startRunnerApiTestServer } from "../../__tests__/helpers/runner-api-server.js";
 import { withBuiltInAgentMarker } from "../../lib/built-in-agent-metadata.js";
 import { registerRunnerPrpAuthority } from "../../realtime/runner-prp-ws.js";
-import { createRunnerdCodexTransport, defaultCapabilityRunnerdBinary } from "../../vendor/paperclip-runner/index.js";
+import { canonicalNativeRuntimeContextDigest, createRunnerdCodexTransport, defaultCapabilityRunnerdBinary } from "../../vendor/paperclip-runner/index.js";
 import { getBuiltInAgentDefinition } from "../built-in-agents.js";
 import { instanceSettingsService } from "../instance-settings.js";
 import { initializeRunIdentity } from "../run-identity.js";
 import { PaperclipRunnerToolAuthority } from "./paperclip-runner-tool-authority.js";
 import { runnerApiOperation } from "./runner-api-catalog.js";
+import { nativeRuntimeContextFixture } from "./runtime-context.test-fixture.js";
 
 const slotOperation = "/api/companies/{companyId}/summary-slots/{scopeKind}/{slotKey}";
 const markdown = "**Review the release checklist.** The project is ready for its final review.";
@@ -135,8 +136,21 @@ for await (const line of createInterface({input:process.stdin})) {
 }
 `);
     await chmod(provider, 0o700);
+    const runtimeContext = nativeRuntimeContextFixture();
+    const assetRoot = join(server.root, "companies", fixture.companyId, "agents", fixture.agentId, "immutable-runtime-assets");
+    runtimeContext.instructions.bundle.rootPath = join(assetRoot, "instructions");
+    await mkdir(runtimeContext.instructions.bundle.rootPath, { recursive: true });
+    await writeFile(join(runtimeContext.instructions.bundle.rootPath, "AGENTS.md"), "Write the assigned summary.");
+    runtimeContext.skills = await Promise.all(Array.from({ length: 25 }, async (_, index) => {
+      const name = `summary-skill-${index}`;
+      const rootPath = join(assetRoot, "skills", `${randomUUID()}-${name}`);
+      await mkdir(rootPath, { recursive: true });
+      await writeFile(join(rootPath, "SKILL.md"), `# ${name}\n`);
+      return { key: `company/${name}`, runtimeName: name, versionId: null, bundle: { ...runtimeContext.instructions.bundle, rootPath } };
+    }));
+    runtimeContext.aggregateDigest = canonicalNativeRuntimeContextDigest(runtimeContext);
     const bundle = createRunnerdCodexTransport({
-      runnerBinary, codexCommand: provider, codexArgs: [],
+      runnerBinary, codexCommand: provider, runtimeContext,
       sourceCodexHome: join(server.root, "empty-source-codex"), environment: {},
       stateDirectory: join(server.root, `summary-runner-${randomUUID()}`), lifecyclePolicy: { mode: "per_turn", idleTimeoutMs: null },
       prpIdentity: { runnerInstanceId: "summary-test", environmentLeaseId: "summary-test-lease", runId: fixture.runId, normalizedSessionId: "summary-test-session", turnId: "summary-test-turn", itemId: "summary-test-item" },
