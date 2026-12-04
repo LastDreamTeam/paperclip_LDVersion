@@ -10,7 +10,7 @@ import sys
 import tempfile
 import unittest
 
-from manage import (BASE, CODEX, CONTROLLER, OLD, RELEASE, RUNNER, RUNNER_SHA256, RUNTIME,
+from manage import (BASE, CODEX, CODEX_SECURITY_CONFIG, CONTROLLER, LAUNCH_CONTRACT, OLD, RELEASE, RUNNER, RUNNER_SHA256, RUNTIME,
                     SERVER_COMMIT, exchange, runner_platform, runtime_manifest, tree_manifest)
 
 
@@ -224,6 +224,8 @@ class NativeReleaseTest(unittest.TestCase):
         expected = {
             "server/dist/vendor/paperclip-runner/drivers/codex/codex-security-config.js",
             "server/dist/vendor/paperclip-runner/drivers/codex/codex-security-config.js.map",
+            "server/dist/services/native-runtime/codex-launch-contract.js",
+            "server/dist/services/native-runtime/native-sandbox-disk-full.js",
             "server/dist/lib/local-bookworm-runner.js",
             "server/dist/lib/agent-runner-platform.js",
             "server/dist/services/agent-runner-selection.js",
@@ -269,8 +271,13 @@ class NativeReleaseTest(unittest.TestCase):
     def test_ld5_upgrade_restores_active_components_and_keeps_its_rollback_pair(self):
         ld5_revision = "58e4bc7fe58e7674d2a82a586d37fafbd77d9f30\n"
         self.marker.write_text(ld5_revision)
+        new_components = [self.server / (LAUNCH_CONTRACT.split("/", 1)[1] + suffix) for suffix in ("", ".map")]
+        for file in new_components:
+            file.unlink()
         controller = self.server / CONTROLLER.split("/", 1)[1]
         controller.write_bytes(b"LD5 controller")
+        policy = self.server / CODEX_SECURITY_CONFIG.split("/", 1)[1]
+        policy.write_bytes(b"LD5 policy")
         previous = self.target.parent / ".ld-2026.1202.0-zh.5"
         swap = previous / "swap"
         swap.mkdir(parents=True)
@@ -282,9 +289,13 @@ class NativeReleaseTest(unittest.TestCase):
         self.assertEqual(self.marker.read_text(), ld5_revision)
         self.manage("apply", "--services-stopped")
         self.assertEqual(controller.read_text(), CONTROLLER)
+        self.assertEqual(policy.read_text(), CODEX_SECURITY_CONFIG)
+        self.assertTrue(all(file.is_file() for file in new_components))
         self.assertEqual(self.marker.read_text(), "b" * 40 + "\n")
         self.manage("rollback", "--services-stopped")
         self.assertEqual(controller.read_bytes(), b"LD5 controller")
+        self.assertEqual(policy.read_bytes(), b"LD5 policy")
+        self.assertFalse(any(file.exists() for file in new_components))
         self.assertEqual(tree_manifest(self.live), old_ui)
         self.assertEqual(self.marker.read_text(), ld5_revision)
         self.assertEqual((previous / "state.json").read_bytes(), b'{"release":"ld-2026.1202.0-zh.5"}\n')

@@ -30,9 +30,12 @@ PLATFORM = "server/dist/lib/agent-runner-platform.js"
 BOOKWORM_PROBE = "server/dist/lib/local-bookworm-runner.js"
 RUNNER_VENDOR = "server/dist/vendor/paperclip-runner/"
 CODEX_SECURITY_CONFIG = RUNNER_VENDOR + "drivers/codex/codex-security-config.js"
+LAUNCH_CONTRACT = "server/dist/services/native-runtime/codex-launch-contract.js"
 SUMMARY_SKILL = "skills/catalog/bundled/paperclip-operations/summarize-status/SKILL.md"
 SERVER_RUNTIME = (
     CODEX_SECURITY_CONFIG,
+    LAUNCH_CONTRACT,
+    "server/dist/services/native-runtime/native-sandbox-disk-full.js",
     BOOKWORM_PROBE,
     PLATFORM,
     "server/dist/services/agent-runner-selection.js",
@@ -45,7 +48,7 @@ SERVER_RUNTIME = (
     "server/dist/services/native-runtime/setup-readiness.js",
     "server/dist/services/heartbeat/runtime-execution.js",
 )
-ADDED_RUNTIME = (RUNNER, BOOKWORM_PROBE, BOOKWORM_PROBE + ".map")
+ADDED_RUNTIME = (RUNNER, BOOKWORM_PROBE, BOOKWORM_PROBE + ".map", LAUNCH_CONTRACT, LAUNCH_CONTRACT + ".map")
 RUNTIME = (
     RUNNER, CONTROLLER, CONTROLLER + ".map", EXECUTOR, EXECUTOR + ".map", CODEX, CODEX + ".map",
     *(name for entry in SERVER_RUNTIME for name in (entry, entry + ".map")),
