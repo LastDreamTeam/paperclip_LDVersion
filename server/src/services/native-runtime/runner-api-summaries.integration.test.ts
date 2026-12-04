@@ -149,10 +149,11 @@ for await (const line of createInterface({input:process.stdin})) {
       return { key: `company/${name}`, runtimeName: name, versionId: null, bundle: { ...runtimeContext.instructions.bundle, rootPath } };
     }));
     runtimeContext.aggregateDigest = canonicalNativeRuntimeContextDigest(runtimeContext);
+    const stateDirectory = join(server.root, `summary-runner-${randomUUID()}`);
     const bundle = createRunnerdCodexTransport({
       runnerBinary, codexCommand: provider, runtimeContext,
       sourceCodexHome: join(server.root, "empty-source-codex"), environment: {},
-      stateDirectory: join(server.root, `summary-runner-${randomUUID()}`), lifecyclePolicy: { mode: "per_turn", idleTimeoutMs: null },
+      stateDirectory, lifecyclePolicy: { mode: "per_turn", idleTimeoutMs: null },
       prpIdentity: { runnerInstanceId: "summary-test", environmentLeaseId: "summary-test-lease", runId: fixture.runId, normalizedSessionId: "summary-test-session", turnId: "summary-test-turn", itemId: "summary-test-item" },
       controlPlaneRegistration: prp => registerRunnerPrpAuthority({ companyId: fixture.companyId, runId: fixture.runId, authority: prp }),
     });
@@ -178,6 +179,14 @@ for await (const line of createInterface({input:process.stdin})) {
       ]);
       expect((await fixture.snapshot()).documentRevisions).toEqual(expect.arrayContaining([expect.objectContaining({ body: markdown, createdByRunId: fixture.runId })]));
       expect(bundle.evidence().diagnostics).toContain("runnerd authenticated to the durable PRP control plane");
-    } finally { clearTimeout(timeout); await bundle.transport.close(); }
+    } finally {
+      clearTimeout(timeout);
+      await bundle.transport.close();
+      // Runner seals the skill copies. The temporary server removes them after the transport exits.
+      for (const skill of runtimeContext.skills) {
+        const copy = join(stateDirectory, "codex-home", "skills", skill.runtimeName);
+        if (existsSync(copy)) await chmod(copy, 0o700);
+      }
+    }
   }, 30_000);
 });
