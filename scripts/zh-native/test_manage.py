@@ -220,8 +220,10 @@ class NativeReleaseTest(unittest.TestCase):
         self.manage("rollback", "--services-stopped")
 
     def test_summary_release_has_a_distinct_identity_and_complete_runtime(self):
-        self.assertEqual(RELEASE, "ld-2026.1202.0-zh.5")
+        self.assertEqual(RELEASE, "ld-2026.1202.0-zh.6")
         expected = {
+            "server/dist/vendor/paperclip-runner/drivers/codex/codex-security-config.js",
+            "server/dist/vendor/paperclip-runner/drivers/codex/codex-security-config.js.map",
             "server/dist/lib/local-bookworm-runner.js",
             "server/dist/lib/agent-runner-platform.js",
             "server/dist/services/agent-runner-selection.js",
@@ -263,6 +265,30 @@ class NativeReleaseTest(unittest.TestCase):
         self.assertEqual(skill.read_bytes() if skill.exists() else None, before_skill)
         self.assertEqual(document.read_text(), "Custom instructions retained unchanged.\n")
         self.assertEqual(previous.read_text(), '{"release":"ld-2026.1202.0-zh.3"}\n')
+
+    def test_ld5_upgrade_restores_active_components_and_keeps_its_rollback_pair(self):
+        ld5_revision = "58e4bc7fe58e7674d2a82a586d37fafbd77d9f30\n"
+        self.marker.write_text(ld5_revision)
+        controller = self.server / CONTROLLER.split("/", 1)[1]
+        controller.write_bytes(b"LD5 controller")
+        previous = self.target.parent / ".ld-2026.1202.0-zh.5"
+        swap = previous / "swap"
+        swap.mkdir(parents=True)
+        (previous / "state.json").write_bytes(b'{"release":"ld-2026.1202.0-zh.5"}\n')
+        (swap / ".paperclip-zh-revision").write_text(self.legacy)
+        old_ui = tree_manifest(self.live)
+
+        self.manage("prepare")
+        self.assertEqual(self.marker.read_text(), ld5_revision)
+        self.manage("apply", "--services-stopped")
+        self.assertEqual(controller.read_text(), CONTROLLER)
+        self.assertEqual(self.marker.read_text(), "b" * 40 + "\n")
+        self.manage("rollback", "--services-stopped")
+        self.assertEqual(controller.read_bytes(), b"LD5 controller")
+        self.assertEqual(tree_manifest(self.live), old_ui)
+        self.assertEqual(self.marker.read_text(), ld5_revision)
+        self.assertEqual((previous / "state.json").read_bytes(), b'{"release":"ld-2026.1202.0-zh.5"}\n')
+        self.assertEqual((swap / ".paperclip-zh-revision").read_text(), self.legacy)
 
 
 if __name__ == "__main__":

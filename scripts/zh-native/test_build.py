@@ -11,7 +11,7 @@ import unittest
 from unittest.mock import patch
 
 import build
-from manage import BOOKWORM_PROBE, CODEX, CONTROLLER, EXECUTOR, PLATFORM, RELEASE, RUNNER, RUNTIME, SUMMARY_SKILL
+from manage import BOOKWORM_PROBE, CODEX, CODEX_SECURITY_CONFIG, CONTROLLER, EXECUTOR, PLATFORM, RELEASE, RUNNER, RUNNER_VENDOR, RUNTIME, SUMMARY_SKILL
 
 
 class NativeArchiveTest(unittest.TestCase):
@@ -44,6 +44,7 @@ class NativeArchiveTest(unittest.TestCase):
         self.source("server/dist/services/agent-runner-selection.js").write_text("localBookwormCodexRunnerSupported")
         self.source(EXECUTOR).write_text('resolvePaperclipRunnerBinaryAsync(undefined, "remote")')
         self.source(CODEX).write_text("resolveCodexLocalCli")
+        self.source(CODEX_SECURITY_CONFIG).write_text("function codexFilesystemOverride() {}")
         skill_bytes = self.source(SUMMARY_SKILL).read_bytes()
         skill_hash = hashlib.sha256(skill_bytes).hexdigest()
         content_hash = hashlib.sha256(json.dumps(
@@ -59,6 +60,8 @@ class NativeArchiveTest(unittest.TestCase):
         self.output = self.root / f"paperclip-{RELEASE}.tar.gz"
 
     def source(self, name):
+        if name.startswith(RUNNER_VENDOR):
+            return self.root / "packages/paperclip-runner/dist" / name.removeprefix(RUNNER_VENDOR)
         group, relative = name.split("/", 1)
         return self.roots[group] / relative
 
@@ -81,7 +84,15 @@ class NativeArchiveTest(unittest.TestCase):
             self.assertEqual(metadata["release"], RELEASE)
             self.assertEqual(metadata["runtime_sha256"], hashlib.sha256(manifest).hexdigest())
             self.assertEqual(archive.getmember("runtime/" + RUNNER).mode, 0o755)
+            for name in (CODEX_SECURITY_CONFIG, CODEX_SECURITY_CONFIG + ".map"):
+                self.assertEqual(archive.extractfile("runtime/" + name).read(), self.source(name).read_bytes())
             self.assertEqual(archive.extractfile("runtime/" + SUMMARY_SKILL).read(), self.source(SUMMARY_SKILL).read_bytes())
+
+    def test_stale_compiled_runner_sdk_is_rejected(self):
+        self.source(CODEX_SECURITY_CONFIG).write_text("// previous SDK build")
+        with self.assertRaisesRegex(ValueError, "Rebuild the Runner SDK"):
+            self.pack()
+        self.assertFalse(self.output.exists())
 
     def test_stale_catalog_build_is_rejected_without_an_archive(self):
         self.source("skills/dist/generated/catalog.json").write_text('{"skills":["stale"]}\n')

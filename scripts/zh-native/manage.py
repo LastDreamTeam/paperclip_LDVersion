@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Install, stage, activate or roll back LD5 in a Linux managed npm installation."""
+"""Install, stage, activate or roll back LD6 in a Linux managed npm installation."""
 
 import argparse
 from contextlib import contextmanager
@@ -19,7 +19,7 @@ import tempfile
 
 BASE = "2026.1202.0"
 OLD = "2026.1117.0"
-RELEASE = "ld-2026.1202.0-zh.5"
+RELEASE = "ld-2026.1202.0-zh.6"
 SERVER_COMMIT = "1ffe1fecb0d2dab06987d89069fe502842f75d9b"
 RUNNER_SHA256 = "762aa38ca9839cf1be799e719c4895b0edacfc5bc91f64e5b709c750788e2566"
 RUNNER = "server/dist/vendor/paperclip-runner/bin/ld-bookworm-x64/paperclip-runnerd"
@@ -28,8 +28,11 @@ EXECUTOR = "server/dist/services/native-runtime/native-session-executor.js"
 CODEX = "adapter/dist/server/acp.js"
 PLATFORM = "server/dist/lib/agent-runner-platform.js"
 BOOKWORM_PROBE = "server/dist/lib/local-bookworm-runner.js"
+RUNNER_VENDOR = "server/dist/vendor/paperclip-runner/"
+CODEX_SECURITY_CONFIG = RUNNER_VENDOR + "drivers/codex/codex-security-config.js"
 SUMMARY_SKILL = "skills/catalog/bundled/paperclip-operations/summarize-status/SKILL.md"
 SERVER_RUNTIME = (
+    CODEX_SECURITY_CONFIG,
     BOOKWORM_PROBE,
     PLATFORM,
     "server/dist/services/agent-runner-selection.js",

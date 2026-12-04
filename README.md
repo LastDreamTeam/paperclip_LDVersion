@@ -38,7 +38,7 @@
 
 本分支基于官方稳定版 `2026.1202.0`，已整合上游中文 PR #11251。LD4 正式版补齐了收件箱、任务和设置等界面的中文，并修复 Debian 12 上的 Dot Runner 启动和本地 Codex ACP 的 CLI 选择。LD5 继承这些改动，新增项目摘要的原生写回、失败提示和可重试的修订流程。[上游中文 PR](https://github.com/paperclipai/paperclip/pull/11251) · [LD4 正式版](https://github.com/LastDreamTeam/paperclip_LDVersion/releases/tag/ld-2026.1202.0-zh.4)
 
-Linux managed npm 部署可全新安装 LD5，或从官方 `2026.1117.0`、`2026.1202.0` 及 LD1–LD4 升级，保留原安装供回滚。[LD5 下载](https://github.com/LastDreamTeam/paperclip_LDVersion/releases/tag/ld-2026.1202.0-zh.5) · [原生部署指南](scripts/zh-native/UPGRADE.zh-CN.md)
+LD6 修复启用较多技能时 Codex 原生 Runner 在启动前拒绝过长权限参数的问题。Linux managed npm 部署可全新安装 LD6，或从官方 `2026.1117.0`、`2026.1202.0` 及 LD1–LD5 升级，保留原安装供回滚。[LD6 下载](https://github.com/LastDreamTeam/paperclip_LDVersion/releases/tag/ld-2026.1202.0-zh.6) · [原生部署指南](scripts/zh-native/UPGRADE.zh-CN.md)
 
 # Paperclip is the app people use to manage AI agents for work.
 
