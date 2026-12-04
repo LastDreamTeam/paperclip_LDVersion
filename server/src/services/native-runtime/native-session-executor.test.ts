@@ -23798,6 +23798,19 @@ it("stops automatic recovery only for a definitive Codex run.prepare launch-cont
     expect(nativeSessionFailureSourceCode(new Error(message))).toBe("native_session_interrupted");
   }
 });
+it("stops retrying a confirmed Codex sandbox startup failure while preserving uncertain session outcomes", () => {
+  const detail = { schema: "paperclip.provider-failure.v1", provider: "openai", phase: "startup", category: "unknown",
+    retryability: "unknown", message: "error creating thread: failed to load AGENTS.md instructions for environment `local`: fs sandbox helper failed with status exit status: 1: bwrap: execvp /fixture/tmp/arg0-linux/codex-arg0-a/codex-linux-sandbox: Permission denied" };
+  const classify = (status: string, failure = detail) => nativeSessionFailureSourceCode(Object.assign(
+    new Error(`PRP command session.open ${status}: {}`), { providerFailure: failure }));
+  const code = classify("failed");
+  expect(code).toBe("configuration_incomplete");
+  expect(nativeSessionFailureDisposition(1, new Date(), code)).toEqual({ phase: "terminal_failure", failureCode: code, nextAttemptAt: null });
+  expect(classify("indeterminate")).not.toBe(code);
+  expect(classify("failed", { ...detail, phase: "turn" })).not.toBe(code);
+  expect(classify("failed", { ...detail, message: "Permission denied" })).not.toBe(code);
+  expect(nativeSessionFailureSourceCode(new Error("runner_codex_sandbox_helper_invalid: restore the managed dependency"))).toBe(code);
+});
 it("classifies only a definite session.open outcome as a bounded pre-session failure", () => {
   const detail = '{"result":{"code":"command_execution_failed","message":"failed to start ACPX provider: ACPX sidecar command session.open was rejected (retryable=false, classification=session_ensure_failed)"},"status":"failed"}';
   for (const status of ["failed", "rejected"]) {

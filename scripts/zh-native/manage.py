@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Install, stage, activate or roll back LD6 in a Linux managed npm installation."""
+"""Install, stage, activate or roll back LD7 in a Linux managed npm installation."""
 
 import argparse
 from contextlib import contextmanager
@@ -19,7 +19,7 @@ import tempfile
 
 BASE = "2026.1202.0"
 OLD = "2026.1117.0"
-RELEASE = "ld-2026.1202.0-zh.6"
+RELEASE = "ld-2026.1202.0-zh.7"
 SERVER_COMMIT = "1ffe1fecb0d2dab06987d89069fe502842f75d9b"
 RUNNER_SHA256 = "762aa38ca9839cf1be799e719c4895b0edacfc5bc91f64e5b709c750788e2566"
 RUNNER = "server/dist/vendor/paperclip-runner/bin/ld-bookworm-x64/paperclip-runnerd"
@@ -30,9 +30,15 @@ PLATFORM = "server/dist/lib/agent-runner-platform.js"
 BOOKWORM_PROBE = "server/dist/lib/local-bookworm-runner.js"
 RUNNER_VENDOR = "server/dist/vendor/paperclip-runner/"
 CODEX_SECURITY_CONFIG = RUNNER_VENDOR + "drivers/codex/codex-security-config.js"
+CODEX_TRANSPORT = RUNNER_VENDOR + "live/runnerd-codex-transport.js"
+CODEX_HELPER_MODULE = RUNNER_VENDOR + "live/codex-sandbox-helper.js"
+CODEX_HELPER = RUNNER_VENDOR + "bin/ld-bookworm-x64/codex-sandbox-tools/bwrap"
+CODEX_HELPER_SHA256 = "15fd5f2673d2e1c2f80e34e5108462fd014f5e8bbc7b0731f1ab23d1ff1ac140"
 LAUNCH_CONTRACT = "server/dist/services/native-runtime/codex-launch-contract.js"
 SUMMARY_SKILL = "skills/catalog/bundled/paperclip-operations/summarize-status/SKILL.md"
 SERVER_RUNTIME = (
+    CODEX_TRANSPORT,
+    CODEX_HELPER_MODULE,
     CODEX_SECURITY_CONFIG,
     LAUNCH_CONTRACT,
     "server/dist/services/native-runtime/native-sandbox-disk-full.js",
@@ -48,7 +54,8 @@ SERVER_RUNTIME = (
     "server/dist/services/native-runtime/setup-readiness.js",
     "server/dist/services/heartbeat/runtime-execution.js",
 )
-ADDED_RUNTIME = (RUNNER, BOOKWORM_PROBE, BOOKWORM_PROBE + ".map", LAUNCH_CONTRACT, LAUNCH_CONTRACT + ".map")
+ADDED_RUNTIME = (RUNNER, BOOKWORM_PROBE, BOOKWORM_PROBE + ".map", LAUNCH_CONTRACT, LAUNCH_CONTRACT + ".map",
+                 CODEX_HELPER_MODULE, CODEX_HELPER_MODULE + ".map")
 RUNTIME = (
     RUNNER, CONTROLLER, CONTROLLER + ".map", EXECUTOR, EXECUTOR + ".map", CODEX, CODEX + ".map",
     *(name for entry in SERVER_RUNTIME for name in (entry, entry + ".map")),
@@ -186,7 +193,7 @@ def stage_server(installs):
         with tempfile.TemporaryDirectory(dir=installs, prefix=f".{RELEASE}-npm-") as temp:
             candidate = Path(temp) / "payload"
             subprocess.run(["npm", "install", "--prefix", str(candidate), "--save-exact", "--no-fund",
-                            "--no-audit", "--registry=https://registry.npmjs.org",
+                            "--no-audit", "--include=optional", "--registry=https://registry.npmjs.org",
                             "--@paperclipai:registry=https://registry.npmjs.org", f"paperclipai@{BASE}"],
                            cwd=candidate.parent, check=True)
             package_roots(candidate)
@@ -228,12 +235,64 @@ def runtime_paths(roots):
     return paths
 
 
+def managed_codex_helper(payload, server):
+    """Resolve the platform optional dependency owned by the published server, including npm hoisting."""
+    alias = "@openai/codex-linux-x64"
+    version = "0.170.0-linux-x64"
+    metadata = json.loads((server / "package.json").read_text("utf-8"))
+    if metadata.get("optionalDependencies", {}).get(alias) != f"npm:@openai/codex@{version}":
+        return None
+    directory = server
+    while directory.is_relative_to(payload):
+        package_dir = directory / "node_modules" / alias
+        if directory.name != "node_modules" and (package_dir.exists() or package_dir.is_symlink()):
+            manifest = package_dir / "package.json"
+            require(manifest.resolve(strict=True) == manifest, "Unexpected symlink in the official Codex platform package.")
+            package_info = json.loads(manifest.read_text("utf-8"))
+            require((package_info["name"], package_info["version"]) == ("@openai/codex", version),
+                    "The installed Codex platform dependency does not match the server's pinned version.")
+            source = package_dir / "vendor/x86_64-unknown-linux-musl/codex-resources/bwrap"
+            require(source.resolve(strict=True) == source and source.is_file()
+                    and digest(source) == CODEX_HELPER_SHA256, "The official Codex sandbox helper checksum does not match.")
+            return source
+        directory = directory.parent
+    return None
+
+
+def codex_helper_path(server):
+    dest = server / CODEX_HELPER.split("/", 1)[1]
+    require(dest.resolve() == dest, "Unexpected symlink in the Codex sandbox tools directory.")
+    if dest.parent.exists():
+        require(dest.parent.is_dir() and all(p == dest and p.is_file() for p in dest.parent.iterdir()),
+                "Unexpected entries in the Codex sandbox tools directory.")
+    return dest
+
+
+def requires_bookworm_helper():
+    os_release = Path("/etc/os-release")
+    system_helper = Path("/usr/bin/bwrap")
+    if not os_release.is_file() or not system_helper.exists():
+        return False
+    release = os_release.read_text()
+    if not re.search(r'^ID=(?:debian|"debian")$', release, re.M) or not re.search(r'^VERSION_ID=(?:12|"12")$', release, re.M):
+        return False
+    info = system_helper.lstat()
+    require(stat.S_ISREG(info.st_mode) and info.st_uid == 0 and not info.st_mode & 0o022,
+            "Cannot verify Debian's system bubblewrap executable.")
+    help_text = subprocess.run([str(system_helper), "--help"], capture_output=True, text=True,
+                               timeout=4, check=True, env={"LANG": "C"}).stdout
+    return "--perms" in help_text and "--argv0" not in help_text
+
+
 def payload_record(payload):
     require(payload.is_dir() and not payload.is_symlink(), f"Invalid payload: {payload}")
     roots = package_roots(payload)
     files = runtime_paths(roots)
     hashes = {name: [digest(path), stat.S_IMODE(path.stat().st_mode)]
               for name, path in files.items() if path.exists()}
+    helper = codex_helper_path(roots["server"])
+    if helper.exists():
+        hashes[CODEX_HELPER] = [digest(helper), stat.S_IMODE(helper.stat().st_mode)]
     cli = payload / "node_modules/paperclipai"
     identity = [cli / "package.json", cli / "dist/index.js", roots["server"] / "dist/build-info.json",
                 *(directory / "package.json" for directory in roots.values())]
@@ -299,11 +358,22 @@ def prepare(bundle, payload, area, wanted):
             source = bundle / "runtime" / name
             dest.parent.mkdir(parents=True, exist_ok=True)
             atomic_write(dest, source.read_bytes(), 0o755 if name == RUNNER else 0o644)
+        if runner_platform():
+            source = managed_codex_helper(swap, roots["server"])
+            if source:
+                dest = codex_helper_path(roots["server"])
+                dest.parent.mkdir(parents=True, exist_ok=True, mode=0o755)
+                atomic_write(dest, source.read_bytes(), 0o555)
+            elif requires_bookworm_helper():
+                raise ValueError("This Debian 12 installation needs the server's official @openai/codex-linux-x64 optional "
+                                 "dependency. Restore the pinned managed npm installation with --include=optional and retry prepare.")
         atomic_write(swap / ".paperclip-zh-revision", (wanted["revision"] + "\n").encode(), 0o644)
         target = payload_record(swap)
         require(target["ui"] == wanted["ui_sha256"], "Staged UI differs from the release.")
         for name, record in target["runtime"].items():
-            if name != RUNNER or runner_platform():
+            if name == CODEX_HELPER:
+                require(record == [CODEX_HELPER_SHA256, 0o555], "Staged Codex sandbox helper differs from the release.")
+            elif name != RUNNER or runner_platform():
                 require(record[0] == digest(bundle / "runtime" / name), f"Staged component differs: {name}")
         save_state(stage, {"release": RELEASE, "revision": wanted["revision"], "previous": previous,
                            "target": target, "inventory": original_inventory, "from_version": None})

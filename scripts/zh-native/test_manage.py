@@ -10,8 +10,8 @@ import sys
 import tempfile
 import unittest
 
-from manage import (BASE, CODEX, CODEX_SECURITY_CONFIG, CONTROLLER, LAUNCH_CONTRACT, OLD, RELEASE, RUNNER, RUNNER_SHA256, RUNTIME,
-                    SERVER_COMMIT, exchange, runner_platform, runtime_manifest, tree_manifest)
+from manage import (BASE, CODEX, CODEX_HELPER, CODEX_HELPER_SHA256, CODEX_SECURITY_CONFIG, CONTROLLER, LAUNCH_CONTRACT, OLD, RELEASE, RUNNER, RUNNER_SHA256, RUNTIME,
+                    SERVER_COMMIT, exchange, requires_bookworm_helper, runner_platform, runtime_manifest, tree_manifest)
 
 
 @unittest.skipUnless(sys.platform == "linux", "native manager targets Linux")
@@ -38,7 +38,15 @@ class NativeReleaseTest(unittest.TestCase):
         (self.target / "node_modules/paperclipai/package.json").write_text(json.dumps({"name": "paperclipai", "version": BASE}))
         (self.target / "node_modules/paperclipai/dist").mkdir()
         (self.target / "node_modules/paperclipai/dist/index.js").write_text("// CLI entry")
-        (self.server / "package.json").write_text(json.dumps({"name": "@paperclipai/server", "version": BASE}))
+        alias = "@openai/codex-linux-x64"
+        version = "0.170.0-linux-x64"
+        (self.server / "package.json").write_text(json.dumps({"name": "@paperclipai/server", "version": BASE,
+            "optionalDependencies": {alias: f"npm:@openai/codex@{version}"}}))
+        platform_dir = self.target / "node_modules" / alias
+        self.helper_source = platform_dir / "vendor/x86_64-unknown-linux-musl/codex-resources/bwrap"
+        self.helper_source.parent.mkdir(parents=True)
+        self.helper_source.write_bytes(b"test helper")
+        (platform_dir / "package.json").write_text(json.dumps({"name": "@openai/codex", "version": version}))
         (self.server / "dist/build-info.json").write_text(json.dumps({"commit": SERVER_COMMIT}))
         self.adapter.mkdir(parents=True)
         (self.adapter / "package.json").write_text(json.dumps({"name": "@paperclipai/adapter-codex-local", "version": BASE}))
@@ -75,7 +83,8 @@ class NativeReleaseTest(unittest.TestCase):
             "revision": "b" * 40, "ui_sha256": hashlib.sha256(files).hexdigest(), "worker": "new",
             "runtime_sha256": hashlib.sha256(manifest).hexdigest()}))
         manager = Path(__file__).with_name("manage.py").read_text()
-        (self.bundle / "manage.py").write_text(manager.replace(RUNNER_SHA256, hashlib.sha256(b"fixture").hexdigest()))
+        (self.bundle / "manage.py").write_text(manager.replace(RUNNER_SHA256, hashlib.sha256(b"fixture").hexdigest())
+                                             .replace(CODEX_HELPER_SHA256, hashlib.sha256(b"test helper").hexdigest()))
         cli = self.root / ".local/bin/paperclipai"
         cli.write_text('#!/bin/sh\nset -eu\nstore="$HOME/.paperclip/cli"\n'
                        'test "$1" = install && test "$2" = --version\n'
@@ -220,7 +229,7 @@ class NativeReleaseTest(unittest.TestCase):
         self.manage("rollback", "--services-stopped")
 
     def test_summary_release_has_a_distinct_identity_and_complete_runtime(self):
-        self.assertEqual(RELEASE, "ld-2026.1202.0-zh.6")
+        self.assertEqual(RELEASE, "ld-2026.1202.0-zh.7")
         expected = {
             "server/dist/vendor/paperclip-runner/drivers/codex/codex-security-config.js",
             "server/dist/vendor/paperclip-runner/drivers/codex/codex-security-config.js.map",
@@ -236,6 +245,34 @@ class NativeReleaseTest(unittest.TestCase):
             "skills/catalog/bundled/paperclip-operations/summarize-status/SKILL.md",
         }
         self.assertTrue(expected.issubset(RUNTIME), expected.difference(RUNTIME))
+
+    @unittest.skipUnless(runner_platform(), "requires Linux glibc amd64")
+    def test_ld6_upgrade_resolves_server_optional_helper_and_restores_previous_tree(self):
+        previous_revision = "655f484be74bc1d55d13428e2b3167c279c8c657\n"
+        self.marker.write_text(previous_revision)
+        source = self.helper_source
+        dest = self.server / CODEX_HELPER.split("/", 1)[1]
+        source.write_bytes(b"incorrect helper")
+        self.manage("prepare", success=False)
+        self.assertFalse(dest.exists())
+        source.write_bytes(b"test helper")
+        self.manage("prepare")
+        self.manage("apply", "--services-stopped")
+        self.assertEqual(list(dest.parent.iterdir()), [dest])
+        self.assertEqual(dest.read_bytes(), source.read_bytes())
+        self.assertEqual(dest.stat().st_mode & 0o777, 0o555)
+        self.manage("rollback", "--services-stopped")
+        self.assertFalse(dest.exists())
+        self.assertEqual(self.marker.read_text(), previous_revision)
+        self.assertEqual(source.read_bytes(), b"test helper")
+
+    @unittest.skipUnless(runner_platform() and requires_bookworm_helper(), "requires legacy Bookworm bubblewrap")
+    def test_bookworm_missing_required_optional_dependency_refuses_online_staging(self):
+        candidate = self.target / "node_modules/@openai/codex-linux-x64"
+        candidate.rename(self.root / "omitted-platform")
+        self.manage("prepare", success=False)
+        self.assertEqual(self.marker.read_text(), self.legacy)
+        self.assertFalse(self.area.exists())
 
     def test_ld3_upgrade_preserves_documents_and_its_rollback_record(self):
         previous = self.target.parent / ".ld-2026.1202.0-zh.3/state.json"

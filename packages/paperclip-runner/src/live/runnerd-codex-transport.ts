@@ -46,7 +46,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, dirname, posix, resolve } from "node:path";
+import { basename, dirname, isAbsolute, posix, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import type {
@@ -58,6 +58,8 @@ import type {
   CodexTransportProcessInfo,
 } from "../drivers/codex/app-server-transport.js";
 import { createSanitizedCodexEnvironment } from "../drivers/codex/app-server-transport.js";
+import { gitFilesystemRoots, usesExternalRunnerSandbox } from "../drivers/codex/codex-security-config.js";
+import { applyBookwormCodexSandboxTool } from "./codex-sandbox-helper.js";
 import {
   CodexAppServerDriver,
   codexSemanticToolSpecs,
@@ -576,15 +578,7 @@ function projectCopilotRunGrant(
   return projected;
 }
 
-function rotatedRunAttachPayload(
-  state: { commands?: unknown; runAttachTemplate?: unknown },
-  desired: DurableRecoveryIdentity,
-  authorizedTools: Record<string, unknown> | null,
-  completionContract:
-    { revision: string; criterionIds: readonly string[] } | undefined,
-  runtimeContext?: NativeRuntimeContextSnapshot | null,
-  currentInstructions?: { text: string; context: NativeRuntimeContextSnapshot | null },
-): Record<string, unknown> {
+function savedRunAttachTemplate(state: { commands?: unknown; runAttachTemplate?: unknown }): Record<string, unknown> {
   const commands = Array.isArray(state.commands)
     ? state.commands.map(record)
     : [];
@@ -601,7 +595,19 @@ function rotatedRunAttachPayload(
         (command.type === "run.prepare" || command.type === "run.attach") &&
         record(command.payload).provider !== undefined,
     );
-  const seed = persistedTemplate ?? record(commandSeed?.payload);
+  return persistedTemplate ?? record(commandSeed?.payload);
+}
+
+function rotatedRunAttachPayload(
+  state: { commands?: unknown; runAttachTemplate?: unknown },
+  desired: DurableRecoveryIdentity,
+  authorizedTools: Record<string, unknown> | null,
+  completionContract:
+    { revision: string; criterionIds: readonly string[] } | undefined,
+  runtimeContext?: NativeRuntimeContextSnapshot | null,
+  currentInstructions?: { text: string; context: NativeRuntimeContextSnapshot | null },
+): Record<string, unknown> {
+  const seed = savedRunAttachTemplate(state);
   if (seed.provider === undefined)
     throw new Error("native_runner_authority_rotation_seed_unavailable");
   return retargetRunAttachPayload(
@@ -4018,6 +4024,37 @@ export function createCapabilityRunnerdProviderEnvironment(input: Parameters<typ
   return applyProviderObservabilityEnvironment(createCapabilityRunnerdProviderEnvironmentBase(input), input.options.observability, input.provider === "acpx");
 }
 
+/** Cold and replacement daemons use the actual new or saved provider descriptor.
+ * An adopted live process keeps its original validated launch environment. */
+export async function createLocalRunnerdProviderEnvironment(
+  input: Parameters<typeof createCapabilityRunnerdProviderEnvironment>[0],
+  launch: Record<string, unknown>,
+): Promise<NodeJS.ProcessEnv> {
+  const environment = createCapabilityRunnerdProviderEnvironment(input);
+  const { options } = input;
+  const source = options.environment ?? {};
+  if (input.provider !== "codex" || typeof launch.command !== "string" || typeof launch.cwd !== "string"
+    || !isAbsolute(launch.cwd) || options.prepareLaunch || options.runnerFilesystemRoot || options.runnerProcessLauncher
+    || options.homeMode === "preconfigured" || usesPreconfiguredHome(source) || options.externallySandboxed || usesExternalRunnerSandbox(source)
+    || options.codexArgs) return environment;
+  const workingCopies = [
+    record(record(record(launch.runtimeContext).instructions).workingCopy).rootPath,
+    (options.runnerRuntimeContext ?? options.runtimeContext)?.instructions.workingCopy?.rootPath,
+  ].filter((root): root is string => typeof root === "string");
+  await applyBookwormCodexSandboxTool(environment, resolve(fileURLToPath(new URL("../", import.meta.url))), launch.command, [
+    launch.cwd, ...gitFilesystemRoots(source).write, ...new Set(workingCopies),
+    ...(source.PAPERCLIP_GITHUB_BROKER_TOKEN && source.GH_CONFIG_DIR ? [source.GH_CONFIG_DIR] : []),
+  ]);
+  return environment;
+}
+
+/** The outer command sandbox also locates bwrap through the command PATH.
+ * Carry only that qualified change across; credentials remain provider-only. */
+export function localCodexCommandSource(source: NodeJS.ProcessEnv | undefined, providerEnvironment: NodeJS.ProcessEnv): NodeJS.ProcessEnv | undefined {
+  return providerEnvironment.PATH !== undefined && providerEnvironment.PATH !== source?.PATH
+    ? { ...source, PATH: providerEnvironment.PATH } : source;
+}
+
 const OPEN_CODE_RUNNER_ENVIRONMENT_KEYS = new Set([
   "PAPERCLIP_AI_PROVIDER_KEY",
   "PAPERCLIP_AI_PROVIDER_URL",
@@ -6475,6 +6512,11 @@ class DurablePrpCodexTransport implements CodexAppServerTransport {
           )
         : unboundBaseInstructions;
     const completionContract = record(params.completionContract);
+    const cwd = String(params.cwd ?? tmpdir());
+    const environment = await createLocalRunnerdProviderEnvironment({
+      provider, options: { ...this.options, stateDirectory: this.#root, acpxAgent: acpxAgent ?? undefined },
+      identity, codexHome, runtimeContextPath, hasRuntimeContext: runtimeContext !== null, acpxSidecarPath,
+    }, { command: effectiveCodexCommand, cwd, runtimeContext });
     const runAttachTemplate = {
       observeCredentials: this.options.observeCredentials !== false,
       authorizedTools: this.#authorizedTools,
@@ -6483,28 +6525,14 @@ class DurablePrpCodexTransport implements CodexAppServerTransport {
       provider: createRunnerProviderLaunch(runnerProviderLaunchRequirements(
         this.options, identity, params, runtimeContext, baseInstructions,
       ), {
-        options: this.options, root: this.#root, cwd: String(params.cwd ?? tmpdir()),
+        options: provider === "codex" ? { ...this.options, environment: localCodexCommandSource(this.options.environment, environment) } : this.options,
+        root: this.#root, cwd,
         codexHome, providerNodeCommand, codexCommand: effectiveCodexCommand,
         opencodeProxyPath, acpxSidecarPath, cursorCloudProxyPath,
       }),
     };
     return { runAttachTemplate, runnerAcpxLaunchProfile, runnerOpenCodeLaunchProfile, runnerCursorCloudLaunchProfile,
-      environment: withRunnerdProviderTrace(
-        createCapabilityRunnerdProviderEnvironment({
-          provider,
-          options: {
-            ...this.options,
-            stateDirectory: this.#root,
-            acpxAgent: acpxAgent ?? undefined,
-          },
-          identity,
-          codexHome,
-          runtimeContextPath,
-          hasRuntimeContext: runtimeContext !== null,
-          acpxSidecarPath,
-        }),
-        this.options.environment,
-      ),
+      environment: withRunnerdProviderTrace(environment, this.options.environment),
     };
 
     }
@@ -7233,6 +7261,12 @@ class DurablePrpCodexTransport implements CodexAppServerTransport {
       this.#assertStartupOpen();
       this.#recordPreparedWorkingDirectory({ provider: record(record(controlPlaneState!.runAttachTemplate).provider) });
     }
+    const savedDescriptor = record(savedRunAttachTemplate(controlPlaneState!).provider);
+    const needsLaunchEnvironment = preparesProviderLaunch || (provider === "codex" && !this.options.prepareLaunch && (rotatedAuthority || sourceAttachmentTarget));
+    const localEnvironment = !needsLaunchEnvironment ? {} : await createLocalRunnerdProviderEnvironment({
+      provider, options: { ...this.options, stateDirectory: this.#root }, identity, codexHome, runtimeContextPath,
+      hasRuntimeContext: runtimeContext !== null, acpxSidecarPath,
+    }, { ...savedDescriptor, ...(this.options.resumeWorkingDirectory ? { cwd: this.options.resumeWorkingDirectory } : {}) });
     let environmentPrepared: PreparedRunnerProviderLaunch | undefined;
     if (this.options.recoveryLaunch) {
       const requirements = this.options.recoveryLaunch.requirements;
@@ -7297,7 +7331,7 @@ class DurablePrpCodexTransport implements CodexAppServerTransport {
           createRunnerdCodexAppServerArgs({
             args: this.options.codexArgs,
             disableWebSearch: this.options.disableCodexWebSearch,
-            environment: this.options.environment,
+            environment: localCodexCommandSource(this.options.environment, localEnvironment),
             codexHome,
             workingDirectory: this.options.resumeWorkingDirectory,
             runtimeStateRoot: this.options.runnerFilesystemRoot ?? this.#root,
@@ -7570,21 +7604,7 @@ class DurablePrpCodexTransport implements CodexAppServerTransport {
           acpxLaunchProfile: runnerAcpxLaunchProfile,
           opencodeLaunchProfile: runnerOpenCodeLaunchProfile,
           cursorCloudLaunchProfile: runnerCursorCloudLaunchProfile,
-          environment: this.options.prepareLaunch ? {} : withRunnerdProviderTrace(
-            createCapabilityRunnerdProviderEnvironment({
-              provider,
-              options: {
-                ...this.options,
-                stateDirectory: this.#root,
-              },
-              identity,
-              codexHome,
-              runtimeContextPath,
-              hasRuntimeContext: runtimeContext !== null,
-              acpxSidecarPath,
-            }),
-            this.options.environment,
-          ),
+          environment: this.options.prepareLaunch ? {} : withRunnerdProviderTrace(localEnvironment, this.options.environment),
           diagnosticsDirectory: resolve(this.#root, "diagnostics"),
           processLauncher: this.options.runnerProcessLauncher,
           isRunnerConnected: () => core.activeRunnerConnectionCount() > 0,

@@ -18,9 +18,11 @@ does not authorize production access, deployment, credential use or publication.
 4. Attempt a callback to a different project and company; verify refusal and
    no revision. Block a generation, fail a run and reject wake enqueue; confirm
    a reason replaces the spinner, and a deliberate retry can succeed.
-5. Apply LD6 to LD5 and earlier supported managed npm installations and roll it back in an isolated Linux filesystem. Check the prior marker, runtime and UI hashes, and the prior release’s saved rollback record. Also use the published install procedure with a fresh service account.
+5. Apply LD7 to LD6 and earlier supported managed npm installations and roll it back in an isolated Linux filesystem. Check the prior marker, runtime and UI hashes, and the prior release’s saved rollback record. Also use the published install procedure with a fresh service account.
    Restore the previous agent config revision before rolling binaries back.
    Compare prior files, original npm daemon, instructions and revisions.
+6. In the installed package, run verify-codex.mjs with the service account. Check
+   a real thread/start and scoped filesystem operations on Bookworm before model acceptance.
 
 Evidence is recorded in the repair PR. A scripted provider exercises real
 runner/HTTP/database transport but is not a model-generated summary or login

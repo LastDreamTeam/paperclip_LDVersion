@@ -158,7 +158,7 @@ export function codexNetworkAccess(source: NodeJS.ProcessEnv = process.env): boo
   return source.PAPERCLIP_RUNNER_NETWORK_ACCESS === "enabled";
 }
 
-function gitFilesystemRoots(source: NodeJS.ProcessEnv): { read: string[]; write: string[] } {
+export function gitFilesystemRoots(source: NodeJS.ProcessEnv): { read: string[]; write: string[] } {
   const read: string[] = [];
   const write: string[] = [];
   try {

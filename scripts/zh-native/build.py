@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Package the reproducible native LD6 release from production UI, TypeScript and catalog builds."""
+"""Package the reproducible native LD7 release from production UI, TypeScript and catalog builds."""
 
 import argparse
 import gzip
@@ -12,7 +12,7 @@ import re
 import tarfile
 import tempfile
 
-from manage import (BASE, BOOKWORM_PROBE, CODEX, CODEX_SECURITY_CONFIG, CONTROLLER, EXECUTOR, PLATFORM, RELEASE, RUNNER, RUNNER_SHA256, RUNNER_VENDOR, RUNTIME, SUMMARY_SKILL,
+from manage import (BASE, BOOKWORM_PROBE, CODEX, CODEX_HELPER_MODULE, CODEX_HELPER_SHA256, CODEX_SECURITY_CONFIG, CODEX_TRANSPORT, CONTROLLER, EXECUTOR, PLATFORM, RELEASE, RUNNER, RUNNER_SHA256, RUNNER_VENDOR, RUNTIME, SUMMARY_SKILL,
                     SERVER_COMMIT, digest, require, runtime_manifest, tree_manifest, worker_id)
 
 
@@ -44,6 +44,10 @@ def pack(dist, revision, runner, output):
     require(digest(runner) == RUNNER_SHA256, "Unexpected Bookworm Runner binary.")
     require("function codexFilesystemOverride(" in runtime[CODEX_SECURITY_CONFIG].read_text("utf-8"),
             "Rebuild the Runner SDK before packaging the Codex filesystem policy.")
+    transport = runtime[CODEX_TRANSPORT].read_text("utf-8")
+    require(CODEX_HELPER_SHA256 in runtime[CODEX_HELPER_MODULE].read_text("utf-8")
+            and "applyBookwormCodexSandboxTool" in transport and "localCodexCommandSource" in transport,
+            "Rebuild the Runner SDK before packaging the Debian 12 Codex helper integration.")
     require(RUNNER_SHA256 in runtime[BOOKWORM_PROBE].read_text("utf-8")
             and "--build-metadata" in runtime[BOOKWORM_PROBE].read_text("utf-8")
             and "bin/ld-bookworm-x64/paperclip-runnerd" in runtime[BOOKWORM_PROBE].read_text("utf-8")
@@ -51,7 +55,7 @@ def pack(dist, revision, runner, output):
             and "/lib64/ld-linux-x86-64.so.2" in runtime[PLATFORM].read_text("utf-8")
             and "localBookwormCodexRunnerSupported" in runtime["server/dist/services/agent-runner-selection.js"].read_text("utf-8")
             and 'resolvePaperclipRunnerBinaryAsync(undefined, "remote")' in runtime[EXECUTOR].read_text("utf-8")
-            and "resolveCodexLocalCli" in runtime[CODEX].read_text("utf-8"), "Rebuild the LD6 runtime packages before packaging.")
+            and "resolveCodexLocalCli" in runtime[CODEX].read_text("utf-8"), "Rebuild the LD7 runtime packages before packaging.")
     catalog = json.loads(runtime["skills/generated/catalog.json"].read_text("utf-8"))
     require(catalog == json.loads(runtime["skills/dist/generated/catalog.json"].read_text("utf-8")),
             "Rebuild the skills catalog so both packaged manifests match.")
@@ -73,6 +77,7 @@ def pack(dist, revision, runner, output):
     content = {"UI_SHA256SUMS": files, "RUNTIME_SHA256SUMS": runtime_files,
                "release.json": (json.dumps(info, indent=2) + "\n").encode(),
                "manage.py": (here / "manage.py").read_text("utf-8").encode(),
+               "verify-codex.mjs": (here / "verify-codex.mjs").read_text("utf-8").encode(),
                "UPGRADE.zh-CN.md": (here / "UPGRADE.zh-CN.md").read_text("utf-8").encode(),
                "CODEX.zh-CN.md": (here / "CODEX.zh-CN.md").read_text("utf-8").encode(),
                "LICENSE": (here.parent.parent / "LICENSE").read_text("utf-8").encode()}

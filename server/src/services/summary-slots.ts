@@ -31,7 +31,7 @@ import { builtInAgentService } from "./built-in-agents.js";
 import { agentService } from "./agents.js";
 import { issueService } from "./issues.js";
 import { summaryGenerationIssueFailureReason } from "./summary-slot-finalization.js";
-import { CODEX_LAUNCH_CONTRACT_ACTION, rejectedCodexLaunchContract } from "./native-runtime/codex-launch-contract.js";
+import { CODEX_LAUNCH_CONTRACT_ACTION, CODEX_SANDBOX_HELPER_ACTION, rejectedCodexLaunchContract } from "./native-runtime/codex-launch-contract.js";
 
 /** Built-in agent key for the Summarizer bundle (see PAP-13920). */
 export const SUMMARIZER_BUILT_IN_KEY = "summarizer";
@@ -286,11 +286,13 @@ export function summarySlotService(db: Db) {
       )
       .limit(1)
       .then((rows) => rows[0]);
-    const launchRejected = run?.status === "failed" && (
-      (run.errorCode === "configuration_incomplete" && run.error === CODEX_LAUNCH_CONTRACT_ACTION)
-      || (run.errorCode === "native_session_interrupted" && rejectedCodexLaunchContract(run.error))
-    );
-    if (issueFailure) return { ...slot, status: "failed", failureReason: launchRejected ? CODEX_LAUNCH_CONTRACT_ACTION : issueFailure };
+    let launchFailure: string | null = null;
+    if (run?.status === "failed") {
+      if (run.errorCode === "configuration_incomplete" &&
+        (run.error === CODEX_LAUNCH_CONTRACT_ACTION || run.error === CODEX_SANDBOX_HELPER_ACTION)) launchFailure = run.error;
+      if (run.errorCode === "native_session_interrupted" && rejectedCodexLaunchContract(run.error)) launchFailure = CODEX_LAUNCH_CONTRACT_ACTION;
+    }
+    if (issueFailure) return { ...slot, status: "failed", failureReason: launchFailure ?? issueFailure };
     // A reopened issue alone is insufficient: require work dispatched since the recorded failure.
     const active = { ...slot, status: "generating" as const, failureReason: null };
     if (run && ["queued", "running", "scheduled_retry"].includes(run.status)) return active;
@@ -315,7 +317,7 @@ export function summarySlotService(db: Db) {
       .limit(1)
       .then((rows) => rows[0]);
     if (wake && ["queued", "deferred_issue_execution", "claimed"].includes(wake.status)) return active;
-    if (launchRejected) return { ...slot, status: "failed", failureReason: CODEX_LAUNCH_CONTRACT_ACTION };
+    if (launchFailure) return { ...slot, status: "failed", failureReason: launchFailure };
     if (!run) {
       if (!wake) return slot;
       const reason = wake.reason === "heartbeat.wakeOnDemand.disabled"

@@ -11,7 +11,7 @@ import unittest
 from unittest.mock import patch
 
 import build
-from manage import BOOKWORM_PROBE, CODEX, CODEX_SECURITY_CONFIG, CONTROLLER, EXECUTOR, PLATFORM, RELEASE, RUNNER, RUNNER_VENDOR, RUNTIME, SUMMARY_SKILL
+from manage import BOOKWORM_PROBE, CODEX, CODEX_HELPER_MODULE, CODEX_HELPER_SHA256, CODEX_SECURITY_CONFIG, CODEX_TRANSPORT, CONTROLLER, EXECUTOR, PLATFORM, RELEASE, RUNNER, RUNNER_VENDOR, RUNTIME, SUMMARY_SKILL
 
 
 class NativeArchiveTest(unittest.TestCase):
@@ -45,6 +45,8 @@ class NativeArchiveTest(unittest.TestCase):
         self.source(EXECUTOR).write_text('resolvePaperclipRunnerBinaryAsync(undefined, "remote")')
         self.source(CODEX).write_text("resolveCodexLocalCli")
         self.source(CODEX_SECURITY_CONFIG).write_text("function codexFilesystemOverride() {}")
+        self.source(CODEX_TRANSPORT).write_text("applyBookwormCodexSandboxTool localCodexCommandSource")
+        self.source(CODEX_HELPER_MODULE).write_text(CODEX_HELPER_SHA256)
         skill_bytes = self.source(SUMMARY_SKILL).read_bytes()
         skill_hash = hashlib.sha256(skill_bytes).hexdigest()
         content_hash = hashlib.sha256(json.dumps(
@@ -54,7 +56,7 @@ class NativeArchiveTest(unittest.TestCase):
                               "contentHash": f"sha256:{content_hash}"}]}
         for name in ("skills/generated/catalog.json", "skills/dist/generated/catalog.json"):
             self.source(name).write_text(json.dumps(catalog))
-        for name in ("manage.py", "UPGRADE.zh-CN.md", "CODEX.zh-CN.md"):
+        for name in ("manage.py", "verify-codex.mjs", "UPGRADE.zh-CN.md", "CODEX.zh-CN.md"):
             (self.here / name).write_text(name)
         (self.root / "LICENSE").write_text("test license")
         self.output = self.root / f"paperclip-{RELEASE}.tar.gz"
@@ -90,6 +92,12 @@ class NativeArchiveTest(unittest.TestCase):
 
     def test_stale_compiled_runner_sdk_is_rejected(self):
         self.source(CODEX_SECURITY_CONFIG).write_text("// previous SDK build")
+        with self.assertRaisesRegex(ValueError, "Rebuild the Runner SDK"):
+            self.pack()
+        self.assertFalse(self.output.exists())
+
+    def test_stale_provider_helper_is_rejected(self):
+        self.source(CODEX_HELPER_MODULE).write_text("// stale artifact")
         with self.assertRaisesRegex(ValueError, "Rebuild the Runner SDK"):
             self.pack()
         self.assertFalse(self.output.exists())

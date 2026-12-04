@@ -1,5 +1,6 @@
 {
   "Written by": "写回者",
+  "Codex could not start its sandbox helper. Verify the managed Codex installation and the Paperclip Runner's Debian 12 helper, then retry the task.": "Codex 沙箱启动失败。请管理员核验托管的 Codex 安装和 Paperclip Runner 的 Debian 12 沙箱组件，然后重试任务。",
   "Codex did not start because its launch arguments exceeded the Runner limits. Update the Paperclip Runner integration, then retry the task.": "Codex 启动参数超出 Runner 限制，模型尚未启动。请升级包含 Runner 修复的 Paperclip 版本，再重试任务。",
   "Summary generation task {{value1}} is blocked before writing a summary. Open the task for details.": "任务 {{value1}} 在写入摘要前受阻。打开任务可查看详情。",
   "Summary generation task {{value1}} was cancelled before writing a summary.": "任务 {{value1}} 在写入摘要前已取消。",

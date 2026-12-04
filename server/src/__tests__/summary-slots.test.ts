@@ -553,6 +553,21 @@ describeEmbeddedPostgres("summary slot service", () => {
       expect((await svc.getSlot(selector)).slot).toMatchObject({ status: "failed", failureReason: action });
     });
 
+    it("explains a Codex sandbox startup failure and keeps retry available", async () => {
+      const companyId = await seedCompany();
+      const projectId = await seedProject(companyId);
+      const agentId = await seedSummarizer(companyId);
+      const svc = summarySlotService(db);
+      const selector = projectSelector(companyId, projectId);
+      const { generatingIssue } = await svc.generate(selector, {});
+      const action = "Codex could not start its sandbox helper. Verify the managed Codex installation and the Paperclip Runner's Debian 12 helper, then retry the task.";
+      await db.insert(heartbeatRuns).values({ companyId, agentId, issueId: generatingIssue.id, status: "failed",
+        errorCode: "configuration_incomplete", error: action });
+      await issueService(db).update(generatingIssue.id, { status: "blocked" });
+      expect((await svc.getSlot(selector)).slot).toMatchObject({ status: "failed", failureReason: action });
+      expect((await svc.generate(selector, {})).alreadyGenerating).toBe(false);
+    });
+
     it("fails a completed checkout with no persisted revision and allows exactly one retry", async () => {
       const companyId = await seedCompany();
       const projectId = await seedProject(companyId);
