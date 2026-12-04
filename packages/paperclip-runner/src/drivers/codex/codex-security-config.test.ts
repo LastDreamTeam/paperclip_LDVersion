@@ -7,6 +7,7 @@ import { dirname, join, resolve } from "node:path";
 import { resolvePinnedCodexCommand } from "./codex-command.js";
 import { evalProviderTransportOptions } from "../../cli/eval-provider-runtime.js";
 import { describe, expect, it } from "vitest";
+import { parse } from "smol-toml";
 
 import {
   CODEX_PROVIDER_CREDENTIAL_ENVIRONMENT_KEYS,
@@ -19,6 +20,37 @@ import {
 } from "./codex-security-config.js";
 
 describe("Codex security configuration", () => {
+  it("keeps long filesystem policies bounded without granting the skill store or its other bundles", () => {
+    // Skills and instructions use content-addressed directories shared across
+    // companies. The store path itself must never receive a read grant.
+    const store = resolve(tmpdir(), '实例目录.".'.repeat(12), "runtime-context-assets", "bundles");
+    const skills = Array.from({ length: 25 }, (_, i) => join(store, String(i + 1).padStart(64, "0")));
+    const home = resolve(tmpdir(), "isolated-codex");
+    const protectedRoot = resolve(tmpdir(), "protected-state");
+    const workingCopy = resolve(tmpdir(), "agent-files");
+    const separate = [join(protectedRoot, "first"), join(protectedRoot, "second"), join(store, "[literal-or-glob]")];
+    const args = createIsolatedCodexAppServerArgs({ HOME: home, CODEX_HOME: home }, [...skills, ...separate], workingCopy, [protectedRoot]);
+    expect(args.length).toBeLessThanOrEqual(64);
+    expect(args.every(arg => Buffer.byteLength(arg) <= 4096 && !arg.includes("\0"))).toBe(true);
+    const flatGrants = skills.map(root => `${JSON.stringify(root)}="read"`).join(",");
+    expect(Buffer.byteLength(flatGrants)).toBeGreaterThan(4096);
+    for (const [profile, access] of [
+      ["paperclip-runner-workspace-only", "write"],
+      ["paperclip-runner-workspace-read-only", "read"],
+    ]) {
+      const arg = args.find(arg => arg.startsWith(`permissions.${profile}.filesystem=`))!;
+      const { filesystem } = parse(arg.slice(arg.indexOf(".filesystem=") + 1)) as {
+        filesystem: Record<string, string | Record<string, string>>;
+      };
+      expect(filesystem).toEqual({
+        ":root": "none", ":tmpdir": "none", ":minimal": "read", ":workspace_roots": { ".": access },
+        [protectedRoot]: "none", [home]: "none", [join(home, "generated_images")]: "read", [workingCopy]: access,
+        [store]: Object.fromEntries(skills.map((_, i) => [String(i + 1).padStart(64, "0"), "read"])),
+        ...Object.fromEntries(separate.map(path => [path, "read"])),
+      });
+    }
+  });
+
   it("enables the update_plan checklist tool before policy overrides and the app-server subcommand", () => {
     for (const disableWebSearch of [false, true]) {
       const args = createIsolatedCodexAppServerArgs({ HOME: "/host/home" }, [], undefined, [], disableWebSearch);

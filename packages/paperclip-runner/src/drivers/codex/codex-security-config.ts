@@ -1,6 +1,6 @@
 import { usesPreconfiguredHome } from "../preconfigured-home.js";
 import { CERTIFICATE_ENVIRONMENT_KEYS, configuredEnvironmentKeys } from "../../configured-environment.js";
-import { resolve, isAbsolute, join, dirname, delimiter, relative, sep } from "node:path";
+import { resolve, isAbsolute, join, dirname, basename, delimiter, relative, sep } from "node:path";
 import { closeSync, constants, existsSync, fstatSync, openSync, realpathSync, readFileSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import { QUALIFIED_ACPX_PROFILES } from "../acpx/qualified-profiles.js";
@@ -256,6 +256,47 @@ function tomlString(value: string): string {
   return JSON.stringify(value);
 }
 
+type FilesystemAccess = "none" | "read" | "write";
+type FilesystemRule = readonly [string, FilesystemAccess];
+
+function codexFilesystemOverride(profile: string, rules: FilesystemRule[], workspace?: FilesystemAccess): string {
+  const prefix = `permissions.${profile}.filesystem=`;
+  const entry = (key: string, access: FilesystemAccess) => `${tomlString(key)}=${tomlString(access)}`;
+  const serialize = (entries: string[]) => {
+    if (workspace) entries.push(`":workspace_roots"={"."=${tomlString(workspace)}}`);
+    return `${prefix}{${entries.join(",")}}`;
+  };
+  const flat = serialize(rules.map(([key, access]) => entry(key, access)));
+  if (Buffer.byteLength(flat) <= 4096) return flat;
+
+  // The native Codex format accepts exact subpaths under an absolute anchor.
+  // Listing children without a "." rule grants nothing to the parent or its
+  // other children. Keep named roots, explicit parent rules and globs intact.
+  const explicit = new Set(rules.map(([key]) => key));
+  const groups = new Map<string, string[]>();
+  const groupedRoots = new Map<string, string>();
+  for (const [key, access] of rules) {
+    const parent = dirname(key);
+    const child = basename(key);
+    if (access !== "read" || !isAbsolute(key) || parent === dirname(parent) || explicit.has(parent)
+      || /[*?\[\]{}]/.test(parent) || !/^[a-zA-Z0-9_. -]+$/.test(child)) continue;
+    const entries = groups.get(parent) ?? [];
+    entries.push(entry(child, access));
+    groups.set(parent, entries);
+    groupedRoots.set(key, parent);
+  }
+  const emitted = new Set<string>();
+  const compact = rules.flatMap(([key, access]) => {
+    const parent = groupedRoots.get(key);
+    const group = parent === undefined ? undefined : groups.get(parent);
+    if (access !== "read" || parent === undefined || !group || group.length < 2) return [entry(key, access)];
+    if (emitted.has(parent)) return [];
+    emitted.add(parent);
+    return [`${tomlString(parent)}={${group.join(",")}}`];
+  });
+  return serialize(compact);
+}
+
 export const CODEX_UPDATE_PLAN_TOOL_CONFIG = "tools.update_plan.enabled=true";
 
 export function createIsolatedCodexAppServerArgs(
@@ -308,41 +349,20 @@ export function createIsolatedCodexAppServerArgs(
   const generatedImageRoots = generatedImagesRoot
     && !(preconfiguredHome && codexPathInside(preconfiguredHome, generatedImagesRoot))
     ? [generatedImagesRoot] : [];
-  const filesystemRules = [
-    `":root"="none"`,
-    `":minimal"="read"`,
-    `":tmpdir"="none"`,
-    ...deniedHostRoots.map((path) => `${tomlString(path)}="none"`),
-    ...protectedPaths.map((path) => `${tomlString(resolve(path))}="none"`),
-    ...(usesPreconfiguredHome(source) && source.HOME ? [`${tomlString(source.HOME)}="write"`] : []),
-    ...readOnlyRoots.map((path) => `${tomlString(resolve(path))}="read"`),
-    ...generatedImageRoots.map((path) => `${tomlString(path)}="read"`),
-    ...gitRoots.read.map((path) => `${tomlString(path)}="read"`),
-    ...gitRoots.write.map((path) => `${tomlString(path)}="write"`),
-    ...(instructionWorkingCopyRoot ? [`${tomlString(resolve(instructionWorkingCopyRoot))}="write"`] : []),
-    ...(source.PAPERCLIP_GITHUB_BROKER_TOKEN && source.GH_CONFIG_DIR
-      ? [`${tomlString(resolve(source.GH_CONFIG_DIR))}="write"`] : []),
-    `":workspace_roots"={"."="write"}`,
-  ].join(",");
-  const planningFilesystemRules = externalRunnerSandbox ? [
-    `":root"="read"`,
-    ...(source.PAPERCLIP_GITHUB_BROKER_TOKEN && source.GH_CONFIG_DIR
-      ? [`${tomlString(resolve(source.GH_CONFIG_DIR))}="write"`] : []),
-  ].join(",") : [
-    `":root"="none"`,
-    `":minimal"="read"`,
-    `":tmpdir"="none"`,
-    ...deniedHostRoots.map((path) => `${tomlString(path)}="none"`),
-    ...protectedPaths.map((path) => `${tomlString(resolve(path))}="none"`),
-    ...(usesPreconfiguredHome(source) && source.HOME ? [`${tomlString(source.HOME)}="read"`] : []),
-    ...readOnlyRoots.map((path) => `${tomlString(resolve(path))}="read"`),
-    ...generatedImageRoots.map((path) => `${tomlString(path)}="read"`),
-    ...[...gitRoots.read, ...gitRoots.write].map((path) => `${tomlString(path)}="read"`),
-    ...(instructionWorkingCopyRoot ? [`${tomlString(resolve(instructionWorkingCopyRoot))}="read"`] : []),
-    ...(source.PAPERCLIP_GITHUB_BROKER_TOKEN && source.GH_CONFIG_DIR
-      ? [`${tomlString(resolve(source.GH_CONFIG_DIR))}="write"`] : []),
-    `":workspace_roots"={"."="read"}`,
-  ].join(",");
+  const broker: FilesystemRule[] = source.PAPERCLIP_GITHUB_BROKER_TOKEN && source.GH_CONFIG_DIR
+    ? [[resolve(source.GH_CONFIG_DIR), "write"]] : [];
+  const filesystem = (profile: string, access: "read" | "write") => codexFilesystemOverride(profile, [
+    [":root", "none"], [":minimal", "read"], [":tmpdir", "none"],
+    ...deniedHostRoots.map(path => [path, "none"] as const),
+    ...protectedPaths.map(path => [resolve(path), "none"] as const),
+    ...(usesPreconfiguredHome(source) && source.HOME ? [[source.HOME, access] as const] : []),
+    ...readOnlyRoots.map(path => [resolve(path), "read"] as const),
+    ...generatedImageRoots.map(path => [path, "read"] as const),
+    ...gitRoots.read.map(path => [path, "read"] as const),
+    ...gitRoots.write.map(path => [path, access] as const),
+    ...(instructionWorkingCopyRoot ? [[resolve(instructionWorkingCopyRoot), access] as const] : []),
+    ...broker,
+  ], access);
   const commandEnv = Object.entries(commandEnvironment)
     .map(([key, value]) => `${key}=${tomlString(value)}`)
     .join(",");
@@ -353,7 +373,7 @@ export function createIsolatedCodexAppServerArgs(
     "-c",
     `default_permissions=${tomlString(defaultPermissionProfile)}`,
     "-c",
-    `permissions.${CODEX_SKILLLESS_PERMISSION_PROFILE}.filesystem={${filesystemRules}}`,
+    filesystem(CODEX_SKILLLESS_PERMISSION_PROFILE, "write"),
     "-c",
     `permissions.${CODEX_SKILLLESS_PERMISSION_PROFILE}.network.enabled=${networkAccess}`,
     ...(externalRunnerSandbox
@@ -365,7 +385,9 @@ export function createIsolatedCodexAppServerArgs(
         ]
       : []),
     "-c",
-    `permissions.${CODEX_PLANNING_PERMISSION_PROFILE}.filesystem={${planningFilesystemRules}}`,
+    externalRunnerSandbox
+      ? codexFilesystemOverride(CODEX_PLANNING_PERMISSION_PROFILE, [[":root", "read"], ...broker])
+      : filesystem(CODEX_PLANNING_PERMISSION_PROFILE, "read"),
     "-c",
     `permissions.${CODEX_PLANNING_PERMISSION_PROFILE}.network.enabled=${networkAccess}`,
     ...(externalRunnerSandbox
