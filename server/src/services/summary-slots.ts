@@ -31,6 +31,7 @@ import { builtInAgentService } from "./built-in-agents.js";
 import { agentService } from "./agents.js";
 import { issueService } from "./issues.js";
 import { summaryGenerationIssueFailureReason } from "./summary-slot-finalization.js";
+import { CODEX_LAUNCH_CONTRACT_ACTION, rejectedCodexLaunchContract } from "./native-runtime/codex-launch-contract.js";
 
 /** Built-in agent key for the Summarizer bundle (see PAP-13920). */
 export const SUMMARIZER_BUILT_IN_KEY = "summarizer";
@@ -255,7 +256,9 @@ export function summarySlotService(db: Db) {
     const issueFailure = issue
       ? summaryGenerationIssueFailureReason(issue)
       : "Summary generation task is no longer available.";
-    if (issueFailure) return { ...slot, status: "failed", failureReason: issueFailure };
+    if (issueFailure && (issue?.status !== "blocked" || !issue.assigneeAgentId)) {
+      return { ...slot, status: "failed", failureReason: issueFailure };
+    }
     if (!issue?.assigneeAgentId) {
       return { ...slot, status: "failed", failureReason: "The summary generation task has no assigned agent. Retry generation." };
     }
@@ -264,21 +267,30 @@ export function summarySlotService(db: Db) {
     const runIssueId = sql`coalesce(${heartbeatRuns.nativeIssueId}::text, ${heartbeatRuns.issueId}::text, ${heartbeatRuns.contextSnapshot}->>'issueId',
       case when ${heartbeatRuns.id} in (${issue.checkoutRunId}::uuid, ${issue.executionRunId}::uuid) then ${issue.id}::text end)`;
     const run = await db
-      .select({ status: heartbeatRuns.status, errorCode: heartbeatRuns.errorCode })
+      .select({
+        status: heartbeatRuns.status, errorCode: heartbeatRuns.errorCode,
+        error: sql<string | null>`case when ${heartbeatRuns.errorCode} in ('configuration_incomplete', 'native_session_interrupted')
+          then left(${heartbeatRuns.error}, 2000) end`,
+      })
       .from(heartbeatRuns)
       .where(and(
         eq(heartbeatRuns.companyId, slot.companyId),
         eq(heartbeatRuns.agentId, issue.assigneeAgentId),
         sql`${runIssueId} = ${issue.id}`,
-        slot.status === "failed" ? gte(heartbeatRuns.createdAt, slot.updatedAt) : undefined,
+        slot.status === "failed" && !issueFailure ? gte(heartbeatRuns.createdAt, slot.updatedAt) : undefined,
       ))
       .orderBy(
-        sql`case when ${heartbeatRuns.status} in ('queued', 'running', 'scheduled_retry') then 0 else 1 end`,
+        ...(issueFailure ? [] : [sql`case when ${heartbeatRuns.status} in ('queued', 'running', 'scheduled_retry') then 0 else 1 end`]),
         desc(heartbeatRuns.createdAt),
         desc(heartbeatRuns.id),
       )
       .limit(1)
       .then((rows) => rows[0]);
+    const launchRejected = run?.status === "failed" && (
+      (run.errorCode === "configuration_incomplete" && run.error === CODEX_LAUNCH_CONTRACT_ACTION)
+      || (run.errorCode === "native_session_interrupted" && rejectedCodexLaunchContract(run.error))
+    );
+    if (issueFailure) return { ...slot, status: "failed", failureReason: launchRejected ? CODEX_LAUNCH_CONTRACT_ACTION : issueFailure };
     // A reopened issue alone is insufficient: require work dispatched since the recorded failure.
     const active = { ...slot, status: "generating" as const, failureReason: null };
     if (run && ["queued", "running", "scheduled_retry"].includes(run.status)) return active;
@@ -303,6 +315,7 @@ export function summarySlotService(db: Db) {
       .limit(1)
       .then((rows) => rows[0]);
     if (wake && ["queued", "deferred_issue_execution", "claimed"].includes(wake.status)) return active;
+    if (launchRejected) return { ...slot, status: "failed", failureReason: CODEX_LAUNCH_CONTRACT_ACTION };
     if (!run) {
       if (!wake) return slot;
       const reason = wake.reason === "heartbeat.wakeOnDemand.disabled"

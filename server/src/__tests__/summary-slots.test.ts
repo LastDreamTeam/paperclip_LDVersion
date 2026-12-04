@@ -534,6 +534,25 @@ describeEmbeddedPostgres("summary slot service", () => {
       expect(retry.generatingIssue.id).not.toBe(generated.generatingIssue.id);
     });
 
+    it.each(["current", "legacy"])("explains a %s Runner launch refusal after the generation task is blocked", async (format) => {
+      const companyId = await seedCompany();
+      const projectId = await seedProject(companyId);
+      const agentId = await seedSummarizer(companyId);
+      const svc = summarySlotService(db);
+      const selector = projectSelector(companyId, projectId);
+      const generated = await svc.generate(selector, {});
+      const action = "Codex did not start because its launch arguments exceeded the Runner limits. Update the Paperclip Runner integration, then retry the task.";
+      const envelope = { commandId: "private-command-id", commandType: "run.prepare", status: "failed",
+        result: { code: "command_execution_failed", message: "Codex arguments exceed the bounded launch contract" } };
+      await db.insert(heartbeatRuns).values({
+        companyId, agentId, issueId: generated.generatingIssue.id, status: "failed",
+        errorCode: format === "legacy" ? "native_session_interrupted" : "configuration_incomplete",
+        error: format === "legacy" ? `PRP command run.prepare failed: ${JSON.stringify(envelope)}` : action,
+      });
+      await issueService(db).update(generated.generatingIssue.id, { status: "blocked" });
+      expect((await svc.getSlot(selector)).slot).toMatchObject({ status: "failed", failureReason: action });
+    });
+
     it("fails a completed checkout with no persisted revision and allows exactly one retry", async () => {
       const companyId = await seedCompany();
       const projectId = await seedProject(companyId);

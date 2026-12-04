@@ -13,6 +13,7 @@ const CODES_THAT_KEEP_THEIR_MEANING: ReadonlySet<string> = new Set([
   "native_provider_approval_required",
   "native_provider_usage_limit",
   "native_provider_model_rejected",
+  "configuration_incomplete",
   "native_provider_runtime_missing",
   "native_provider_state_incompatible",
   "native_provider_side_effect_pending",

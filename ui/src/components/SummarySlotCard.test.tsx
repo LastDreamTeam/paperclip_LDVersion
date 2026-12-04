@@ -493,6 +493,25 @@ describe("SummarySlotCard", () => {
     }
   });
 
+  it("shows the Runner upgrade and retry action in Chinese on a blocked generation", async () => {
+    const language = i18n.language;
+    try {
+      await i18n.changeLanguage("zh-CN");
+      mockSummarySlotsApi.get.mockResolvedValue({
+        slot: slot({ status: "failed", generatingIssueId: "issue-1",
+          failureReason: "Codex did not start because its launch arguments exceeded the Runner limits. Update the Paperclip Runner integration, then retry the task." }),
+        document: null,
+        generatingIssue: issue({ status: "blocked" }),
+      });
+      root = renderCard(container);
+      await flushQueries();
+      expect(container.textContent).toContain("请升级包含 Runner 修复的 Paperclip 版本，再重试任务");
+      expect(container.querySelector('a[href="/issues/PAP-14000"]')).not.toBeNull();
+    } finally {
+      await i18n.changeLanguage(language);
+    }
+  });
+
   it("updates the revision author and time when polling completes a refresh without a live event", async () => {
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
     try {

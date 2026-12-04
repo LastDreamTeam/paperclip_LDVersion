@@ -1,5 +1,6 @@
 {
   "Written by": "写回者",
+  "Codex did not start because its launch arguments exceeded the Runner limits. Update the Paperclip Runner integration, then retry the task.": "Codex 启动参数超出 Runner 限制，模型尚未启动。请升级包含 Runner 修复的 Paperclip 版本，再重试任务。",
   "Summary generation task {{value1}} is blocked before writing a summary. Open the task for details.": "任务 {{value1}} 在写入摘要前受阻。打开任务可查看详情。",
   "Summary generation task {{value1}} was cancelled before writing a summary.": "任务 {{value1}} 在写入摘要前已取消。",
   "Summary generation task {{value1}} finished without writing a summary.": "任务 {{value1}} 已结束，但没有写入摘要修订。",

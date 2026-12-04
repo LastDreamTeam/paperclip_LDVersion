@@ -23781,6 +23781,23 @@ it("keeps an ACPX missing runtime package failure actionable and stops automatic
   expect(code).toBe("native_provider_runtime_missing");
   expect(nativeSessionFailureDisposition(1, new Date(), code)).toEqual({ phase: "terminal_failure", failureCode: code, nextAttemptAt: null });
 });
+it("stops automatic recovery only for a definitive Codex run.prepare launch-contract refusal", () => {
+  const reply = { commandId: "cmd-1", commandType: "run.prepare", status: "failed",
+    result: { code: "command_execution_failed", message: "Codex arguments exceed the bounded launch contract" } };
+  const failure = new Error(`PRP command run.prepare failed: ${JSON.stringify(reply)}`);
+  const code = nativeSessionFailureSourceCode(failure);
+  expect(code).toBe("configuration_incomplete");
+  expect(nativeSessionFailureDisposition(1, new Date(), code)).toEqual({ phase: "terminal_failure", failureCode: code, nextAttemptAt: null });
+  expect(nativeSessionFailureSourceCode(failure, true)).toBe(code);
+  for (const message of [
+    reply.result.message,
+    `PRP command run.prepare indeterminate: ${JSON.stringify(reply)}`,
+    `PRP command run.prepare failed: ${JSON.stringify({ ...reply, commandType: "turn.start" })}`,
+    `PRP command run.prepare failed: ${JSON.stringify({ ...reply, result: { ...reply.result, message: "transport closed" } })}`,
+  ]) {
+    expect(nativeSessionFailureSourceCode(new Error(message))).toBe("native_session_interrupted");
+  }
+});
 it("classifies only a definite session.open outcome as a bounded pre-session failure", () => {
   const detail = '{"result":{"code":"command_execution_failed","message":"failed to start ACPX provider: ACPX sidecar command session.open was rejected (retryable=false, classification=session_ensure_failed)"},"status":"failed"}';
   for (const status of ["failed", "rejected"]) {
