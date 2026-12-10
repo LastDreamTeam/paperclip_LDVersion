@@ -40,11 +40,15 @@ Paperclip 是面向 AI 智能体团队的开源管理平台，由 Node.js 服务
 
 ## 简体中文界面
 
-本 fork 整合了上游 [简体中文 PR #11251](https://github.com/paperclipai/paperclip/pull/11251)。首次进入时会根据浏览器语言选择中文或英文。登录页、首次设置向导和账户菜单都可以切换语言，选择保存在当前浏览器。
+本 fork 整合了上游 [简体中文 PR #11251](https://github.com/paperclipai/paperclip/pull/11251) 并持续补齐看板与运维中文化（共 1,883 条词条）。首次进入时会根据浏览器语言选择中文或英文。登录页、首次设置向导和账户菜单都可以切换语言，选择保存在当前浏览器。
 
-Linux 原生 managed npm 部署可使用 [LD3 中文正式发行包](https://github.com/LastDreamTeam/paperclip_LDVersion/releases/tag/ld-2026.1202.0-zh.3)。它修复了 Debian 12 x86-64 上 Dot Runner 无法启动和本地 Codex ACP 误选旧 CLI 的问题。新机安装、从官方 `2026.1117.0`、`2026.1202.0` 或 LD1/LD2 升级，以及回滚步骤见[原生部署指南](https://github.com/LastDreamTeam/paperclip_LDVersion/blob/ld-2026.1202.0-zh.3/scripts/zh-native/UPGRADE.zh-CN.md)。
+当前生产稳定版为 **[LD7 中文正式发行包 (`ld-2026.1202.0-zh.7`)](https://github.com/LastDreamTeam/paperclip_LDVersion/releases/tag/ld-2026.1202.0-zh.7)**，对应分支 [ld-zh-stable-20261202](https://github.com/LastDreamTeam/paperclip_LDVersion/tree/ld-zh-stable-20261202)（基线官方 `paperclipai@2026.1202.0` / `1ffe1fecb`）。它在 LD3（Debian 12 x86-64 Bookworm Runner 与本地 Codex ACP 选择修复）基础上进一步包含 LD4–LD7 的完整中文词条补齐、原生 Summarizer 修订写回与终端恢复、Codex 多技能文件系统策略压缩，以及 Debian 12 原生 Codex 摘要会话修复。新机安装、同版本原子升级与回滚步骤见 [LD7 原生部署指南](https://github.com/LastDreamTeam/paperclip_LDVersion/blob/ld-2026.1202.0-zh.7/scripts/zh-native/UPGRADE.zh-CN.md) 与 [Codex 运维核对说明](https://github.com/LastDreamTeam/paperclip_LDVersion/blob/ld-2026.1202.0-zh.7/scripts/zh-native/CODEX.zh-CN.md)。
 
-原生 npm 部署需要搭配相同后端版本的中文前端。官方稳定版 `2026.1202.0` 对应分支 [ld-zh-stable-20261202](https://github.com/LastDreamTeam/paperclip_LDVersion/tree/ld-zh-stable-20261202)。本次 `master` 的后端基线为 `4363be606`，对应官方 `2026.1203.0-canary.883400`。从源码构建界面或维护翻译请参阅 [UI 本地化说明](ui/src/i18n/README.md)。
+原生 npm 部署需要搭配相同后端版本的中文前端：
+- **生产稳定线**：[ld-zh-stable-20261202](https://github.com/LastDreamTeam/paperclip_LDVersion/tree/ld-zh-stable-20261202)（当前已同步至 `ld-2026.1202.0-zh.7` / `8afdfaf3b`）。
+- **主线跟踪分支 (`master`)**：当前后端基线为 `4363be606`（对应官方 `2026.1203.0-canary.883400`），后续计划在上游 `v2026.1212.0` 稳定版发布后统一同步升级与迁移汉化（上游截至 `v2026.1207.0` 及 `master` 的内置 `zh-CN.json`/`zh-TW.json` 仍仅含 3 条空状态占位词条）。
+
+从源码构建界面或维护翻译请参阅 [UI 本地化说明](ui/src/i18n/README.md)。
 
 ## 支持的智能体
 
