@@ -626,9 +626,14 @@ export class PaperclipRunnerToolAuthority {
     }
   }
 
+  /** Recheck the current read scope and return the outcome to the original tool call. */
   async #recoverRead(call: Parameters<PaperclipRunnerToolAuthority["execute"]>[0]) {
     try {
-      return { result: await this.execute(call) };
+      const result = await this.execute(call);
+      if (call.tool === READ_CURRENT_WAKE_COMMENTS_TOOL_NAME && record(result).outcome === "failed") {
+        return { result, isError: true };
+      }
+      return { result };
     } catch (error) {
       // A known read failure is a tool outcome, not a failed transport. Keep
       // authorization, uncertain effects, and unexpected storage errors fatal.
@@ -666,6 +671,7 @@ export class PaperclipRunnerToolAuthority {
     }
   }
 
+  /** Execute a catalog tool under the authority of its bound run. */
   async execute(call: {
     tool: string;
     callId: string;
@@ -867,6 +873,14 @@ export class PaperclipRunnerToolAuthority {
     }
     if (call.tool === READ_CURRENT_WAKE_COMMENTS_TOOL_NAME) {
       if (!this.binding.currentWakeComments) {
+        // Grok journals returned tool failures. A thrown callback leaves the accepted turn waiting for a receipt.
+        if (this.binding.firstPartyOnly) {
+          return {
+            outcome: "failed",
+            code: "current_wake_comments_unavailable",
+            message: "This turn has no bound external-chat comments. Use get_task_history for comments on the current task.",
+          };
+        }
         throw new Error("paperclip_runner_tool_not_advertised");
       }
       return readCurrentWakeComments(

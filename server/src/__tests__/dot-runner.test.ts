@@ -1178,6 +1178,12 @@ describe("durable Dot Runner integration", () => {
         } else {
           expect(app).toBeUndefined();
           expect((work.tools as Array<{ operationId: string }>).some(tool => ["get_workspace", "prepare_repository", "workspace_read"].includes(tool.operationId))).toBe(false);
+          // This ordinary work session must still be able to submit its completion report after this read.
+          const wakeReadId = randomUUID();
+          await f.broker.operation(f.principal, assignment!.id, wakeReadId, "tool", { name: "read_current_wake_comments", arguments: {} });
+          await vi.waitFor(async () => expect(await f.broker.operationStatus(f.principal, assignment!.id, wakeReadId)).toMatchObject({
+            status: "completed", isError: true, result: { code: "current_wake_comments_unavailable" },
+          }), { timeout: 10000 });
         }
         const [budget] = await db.insert(budgetPolicies).values({ companyId: f.company.id, scopeType: "agent", scopeId: f.agent.id,
           windowKind: "calendar_month_utc", amount: 100 }).returning();

@@ -302,6 +302,26 @@ describe("PaperclipRunnerToolAuthority", () => {
     ).rejects.toThrow("paperclip_runner_chat_attachment_read_scope_unavailable");
   });
 
+  it("settles an unavailable Grok wake reader on live dispatch and recovery under its original authority", async () => {
+    const grokBinding = { companyId, agentId, issueId, runId, dotRuntime: true, firstPartyOnly: true };
+    const call = { tool: READ_CURRENT_WAKE_COMMENTS_TOOL_NAME, callId: randomUUID(), arguments: {} };
+    const live = new PaperclipRunnerToolAuthority(db, grokBinding);
+    const result = await live.execute(call);
+    expect(result).toEqual({
+      outcome: "failed",
+      code: "current_wake_comments_unavailable",
+      message: expect.stringContaining("get_task_history"),
+    });
+
+    // An earlier controller may have admitted the same call without persisting its result.
+    const recovered = new PaperclipRunnerToolAuthority(db, grokBinding);
+    expect(await recovered.recover(call)).toEqual({ result, isError: true });
+
+    const foreign = new PaperclipRunnerToolAuthority(db, { ...grokBinding, companyId: randomUUID() });
+    await expect(foreign.execute(call)).rejects.toThrow("paperclip_runner_tool_binding_not_authorized");
+    await expect(foreign.recover(call)).rejects.toThrow("paperclip_runner_tool_binding_not_authorized");
+  });
+
   it("keeps run-scoped reader declarations stable for resumed provider threads", () => {
     // Codex thread/resume has no dynamicTools parameter: a resumed thread keeps
     // the catalog from its original thread/start. A truncated chat wake that
