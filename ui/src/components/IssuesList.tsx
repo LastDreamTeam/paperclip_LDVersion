@@ -1849,8 +1849,9 @@ function StreamlinedIssuesList({
     viewState.groupBy,
   ]);
 
-  const createActionLabel = createIssueLabel ? `Create ${createIssueLabel}` : "Create Task";
-  const createButtonLabel = createIssueLabel ? `New ${createIssueLabel}` : t("nav.newTask");
+  const taskLabel = createIssueLabel === "Sub-task" ? translateUiLiteral("Sub-task") : createIssueLabel;
+  const createActionLabel = taskLabel ? translateUiLiteral("Create {{value1}}", [taskLabel]) : translateUiLiteral("Create Task");
+  const createButtonLabel = taskLabel ? translateUiLiteral("New {{value1}}", [taskLabel]) : t("nav.newTask");
   const openCreateIssueDialog = useCallback((group?: { key: string; items: Issue[] }) => {
     openNewIssue(newIssueDefaults(group));
   }, [newIssueDefaults, openNewIssue]);

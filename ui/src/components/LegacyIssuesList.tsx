@@ -1722,8 +1722,9 @@ export function IssuesList({
     viewState.groupBy,
   ]);
 
-  const createActionLabel = createIssueLabel ? `Create ${createIssueLabel}` : "Create Task";
-  const createButtonLabel = createIssueLabel ? translateUiLiteral("New {{value1}}", [createIssueLabel === "Sub-task" ? translateUiLiteral("Sub-task") : createIssueLabel]) : translateUiLiteral("New Task");
+  const taskLabel = createIssueLabel === "Sub-task" ? translateUiLiteral("Sub-task") : createIssueLabel;
+  const createActionLabel = taskLabel ? translateUiLiteral("Create {{value1}}", [taskLabel]) : translateUiLiteral("Create Task");
+  const createButtonLabel = taskLabel ? translateUiLiteral("New {{value1}}", [taskLabel]) : translateUiLiteral("New Task");
   const openCreateIssueDialog = useCallback((group?: { key: string; items: Issue[] }) => {
     openNewIssue(newIssueDefaults(group));
   }, [newIssueDefaults, openNewIssue]);
