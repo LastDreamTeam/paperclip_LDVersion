@@ -329,5 +329,12 @@
   "Loading profiles…": "正在加载访问配置…",
   "New access profile": "新建访问配置",
   "New profile": "新建访问配置",
-  "Page section": "页面分区"
+  "Page section": "页面分区",
+  "What is this profile for?": "这份访问配置用于什么场景？",
+  "Copy an existing profile": "复制已有访问配置",
+  "An empty profile you build up tool by tool.": "从空白配置开始，逐个添加工具。",
+  "Start from a profile you already have.": "在已有访问配置的基础上修改。",
+  "Read and make routine changes — no destructive tools.": "允许读取和日常修改，不包含破坏性工具。",
+  "Everything every connected app offers.": "允许使用所有已连接应用提供的工具。",
+  "See and fetch, but never change anything.": "仅查看和读取，不允许修改。"
 }

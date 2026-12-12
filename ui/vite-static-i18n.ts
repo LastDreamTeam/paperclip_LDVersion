@@ -126,13 +126,19 @@ export function staticUiLocalization(): Plugin {
       const registrations: [number, { end: number; value: string }][] = [];
 
       /** Keep preformatted examples and explicitly skipped elements verbatim. */
-      function isInsideSkippedElement() {
+      function isInsideSkippedElement(node: Node) {
         return ancestors.some((ancestor) => {
           if (ancestor.type !== "JSXElement") return false;
           const name = (ancestor.openingElement as Node).name as Node;
           const attributes = (ancestor.openingElement as Node).attributes as Node[];
-          return skippedElements.has(source.slice(name.start, name.end).toLowerCase()) || attributes.some((attr) =>
-            attr.type === "JSXAttribute" && ["data-i18n-skip", "contentEditable"].includes((attr.name as Node).name as string));
+          if (attributes.some((attr) => attr.type === "JSXAttribute" &&
+              ["data-i18n-skip", "contentEditable"].includes((attr.name as Node).name as string))) return true;
+          const tag = source.slice(name.start, name.end).toLowerCase();
+          // Allow the attribute visitor to process only the editor's own labels.
+          // Do not traverse attribute payloads, default values or authored text.
+          if (tag === "textarea" && (node === ancestor.openingElement ||
+              (node.type === "JSXAttribute" && ancestors.at(-1) === ancestor.openingElement))) return false;
+          return skippedElements.has(tag);
         });
       }
 
@@ -254,7 +260,7 @@ export function staticUiLocalization(): Plugin {
 
       /** Visit display positions while leaving editor contents and provider data untouched. */
       function visit(node: Node) {
-        if (isInsideSkippedElement()) return;
+        if (isInsideSkippedElement(node)) return;
         if (displayValues.has(node)) collectRenderedExpression(node);
         const displayed = displayReturn(node, ancestors);
         if (displayed) collectRenderedExpression(displayed);

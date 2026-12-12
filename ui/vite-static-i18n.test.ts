@@ -115,6 +115,23 @@ describe("staticUiLocalization", () => {
     expect(code).toContain("__paperclipUseUiLiteralLocale(), <p>");
   });
 
+  it("translates textarea prompts but leaves draft content, nested examples and opt-outs intact", async () => {
+    const transform = staticUiLocalization().transform!;
+    const handler = typeof transform === "function" ? transform : transform.handler;
+    const source = `export function Editor() { return <>
+      <Textarea placeholder="What is this profile for?" value="Waiting" />
+      <textarea aria-label="Note" defaultValue="Save">Delete</textarea>
+      <textarea data-i18n-skip placeholder="Keep this" />
+      <code><Textarea placeholder="Example" /></code>
+    </> }`;
+    const result = await handler.call({} as never, source, "/repo/ui/src/Editor.tsx", {} as never);
+    const code = typeof result === "string" ? result : result?.code;
+    expect(code).toContain('placeholder={__paperclipTranslateUiLiteral("What is this profile for?")} value="Waiting"');
+    expect(code).toContain('aria-label={__paperclipTranslateUiLiteral("Note")} defaultValue="Save">Delete</textarea>');
+    expect(code).toContain('data-i18n-skip placeholder="Keep this"');
+    expect(code).toContain('<code><Textarea placeholder="Example" /></code>');
+  });
+
   it("preserves code, editor contents and prompt defaults", async () => {
     const transform = staticUiLocalization().transform!;
     const handler = typeof transform === "function" ? transform : transform.handler;
