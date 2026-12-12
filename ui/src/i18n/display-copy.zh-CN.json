@@ -1,5 +1,5 @@
 {
-  "Written by": "写回者",
+  "Written by": "撰写者",
   "Codex could not start its sandbox helper. Verify the managed Codex installation and the Paperclip Runner's Debian 12 helper, then retry the task.": "Codex 沙箱启动失败。请管理员核验托管的 Codex 安装和 Paperclip Runner 的 Debian 12 沙箱组件，然后重试任务。",
   "Codex did not start because its launch arguments exceeded the Runner limits. Update the Paperclip Runner integration, then retry the task.": "Codex 启动参数超出 Runner 限制，模型尚未启动。请升级包含 Runner 修复的 Paperclip 版本，再重试任务。",
   "Summary generation task {{value1}} is blocked before writing a summary. Open the task for details.": "任务 {{value1}} 在写入摘要前受阻。打开任务可查看详情。",
@@ -12,8 +12,8 @@
   "The summary generation wake was skipped before execution. Open the generation task for details.": "摘要任务的唤醒请求被跳过，尚未开始执行。打开任务可查看详情。",
   "The summary generation wake was cancelled before execution. Open the generation task for details.": "摘要任务的唤醒请求已取消，尚未开始执行。打开任务可查看详情。",
   "The summary generation wake was failed before execution. Open the generation task for details.": "摘要任务的唤醒请求失败，尚未开始执行。打开任务可查看详情。",
-  "The Summarizer has on-demand wakeups disabled. Enable on-demand wakeups and retry generation.": "Summarizer 未开启按需唤醒。请开启按需唤醒后重试。",
-  "The Summarizer finished its run without saving a summary revision. Open the generation task for details.": "Summarizer 已结束运行，但没有保存摘要修订。打开生成任务可查看详情。",
+  "The Summarizer has on-demand wakeups disabled. Enable on-demand wakeups and retry generation.": "摘要智能体未开启按需唤醒。请开启后重试。",
+  "The Summarizer finished its run without saving a summary revision. Open the generation task for details.": "摘要智能体已结束运行，但没有保存新版本。打开生成任务可查看详情。",
   "The summary generation task has no assigned agent. Retry generation.": "摘要生成任务没有分配给智能体。请重试。",
   "Summary generation task is no longer available.": "找不到对应的摘要生成任务。",
   "-0.6172px": "-0.6172px",

@@ -493,6 +493,56 @@ describe("SummarySlotCard", () => {
     }
   });
 
+  it("renders the linked legacy generation title in Chinese in both the notice and link without rewriting the document", async () => {
+    const language = i18n.language;
+    const title = "Summarize project on 2026-12-12 13:52 UTC";
+    try {
+      await i18n.changeLanguage("zh-CN");
+      mockSummarySlotsApi.get.mockResolvedValue({
+        slot: slot({
+          status: "failed", documentId: "doc-1", generatingIssueId: "issue-1",
+          failureReason: "Summary generation task PAP-14000: " + title + " is blocked before writing a summary. Open the task for details.",
+        }),
+        document: summaryDocument({ body: title }),
+        generatingIssue: issue({ title, status: "blocked" }),
+      } satisfies GetSummarySlotResponse);
+      root = renderCard(container);
+      await flushQueries();
+      const expected = "PAP-14000: 生成项目摘要（2026-12-12 13:52 UTC）";
+      const link = () => container.querySelector('a[href="/issues/PAP-14000"]')?.textContent;
+      expect(link()).toBe(expected);
+      expect(container.textContent).toContain("任务 " + expected + " 在写入摘要前受阻");
+      expect(container.querySelector('[data-testid="markdown-body"]')?.textContent).toBe(title);
+      expect(container.querySelector('a[href="/agents/agent-summarizer/overview"]')?.textContent).toBe("摘要智能体");
+      await i18n.changeLanguage("en");
+      await flushQueries();
+      expect(link()).toBe("PAP-14000: " + title);
+      expect(mockSummarySlotsApi.generate).not.toHaveBeenCalled();
+    } finally {
+      await i18n.changeLanguage(language);
+    }
+  });
+
+  it("keeps renamed tasks and unrelated author names even if they resemble product text", async () => {
+    const language = i18n.language;
+    const title = "Summarize project on Monday";
+    try {
+      await i18n.changeLanguage("zh-CN");
+      mockAgentsApi.get.mockResolvedValue({ id: "other", name: "Summarizer" });
+      mockSummarySlotsApi.get.mockResolvedValue({
+        slot: slot({ status: "failed", documentId: "doc-1", generatingIssueId: "issue-1" }),
+        document: summaryDocument({ updatedByAgentId: "other" }),
+        generatingIssue: issue({ title, status: "blocked" }),
+      } satisfies GetSummarySlotResponse);
+      root = renderCard(container);
+      await flushQueries();
+      expect(container.querySelector('a[href="/issues/PAP-14000"]')?.textContent).toBe("PAP-14000: " + title);
+      expect(container.querySelector('a[href="/agents/other/overview"]')?.textContent).toBe("Summarizer");
+    } finally {
+      await i18n.changeLanguage(language);
+    }
+  });
+
   it("shows the Runner upgrade and retry action in Chinese on a blocked generation", async () => {
     const language = i18n.language;
     try {

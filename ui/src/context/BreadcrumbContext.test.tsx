@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 
 import { act } from "react";
+import { i18n } from "@/i18n";
+import { registerUiDisplay } from "@/i18n/LegacyLiteralLocalizer";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { BreadcrumbProvider, buildDocumentTitle, useBreadcrumbs } from "./BreadcrumbContext";
@@ -23,6 +25,35 @@ describe("BreadcrumbContext", () => {
       root.unmount();
     });
     container.remove();
+  });
+
+  it("translates source-marked crumbs on live locale changes and preserves same-name projects", async () => {
+    const language = i18n.language;
+    let setCrumbs!: ReturnType<typeof useBreadcrumbs>["setBreadcrumbs"];
+    function Trail() {
+      const { breadcrumbs, setBreadcrumbs } = useBreadcrumbs();
+      setCrumbs = setBreadcrumbs;
+      return breadcrumbs.map(crumb => crumb.label).join(" / ");
+    }
+
+    try {
+      await act(async () => { await i18n.changeLanguage("en"); });
+      act(() => root.render(<BreadcrumbProvider companyName="Projects"><Trail /></BreadcrumbProvider>));
+      const parent = registerUiDisplay({ label: "Projects", href: "/projects" }, ["label"]);
+      act(() => setCrumbs([parent, { label: "Projects" }]));
+      expect(container.textContent).toBe("Projects / Projects");
+      await act(async () => { await i18n.changeLanguage("zh-CN"); });
+      expect(container.textContent).toBe("项目 / Projects");
+      expect(document.title).toBe("Projects • 项目 • Projects • Paperclip");
+      expect(parent).toEqual({ label: "Projects", href: "/projects" });
+      await act(async () => { await i18n.changeLanguage("en"); });
+      // Even when the strings happen to be equal, a plugin label is not product copy.
+      act(() => setCrumbs([{ ...parent }, { label: "Projects" }]));
+      await act(async () => { await i18n.changeLanguage("zh-CN"); });
+      expect(container.textContent).toBe("Projects / Projects");
+    } finally {
+      await act(async () => { await i18n.changeLanguage(language); });
+    }
   });
 
   it("does not rerender consumers when breadcrumbs are set to the same values", () => {

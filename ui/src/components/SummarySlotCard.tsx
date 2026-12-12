@@ -18,7 +18,7 @@ import { MarkdownBody } from "@/components/MarkdownBody";
 import { QueryErrorState, useQueryView } from "@/components/QueryView";
 import { ConfigureBuiltInAgentModal } from "@/components/ConfigureBuiltInAgentModal";
 import { InlineBanner } from "@/components/InlineBanner";
-import { describeError } from "@/api/errors";
+import { i18n } from "@/i18n";
 import { useSummaryDraftStream } from "@/components/useSummaryDraftStream";
 import { useCompanyLiveEvent } from "@/context/LiveUpdatesProvider";
 import { Badge } from "@/components/ui/badge";
@@ -44,8 +44,23 @@ export interface SummarySlotCardProps {
   className?: string;
 }
 
-function issueLabel(issue: SummarySlotIssueRef) {
-  return issue.identifier ? `${issue.identifier}: ${issue.title}` : issue.title;
+function issueLabel(issue: SummarySlotIssueRef, title = issue.title) {
+  return issue.identifier ? `${issue.identifier}: ${title}` : title;
+}
+
+// Legacy generation tasks carry a server-authored UTC title. Only interpret it
+// inside a generation reference, never in arbitrary issue titles or Markdown.
+function generationIssueLabel(issue: SummarySlotIssueRef) {
+  const match = /^Summarize (project|project workspace|execution workspace|workspaces overview) on (\d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC)$/.exec(issue.title);
+  if (!match) return issueLabel(issue);
+  const timestamp = [match[2]!];
+  switch (match[1]) {
+    case "project": return issueLabel(issue, translateUiLiteral("Summarize project on {{value1}}", timestamp));
+    case "project workspace": return issueLabel(issue, translateUiLiteral("Summarize project workspace on {{value1}}", timestamp));
+    case "execution workspace": return issueLabel(issue, translateUiLiteral("Summarize execution workspace on {{value1}}", timestamp));
+    case "workspaces overview": return issueLabel(issue, translateUiLiteral("Summarize workspaces overview on {{value1}}", timestamp));
+    default: return issueLabel(issue);
+  }
 }
 
 const diagnosticTemplates = [
@@ -59,12 +74,14 @@ const diagnosticTemplates = [
 ] as const satisfies readonly (keyof typeof displayCopy)[];
 
 /** Translate server-owned diagnostics while preserving opaque task labels and provider error codes. */
-function generationFailureMessage(reason: string | null | undefined): string {
+function generationFailureMessage(reason: string | null | undefined, issue: SummarySlotIssueRef | null): string {
   if (!reason) return translateUiLiteral("The generation task ended before writing a summary.");
   for (const template of diagnosticTemplates) {
     const [prefix, suffix] = template.split("{{value1}}");
     if (prefix && suffix && reason.startsWith(prefix) && reason.endsWith(suffix)) {
-      return translateUiLiteral(template, [reason.slice(prefix.length, -suffix.length)]);
+      const detail = reason.slice(prefix.length, -suffix.length);
+      const isTask = issue && prefix === "Summary generation task " && detail === issueLabel(issue);
+      return translateUiLiteral(template, [isTask ? generationIssueLabel(issue) : detail]);
     }
   }
   // Fixed wake diagnostics use exact catalog entries; unknown backend messages pass through.
@@ -72,11 +89,11 @@ function generationFailureMessage(reason: string | null | undefined): string {
 }
 
 function revisionLabel(revision: SummarySlotRevision) {
-  return `Rev ${revision.revisionNumber}`;
+  return translateUiLiteral("Rev {{value1}}", [String(revision.revisionNumber)]);
 }
 
 function formatRevisionTimestamp(date: Date | string) {
-  return new Intl.DateTimeFormat("en-US", {
+  return new Intl.DateTimeFormat(i18n.resolvedLanguage || "en-US", {
     month: "short",
     day: "numeric",
     hour: "2-digit",
@@ -93,9 +110,10 @@ function latestRevisionOptionLabel(
   document: SummarySlotDocument,
   revision: SummarySlotRevision | null,
 ) {
-  return `Latest (Rev ${document.latestRevisionNumber}) - ${
-    formatRevisionTimestamp(revision?.createdAt ?? document.updatedAt)
-  }`;
+  return translateUiLiteral("Latest (Rev {{value1}}) - {{value2}}", [
+    String(document.latestRevisionNumber),
+    formatRevisionTimestamp(revision?.createdAt ?? document.updatedAt),
+  ]);
 }
 
 interface LiveGenerationStatus {
@@ -118,7 +136,7 @@ export function resolveGenerationStatusLine(status: LiveGenerationStatus | null)
   if (!status) return null;
   if (status.message) return status.message;
   if (status.lastAssistantSnippet) return status.lastAssistantSnippet;
-  if (status.currentToolName) return `Working with ${status.currentToolName}`;
+  if (status.currentToolName) return translateUiLiteral("Working with {{value1}}", [status.currentToolName]);
   return null;
 }
 
@@ -189,9 +207,9 @@ function GeneratingSummary({ companyId, generatingIssue }: { companyId: SummaryS
           </div>
         ) : null}
         <p className="text-muted-foreground">
-          Summarizer is working in{" "}
+          {translateUiLiteral("Summarizer is working in")}{" "}
           <Link className="underline" to={`/issues/${generatingIssue.identifier ?? generatingIssue.id}`}>
-            {issueLabel(generatingIssue)}
+            {generationIssueLabel(generatingIssue)}
           </Link>
           .
         </p>
@@ -285,6 +303,8 @@ export function SummarySlotCard({
 
   const resumeSummarizer = useMutation({
     mutationFn: (agentId: string) => agentsApi.resume(agentId, companyId ?? undefined),
+    onMutate: () => setActionError(null),
+    onError: (error) => setActionError(error instanceof Error ? error.message : "Could not resume the Summarizer."),
     onSuccess: async () => {
       if (companyId) {
         await queryClient.invalidateQueries({ queryKey: queryKeys.builtInAgents.list(companyId) });
@@ -312,7 +332,7 @@ export function SummarySlotCard({
     .toSorted((left, right) => right.revisionNumber - left.revisionNumber)
     .slice(0, MAX_REVISION_OPTIONS - (latestDocument ? 1 : 0));
   const revisionSelectValue = historicalRevision?.id ?? LATEST_REVISION_SELECT_VALUE;
-  const latestSelectLabel = latestDocument ? latestRevisionOptionLabel(latestDocument, latestRevision) : "Latest";
+  const latestSelectLabel = latestDocument ? latestRevisionOptionLabel(latestDocument, latestRevision) : translateUiLiteral("Latest");
   const displayedRevision = historicalRevision ?? latestRevision;
   const writtenAt = displayedRevision?.createdAt ?? slotQuery.data?.slot?.lastGeneratedAt ?? latestDocument?.updatedAt;
   const authorId = displayedRevision ? displayedRevision.createdByAgentId : latestDocument?.updatedByAgentId ?? slotQuery.data?.slot?.lastGeneratedByAgentId;
@@ -322,6 +342,10 @@ export function SummarySlotCard({
     queryFn: () => agentsApi.get(authorId!, companyId!),
     enabled: Boolean(authorId && companyId && !builtInAuthor),
   });
+  const authorName = builtInAuthor || author.data?.name;
+  const authorLabel = authorId && authorId === summarizerState?.agentId && authorName === "Summarizer"
+    ? translateUiLiteral("Summarizer")
+    : authorName || authorId;
   const generatingIssue = slotQuery.data?.generatingIssue ?? null;
   const isGenerating = slotQuery.data?.slot?.status === "generating"
     && generatingIssue
@@ -435,7 +459,7 @@ export function SummarySlotCard({
 
       {actionError ? (
         <InlineBanner tone="warning" title="Summary request failed">
-          {actionError}
+          {translateUiLiteral(actionError)}
         </InlineBanner>
       ) : null}
 
@@ -464,10 +488,10 @@ export function SummarySlotCard({
             </Button>
           }
         >
-          <p>{generationFailureMessage(slotQuery.data?.slot?.failureReason)}</p>
+          <p>{generationFailureMessage(slotQuery.data?.slot?.failureReason, generatingIssue)}</p>
           {generatingIssue ? (
             <Link className="underline" to={`/issues/${generatingIssue.identifier ?? generatingIssue.id}`}>
-              {issueLabel(generatingIssue)}
+              {generationIssueLabel(generatingIssue)}
             </Link>
           ) : null}
         </InlineBanner>
@@ -506,7 +530,7 @@ export function SummarySlotCard({
               {writtenAt ? <span title={formatDateTime(writtenAt)}>Updated {relativeTime(writtenAt)}</span> : null}
               {authorId ? <span>{translateUiLiteral("Written by")}{" "}
                 <Link className="underline" to={`/agents/${authorId}/overview`}>
-                  {builtInAuthor || author.data?.name || authorId}
+                  {authorLabel}
                 </Link>
               </span> : null}
             </span>
@@ -526,7 +550,7 @@ export function SummarySlotCard({
                 >
                   <SelectValue>
                     <History className="size-3.5" aria-hidden="true" />
-                    <span>{revisions.length} revisions</span>
+                    <span>{translateUiLiteral("{{value1}} revisions", [String(revisions.length)])}</span>
                   </SelectValue>
                 </SelectTrigger>
                 <SelectContent align="end" position="popper">

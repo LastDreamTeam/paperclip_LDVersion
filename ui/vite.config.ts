@@ -1,4 +1,6 @@
 import path from "path";
+import { pathToFileURL } from "node:url";
+import { deploymentBranch, deploymentRepository, usesBranchUpdates } from "../packages/shared/src/branch-update";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
@@ -10,9 +12,15 @@ import { readBrowserBuildCommit } from "./src/lib/vite-build-commit";
 import { preloadIssueDetail } from "./src/lib/vite-issue-detail-preload";
 
 const apiProxy = createApiProxy();
+// Resolve the same marker as the server. Only the public source coordinates
+// cross the build boundary, never a checkout URL, git credentials or env values.
+const source = usesBranchUpdates(pathToFileURL(path.resolve(__dirname, "..") + path.sep))
+  ? { repository: deploymentRepository, branch: deploymentBranch }
+  : null;
 
 export default defineConfig(({ mode }) => ({
   define: {
+    __PAPERCLIP_BRANCH_SOURCE__: JSON.stringify(source),
     __PAPERCLIP_BUILD_COMMIT__: JSON.stringify(
       readBrowserBuildCommit(__dirname),
     ),

@@ -98,6 +98,11 @@ export function registerUiDisplay<T extends object>(object: T, keys: readonly (k
   return object;
 }
 
+/** A built-in label and a user name can coincide even in English. */
+export function hasUiDisplaySource<T extends object, K extends keyof T>(object: T, key: K): boolean {
+  return typeof object[key] === "string" && displaySources.get(object)?.get(key) === object[key];
+}
+
 export function readUiDisplay<T extends object, K extends keyof T>(object: T, key: K): T[K] | string {
   const value = object[key];
   if (typeof value === "string" && displaySources.get(object)?.get(key) === value) {

@@ -1,4 +1,6 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode, type MouseEventHandler } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode, type MouseEventHandler } from "react";
+import { useTranslation } from "@/i18n";
+import { hasUiDisplaySource, readUiDisplay } from "@/i18n/LegacyLiteralLocalizer";
 
 export interface Breadcrumb {
   label: string;
@@ -57,6 +59,7 @@ function breadcrumbsEqual(left: Breadcrumb[], right: Breadcrumb[]) {
   for (let index = 0; index < left.length; index += 1) {
     if (
       left[index]?.label !== right[index]?.label
+      || hasUiDisplaySource(left[index]!, "label") !== hasUiDisplaySource(right[index]!, "label")
       || left[index]?.onClick !== right[index]?.onClick
       || left[index]?.href !== right[index]?.href
       || left[index]?.identifier !== right[index]?.identifier
@@ -85,7 +88,14 @@ export function buildDocumentTitle(breadcrumbs: Breadcrumb[], companyName?: stri
 }
 
 export function BreadcrumbProvider({ children, companyName }: BreadcrumbProviderProps) {
-  const [breadcrumbs, setBreadcrumbsState] = useState<Breadcrumb[]>([]);
+  const { i18n } = useTranslation();
+  const [sourceCrumbs, setBreadcrumbsState] = useState<Breadcrumb[]>([]);
+  // Multi-level breadcrumbs are read into local variables by both header variants.
+  // Resolve their source-marked labels here so the document title follows as well.
+  const breadcrumbs = useMemo(() => sourceCrumbs.map(crumb => {
+    const label = readUiDisplay(crumb, "label");
+    return label === crumb.label ? crumb : { ...crumb, label };
+  }), [sourceCrumbs, i18n.resolvedLanguage]);
   const [breadcrumbToolbar, setBreadcrumbToolbarState] = useState<ReactNode | null>(null);
   const [breadcrumbPanelControl, setBreadcrumbPanelControlState] =
     useState<BreadcrumbPanelControl | null>(null);

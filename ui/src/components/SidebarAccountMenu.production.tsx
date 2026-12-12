@@ -1,3 +1,4 @@
+import { sourceLinks } from "@/lib/deployment-links";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -29,7 +30,6 @@ import { SidebarServerInfo } from "./SidebarServerInfo";
 
 const INVITES_PATH = "/company/settings/members?tab=invites";
 const DOCS_URL = "https://docs.paperclip.ing/";
-const FEEDBACK_URL = "https://paperclip.ing/feedback";
 
 interface SidebarAccountMenuProps {
   deploymentMode?: DeploymentMode;
@@ -216,7 +216,7 @@ export function SidebarAccountMenu({
                 {stagingCommit ? (
                   <a
                     className="pointer-events-auto block truncate font-mono text-(length:--text-micro) leading-(--profile-popover-meta-line-height) text-muted-foreground hover:underline focus-visible:underline"
-                    href={`https://github.com/paperclipai/paperclip/commit/${stagingCommit}`}
+                    href={sourceLinks.commit(stagingCommit)}
                     target="_blank"
                     rel="noreferrer"
                     aria-label={`View commit ${stagingCommit} on GitHub`}
@@ -281,7 +281,7 @@ export function SidebarAccountMenu({
           <Tooltip>
             <TooltipTrigger asChild>
               <a
-                href={FEEDBACK_URL}
+                href={sourceLinks.feedback}
                 target="_blank"
                 rel="noreferrer"
                 aria-label="Share feedback"

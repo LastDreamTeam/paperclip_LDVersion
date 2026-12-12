@@ -1,3 +1,4 @@
+import { sourceLinks } from "@/lib/deployment-links";
 import { useSettingsBreadcrumbLabel } from "@/i18n/use-settings-breadcrumb-label";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -180,8 +181,16 @@ export function InstanceGeneralSettings({ embedded = false }: { embedded?: boole
           </div>
           {update?.channel === "main_ld" && (
             <div className="flex flex-wrap items-center gap-2 text-xs">
-              <code className="rounded bg-muted px-2 py-1" title={installedSha ?? undefined}>
-                {update.channel} · {installedSha?.slice(0, 12) ?? "—"}
+              <code className="rounded bg-muted px-2 py-1">
+                <a href={sourceLinks.history} target="_blank" rel="noopener noreferrer" className="underline" title={translateUiLiteral("Revision history")}>
+                  {update.channel}
+                </a>
+                {" · "}
+                {installedSha && /^[0-9a-f]{40}$/i.test(installedSha) ? (
+                  <a href={sourceLinks.commit(installedSha)} target="_blank" rel="noopener noreferrer" className="underline" title={installedSha}>
+                    {installedSha.slice(0, 12)}
+                  </a>
+                ) : "—"}
               </code>
               <span role="status" className={checkUpdate.isError ? "text-destructive" : "text-muted-foreground"}>
                 {checkUpdate.isPending ? updateLabel.checking

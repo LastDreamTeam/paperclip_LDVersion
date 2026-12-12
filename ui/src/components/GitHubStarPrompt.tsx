@@ -1,3 +1,4 @@
+import { sourceLinks } from "@/lib/deployment-links";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Star } from "lucide-react";
@@ -14,7 +15,7 @@ import { PaperclipMark } from "./PaperclipLockup";
 
 export const STAR_PROMPT_COMPLETED_TASKS = 5;
 export const STAR_PROMPT_SEEN_KEY = "paperclip.github-star-prompt.seen";
-export const PAPERCLIP_GITHUB_URL = "https://github.com/paperclipai/paperclip";
+export const PAPERCLIP_GITHUB_URL = sourceLinks.repository;
 export const TASK_ATTENTION_SELECTOR = '[data-testid="task-execution-retry"], [role="status"][aria-label="Task status"]';
 const TASK_LIST_VIEWS = new Set(["all", "active", "backlog", "done", "recent"]);
 

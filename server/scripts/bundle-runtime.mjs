@@ -3,6 +3,7 @@ import { readFile, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { build } from "esbuild";
+import { prepareLdCodexHelper } from "./prepare-ld-codex-helper.mjs";
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 const serverDir = join(scriptDir, "..");
@@ -106,6 +107,7 @@ export async function bundleRuntime({ entry, outdir, maintenanceEntry, ephemeral
 }
 
 async function main() {
+  await prepareLdCodexHelper(dirname(serverDir));
   const started = performance.now();
   const summary = await bundleRuntime({ entry: join(serverDir, "dist", "index.js"), outdir: join(serverDir, "dist-runtime"),
     maintenanceEntry: join(serverDir, "dist", "maintenance", "agent-files.js"),

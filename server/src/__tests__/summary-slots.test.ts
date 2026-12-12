@@ -217,6 +217,28 @@ describeEmbeddedPostgres("summary slot service", () => {
       ).rejects.toMatchObject({ status: 422, details: { code: "summarizer_not_configured" } });
     });
 
+    it("requests Chinese output on main_ld while retaining scope, protocol and source text", async () => {
+      vi.stubEnv("PAPERCLIP_UPDATE_CHANNEL", "main_ld");
+      try {
+        const companyId = await seedCompany();
+        const projectId = await seedProject(companyId);
+        await seedSummarizer(companyId);
+        const svc = summarySlotService(db);
+        const created = await svc.generate(projectSelector(companyId, projectId), { userId: "board-user" });
+        const [task] = await db.select().from(issues).where(eq(issues.id, created.generatingIssue.id));
+        expect(task!.title).toMatch(/^生成项目摘要（.* UTC）$/);
+        expect(task!.description).toContain("简体中文");
+        expect(task!.description).toContain("STATUS:");
+        expect(task!.description).toContain("<<<SUMMARY-DRAFT>>>");
+        expect(task!.description).toContain("<<<END-SUMMARY-DRAFT>>>");
+        expect(task!.description).toContain(`GET /api/companies/${companyId}/summary-slots/project/header?scopeId=${projectId}`);
+        expect(task!.description).toContain(`"generationIssueId": "${created.generatingIssue.id}"`);
+        expect(task!.description).toContain("PUT /api/companies/{companyId}/summary-slots/{scopeKind}/{slotKey}");
+      } finally {
+        vi.unstubAllEnvs();
+      }
+    });
+
     it("creates a summarizer task, links it, and marks the slot generating", async () => {
       const companyId = await seedCompany();
       const projectId = await seedProject(companyId);
