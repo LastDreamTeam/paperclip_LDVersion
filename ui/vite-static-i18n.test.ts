@@ -150,7 +150,10 @@ describe("staticUiLocalization", () => {
     const source = `
       function statusLabel(value) { return value ? value.name : "Waiting"; }
       function slashCommandLabel() { return "Waiting"; }
+      function connectionTypeLabel() { return "Organization"; }
+      function webhookUrlWarningReason() { return "loopback"; }
       function payload() { return "Waiting"; }
+      function report(error) { setUploadError(error.message ?? "Upload failed"); }
       function Header({ items, key }) {
         return <p>{items.find(item => item.key === key)?.label ?? "No grouping"}</p>;
       }`;
@@ -158,9 +161,12 @@ describe("staticUiLocalization", () => {
     const code = typeof result === "string" ? result : result?.code;
     expect(code).toContain('value.name : __paperclipTranslateUiLiteral("Waiting")');
     expect(code).toContain('function slashCommandLabel() { return "Waiting"; }');
+    expect(code).toContain('setUploadError(error.message ?? __paperclipTranslateUiLiteral("Upload failed"))');
+    expect(code).toContain('function connectionTypeLabel() { return "Organization"; }');
+    expect(code).toContain('function webhookUrlWarningReason() { return "loopback"; }');
     expect(code).toContain('function payload() { return "Waiting"; }');
     expect(code).toContain('__paperclipReadDisplay((items.find(item => item.key === key)) ?? {}, "label")');
-    expect(code?.match(/items\.find/g)).toHaveLength(1);
+    expect(String(code).match(/items\.find/g)).toHaveLength(1);
     expect(code).toContain('__paperclipTranslateUiLiteral("No grouping")');
   });
 });

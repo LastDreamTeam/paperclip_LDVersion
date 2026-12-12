@@ -1,3 +1,4 @@
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
 import { companyProjectsQuery } from "@/lib/company-projects-query";
 import { usePrimaryAgentPresentation } from "./primary-agent/PrimaryAgentPresentation";
 import { useWorkspaceIsolationControls } from "@/hooks/useWorkspaceIsolationControls";
@@ -83,7 +84,9 @@ function isPendingCreate(value: unknown): value is PendingCreate {
 class StagedFilesMissingError extends Error {
   constructor(names: string[]) {
     super(
-      `This page no longer has ${names.length === 1 ? "the file" : `the ${names.length} files`} staged for this task (${names.join(", ")}). Attach ${names.length === 1 ? "it" : "them"} again, then create the task.`,
+      names.length === 1
+        ? translateUiLiteral("This page no longer has the file staged for this task ({{value1}}). Attach it again, then create the task.", [names.join(", ")])
+        : translateUiLiteral("This page no longer has the {{value1}} files staged for this task ({{value2}}). Attach them again, then create the task.", [String(names.length), names.join(", ")]),
     );
     this.name = "StagedFilesMissingError";
   }
@@ -97,7 +100,10 @@ class StagedFilesMissingError extends Error {
 const CREATE_AWAITING_FILES_KEY = "paperclip:issue-draft:create-awaiting-files";
 
 function stagedFilesMissingDescription(names: string[]): ErrorDescription {
-  return describeError(new StagedFilesMissingError(names), { action: "create the task" });
+  return describeError(new StagedFilesMissingError(names), {
+    action: translateUiLiteral("create the task"),
+    translate: translateUiLiteral,
+  });
 }
 
 /** Identifies a staged file across reselection from disk, unlike its per-staging `id`. */
@@ -665,12 +671,15 @@ function AccountNewIssueDialog({ ignoreDefaults }: { ignoreDefaults: boolean }) 
       const prefix = (companies.find((company) => company.id === companyId)?.issuePrefix ?? "").trim();
       const issueRef = issue.identifier ?? issue.id;
       const openIssueAction = prefix
-        ? { label: `Open ${issueRef}`, href: `/${prefix}/issues/${issueRef}` }
+        ? { label: translateUiLiteral("Open {{value1}}", [issueRef]), href: `/${prefix}/issues/${issueRef}` }
         : undefined;
       if (failures.length > 0) {
         pushToast({
           title: `Created ${issueRef} with upload warnings`,
-          body: `${failures.length} staged ${failures.length === 1 ? "file" : "files"} could not be added.`,
+          body: translateUiLiteral(
+            failures.length === 1 ? "{{value1}} staged file could not be added." : "{{value1}} staged files could not be added.",
+            [String(failures.length)],
+          ),
           tone: "warn",
           action: openIssueAction,
         });
@@ -1264,16 +1273,16 @@ function AccountNewIssueDialog({ ignoreDefaults }: { ignoreDefaults: boolean }) 
     if (request.recovering) {
       const original = request.payload;
       const rejectRecovery = (message: string): never => {
-        setResendError({ title: "Saved request needs attention", body: message, retryable: false });
+        setResendError({ title: translateUiLiteral("Saved request needs attention"), body: message, retryable: false });
         throw new Error(message);
       };
-      if (!original) rejectRecovery("The saved request is unavailable. Cancel it before creating another task.");
+      if (!original) rejectRecovery(translateUiLiteral("The saved request is unavailable. Cancel it before creating another task."));
       let originalFingerprint: Record<string, unknown> = {};
       try { originalFingerprint = JSON.parse(original!.fingerprint); } catch {}
       const requiredFiles = originalFingerprint.stagedFiles;
       if (original!.stagedFileNames?.length && (!Array.isArray(requiredFiles) ||
           JSON.stringify([...requiredFiles].sort()) !== JSON.stringify(createFiles.map(stagedFileIdentity).sort()))) {
-        rejectRecovery(`Attach the original files again: ${original!.stagedFileNames.join(", ")}.`);
+        rejectRecovery(translateUiLiteral("Attach the original files again: {{value1}}.", [original!.stagedFileNames.join(", ")]));
       }
       const normalize = (_key: string, value: unknown) => value && typeof value === "object" && !Array.isArray(value)
         ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b))) : value;
@@ -1281,7 +1290,7 @@ function AccountNewIssueDialog({ ignoreDefaults }: { ignoreDefaults: boolean }) 
         !["allowDuplicate", "navigateOnCreate"].includes(key) && JSON.stringify(value, normalize) !== JSON.stringify((createData as Record<string, unknown>)[key], normalize));
       if (fieldsChanged || (typeof originalFingerprint.companyId === "string" &&
           JSON.stringify(originalFingerprint, normalize) !== JSON.stringify(JSON.parse(fingerprint), normalize))) {
-        rejectRecovery("Restore the saved task's original fields before retrying, or cancel the saved request to start another task.");
+        rejectRecovery(translateUiLiteral("Restore the saved task's original fields before retrying, or cancel the saved request to start another task."));
       }
       createPayload = original!;
     }

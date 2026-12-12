@@ -49,7 +49,7 @@ import {
 } from "../lib/agent-order";
 import { BudgetSidebarMarker } from "./BudgetSidebarMarker";
 import { SidebarNavItem } from "./SidebarNavItem";
-import { SidebarSection, type SidebarSectionRadioChoice } from "./SidebarSection";
+import { SidebarSection } from "./SidebarSection";
 import { StarToggle } from "./StarToggle";
 import { Button } from "@/components/ui/button";
 import {
@@ -68,12 +68,6 @@ import { useTranslation } from "@/i18n";
  */
 const RECENT_AGENT_LIMIT = 3;
 const LIVE_AGENT_LINGER_MS = 120_000;
-
-const AGENT_SORT_CHOICES: SidebarSectionRadioChoice[] = [
-  { value: "top", label: "Top" },
-  { value: "alphabetical", label: "Alphabetical" },
-  { value: "recent", label: "Recent" },
-];
 
 function agentTimestamp(agent: Agent, field: "lastHeartbeatAt" | "updatedAt" | "createdAt"): number {
   const raw = agent[field];
@@ -262,7 +256,7 @@ function SidebarAgentItem({
             title={isBudgetPaused ? "Agent was paused by budget limits" : undefined}
           >
             {isPaused ? <PlayCircle className="size-4" /> : <PauseCircle className="size-4" />}
-            <span>{pauseResumeDisabledLabel}</span>
+            <span>{translateUiLiteral(pauseResumeDisabledLabel)}</span>
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem
@@ -636,7 +630,11 @@ export function SidebarAgents({ streamlined = false }: { streamlined?: boolean }
           { type: "separator" },
         ],
         radioLabel: t("nav.sortAgents"),
-        radioChoices: AGENT_SORT_CHOICES.map((choice) => ({ ...choice, label: translateUiLiteral(choice.label) })),
+        radioChoices: [
+          { value: "top", label: t("nav.sort.top") },
+          { value: "alphabetical", label: t("nav.sort.alphabetical") },
+          { value: "recent", label: t("nav.sort.recent") },
+        ],
         radioValue: sortMode,
         onRadioValueChange: persistSortMode,
       }}

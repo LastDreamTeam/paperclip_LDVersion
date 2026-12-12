@@ -1,3 +1,5 @@
+import { i18n } from "@/i18n";
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
 import {
   RESPONSIBILITY_DUE_SOON_DAYS,
   RESPONSIBILITY_RECENTLY_COMPLETED_DAYS,
@@ -110,7 +112,7 @@ export function writeStoredView(key: string, value: string): void {
 // ---------------------------------------------------------------------------
 
 function count(n: number, singular: string, plural: string): string {
-  return `${n} ${n === 1 ? singular : plural}`;
+  return translateUiLiteral("{{value1}} " + (n === 1 ? singular : plural), [String(n)]);
 }
 
 function isAre(n: number): string {
@@ -141,7 +143,13 @@ export function overallStanding(counts: Record<ResponsibilityHealth, number>): O
     behind > 0 ? "behind" : atRisk > onTrack ? "at_risk" : onTrack > 0 ? "on_track" : "not_measured";
 
   let sentence: string;
-  if (total === 0) {
+  if (i18n.resolvedLanguage === "zh-CN") {
+    if (total === 0) sentence = "你还没有负责的职责。";
+    else if (behind) sentence = `${behind} 项职责进度落后${atRisk ? `，${atRisk} 项存在风险` : ""}。`;
+    else if (atRisk) sentence = `没有进度落后的职责，${atRisk} 项存在风险。`;
+    else if (!onTrack) sentence = "你负责的职责都还没有衡量数据。";
+    else sentence = notMeasured ? `没有进度落后或存在风险的职责，${notMeasured} 项尚未衡量。` : "你负责的职责均进展顺利。";
+  } else if (total === 0) {
     sentence = "You do not own any responsibilities yet.";
   } else if (behind > 0) {
     const lead = `${count(behind, "responsibility", "responsibilities")} ${isAre(behind)} behind`;
@@ -171,7 +179,7 @@ export function activeResponsibilities(responsibilities: readonly Responsibility
 export function onTrackShare(onTrack: number, total: number): { percent: number; label: string } | null {
   if (total <= 0) return null;
   const percent = Math.round((Math.max(0, Math.min(onTrack, total)) / total) * 100);
-  return { percent, label: `${percent}% on track` };
+  return { percent, label: translateUiLiteral("{{value1}}% on track", [String(percent)]) };
 }
 
 export interface OutlineAreaGroup extends AreaGroup<ResponsibilityWithRollup> {
@@ -193,7 +201,7 @@ export function outlineAreaGroups(
 ): OutlineAreaGroup[] {
   return groupByArea(areas, sortByStatus(activeResponsibilities(responsibilities)), keepEmpty).map((group) => ({
     ...group,
-    ownedLabel: `${count(group.items.length, "responsibility", "responsibilities")} you own`,
+    ownedLabel: translateUiLiteral("{{value1}} you own", [count(group.items.length, "responsibility", "responsibilities")]),
     share: onTrackShare(group.items.filter((item) => item.rollup.health === "on_track").length, group.items.length),
   }));
 }
@@ -246,22 +254,22 @@ export function dashboardSnapshot(overview: Pick<ResponsibilityOverview, "areas"
   return {
     areas: {
       value: owningAreas.length,
-      line: areasBehind > 0 ? `${areasBehind} with something behind` : "None with anything behind",
+      line: areasBehind > 0 ? translateUiLiteral("{{value1}} with something behind", [String(areasBehind)]) : translateUiLiteral("None with anything behind"),
       alert: areasBehind > 0,
     },
     responsibilities: {
       value: responsibilities,
-      line: totals.byHealth.behind > 0 ? `${totals.byHealth.behind} behind` : "None behind",
+      line: totals.byHealth.behind > 0 ? translateUiLiteral("{{value1}} behind", [String(totals.byHealth.behind)]) : translateUiLiteral("None behind"),
       alert: totals.byHealth.behind > 0,
     },
     projects: {
       value: totals.projects,
-      line: totals.lateProjects > 0 ? `${totals.lateProjects} late` : "None late",
+      line: totals.lateProjects > 0 ? translateUiLiteral("{{value1}} late", [String(totals.lateProjects)]) : translateUiLiteral("None late"),
       alert: totals.lateProjects > 0,
     },
     tasks: {
       value: totals.openTasks,
-      line: totals.blockedTasks > 0 ? `${totals.blockedTasks} blocked` : "None blocked",
+      line: totals.blockedTasks > 0 ? translateUiLiteral("{{value1}} blocked", [String(totals.blockedTasks)]) : translateUiLiteral("None blocked"),
       alert: totals.blockedTasks > 0,
     },
   };
@@ -314,7 +322,7 @@ export function responsibilityExceptions(
     if (onTrackHere.length === 0) continue;
     onTrack.push({
       areaId: group.area?.id ?? null,
-      label: `${group.area?.title ?? "Not in an area"}: ${onTrackHere.length} of ${group.items.length} on track`,
+      label: translateUiLiteral("{{value1}}: {{value2}} of {{value3}} on track", [group.area?.title ?? translateUiLiteral("Not in an area"), String(onTrackHere.length), String(group.items.length)]),
       responsibilities: onTrackHere.filter((item) => !item.rollup.metric?.stale),
     });
   }
@@ -399,8 +407,8 @@ export function responsibilityWorkList(
       id: project.id,
       title: project.name,
       href: projectUrl(project),
-      attention: due?.late ? `Late · ${due.label}` : null,
-      note: due && !due.late ? `Due ${due.label}` : null,
+      attention: due?.late ? translateUiLiteral("Late · {{value1}}", [due.label]) : null,
+      note: due && !due.late ? translateUiLiteral("Due {{value1}}", [due.label]) : null,
       project,
     });
   }
@@ -414,7 +422,7 @@ export function responsibilityWorkList(
       id: task.id,
       title: task.title,
       href: issueUrl(task),
-      attention: task.status === "blocked" ? "Blocked" : null,
+      attention: task.status === "blocked" ? translateUiLiteral("Blocked") : null,
       note: null,
       task,
     });
@@ -429,8 +437,8 @@ export function responsibilityWorkList(
       id: routine.id,
       title: routine.title,
       href: routinePath(routine.id),
-      attention: failed.has(routine.id) ? "Failed on its last run" : null,
-      note: routine.status === "paused" ? "Paused" : null,
+      attention: failed.has(routine.id) ? translateUiLiteral("Failed on its last run") : null,
+      note: routine.status === "paused" ? translateUiLiteral("Paused") : null,
       routine,
     });
   }
@@ -462,23 +470,24 @@ export function responsibilityWorkCounts(
   const late = rollup.overdueProjects.length;
   const failed = signalCount(rollup.workSummary, "routine_failed");
   const paused = detail.routines.filter((routine) => routine.status === "paused").length;
-  const routineParts = [failed > 0 ? `${failed} failed` : null, paused > 0 ? `${paused} paused` : null].filter(Boolean);
+  const routineParts = [failed > 0 ? translateUiLiteral("{{value1}} failed", [String(failed)]) : null, paused > 0 ? translateUiLiteral("{{value1}} paused", [String(paused)]) : null].filter(Boolean);
   return {
     projects: {
       value: detail.projects.filter((project) => !isFinishedProject(project)).length,
-      line: late > 0 ? `${late} late` : "None late",
+      line: late > 0 ? translateUiLiteral("{{value1}} late", [String(late)]) : translateUiLiteral("None late"),
       alert: late > 0,
     },
     tasks: {
       value: rollup.openTasks,
-      line: `${rollup.blockedTasks > 0 ? `${rollup.blockedTasks} blocked` : "None blocked"}, ${
-        rollup.agentTasks > 0 ? `${rollup.agentTasks} with agents` : "none with agents"
-      }`,
+      line: [
+        rollup.blockedTasks > 0 ? translateUiLiteral("{{value1}} blocked", [String(rollup.blockedTasks)]) : translateUiLiteral("None blocked"),
+        rollup.agentTasks > 0 ? translateUiLiteral("{{value1}} with agents", [String(rollup.agentTasks)]) : translateUiLiteral("none with agents"),
+      ].join(i18n.resolvedLanguage === "zh-CN" ? "，" : ", "),
       alert: rollup.blockedTasks > 0,
     },
     routines: {
       value: rollup.routines,
-      line: routineParts.length > 0 ? routineParts.join(", ") : "None failed or paused",
+      line: routineParts.length > 0 ? routineParts.join(i18n.resolvedLanguage === "zh-CN" ? "，" : ", ") : translateUiLiteral("None failed or paused"),
       alert: failed > 0,
     },
   };
@@ -500,7 +509,7 @@ type MetricForGap = Pick<ResponsibilityMetricSummary, "name" | "unit" | "target"
 function formatGapAmount(value: number, unit: string | null): string {
   if (unit?.trim() === "%") {
     const points = formatMetricValue(value, null);
-    return `${points} ${value === 1 ? "point" : "points"}`;
+    return translateUiLiteral(value === 1 ? "{{value1}} point" : "{{value1}} points", [points]);
   }
   return formatMetricValue(value, unit);
 }
@@ -530,9 +539,9 @@ export function describeMetricGap(metric: MetricForGap): string | null {
     const { low, high } = metric;
     if (low === null || low === undefined || high === null || high === undefined) return null;
     const range = formatRange(low, high, unit);
-    if (current < low) return `${formatGapAmount(roundGap(low - current), unit)} below the range ${range}`;
-    if (current > high) return `${formatGapAmount(roundGap(current - high), unit)} above the range ${range}`;
-    return `Inside the range ${range}`;
+    if (current < low) return translateUiLiteral("{{value1}} below the range {{value2}}", [formatGapAmount(roundGap(low - current), unit), range]);
+    if (current > high) return translateUiLiteral("{{value1}} above the range {{value2}}", [formatGapAmount(roundGap(current - high), unit), range]);
+    return translateUiLiteral("Inside the range {{value1}}", [range]);
   }
   const { target } = metric;
   if (target === null) return null;
@@ -541,13 +550,13 @@ export function describeMetricGap(metric: MetricForGap): string | null {
   const targetText = formatMetricValue(target, unit);
   const amount = formatGapAmount(Math.abs(diff), unit);
   if (atMost) {
-    if (diff > 0) return `${amount} over the limit of ${targetText}`;
-    if (diff < 0) return `${amount} inside the limit of ${targetText}`;
-    return `Right at the limit of ${targetText}`;
+    if (diff > 0) return translateUiLiteral("{{value1}} over the limit of {{value2}}", [amount, targetText]);
+    if (diff < 0) return translateUiLiteral("{{value1}} inside the limit of {{value2}}", [amount, targetText]);
+    return translateUiLiteral("Right at the limit of {{value1}}", [targetText]);
   }
-  if (diff > 0) return `${amount} short of ${targetText}`;
-  if (diff < 0) return `${amount} past the target of ${targetText}`;
-  return `Right at the target of ${targetText}`;
+  if (diff > 0) return translateUiLiteral("{{value1}} short of {{value2}}", [amount, targetText]);
+  if (diff < 0) return translateUiLiteral("{{value1}} past the target of {{value2}}", [amount, targetText]);
+  return translateUiLiteral("Right at the target of {{value1}}", [targetText]);
 }
 
 /**
@@ -560,12 +569,12 @@ export function describeTargetPhrase(metric: MetricForGap): string | null {
   if (metric.kind === "range") {
     return metric.low === null || metric.low === undefined || metric.high === null || metric.high === undefined
       ? "no range set"
-      : `range ${formatRange(metric.low, metric.high, metric.unit)}`;
+      : translateUiLiteral("range {{value1}}", [formatRange(metric.low, metric.high, metric.unit)]);
   }
   if (metric.target === null) return "no target set";
   const target = formatMetricValue(metric.target, metric.unit);
-  if (metric.direction === "at_most") return `limit ${target}`;
-  return metric.current === null ? `target ${target}` : `of ${target}`;
+  if (metric.direction === "at_most") return translateUiLiteral("limit {{value1}}", [target]);
+  return metric.current === null ? translateUiLiteral("target {{value1}}", [target]) : translateUiLiteral("of {{value1}}", [target]);
 }
 
 /** The reading on a card, value and unit together ("20 hours", "Yes"); null before the first one. Same as every view's reading. */
@@ -581,16 +590,84 @@ function lowerFirst(text: string): string {
 export function describeMissingMeasure(
   metric: (Pick<ResponsibilityMetricSummary, "name" | "target" | "current"> & Partial<Pick<ResponsibilityMetricSummary, "kind" | "low" | "high">>) | null,
 ): string | null {
-  if (!metric) return "No number set: add what you measure and a target.";
-  const name = lowerFirst(metric.name.trim());
-  if (metric.kind === "yes_no") return metric.current === null ? "No answer yet." : null;
+  if (!metric) return translateUiLiteral("No number set: add what you measure and a target.");
+  const name = i18n.resolvedLanguage === "zh-CN" ? metric.name.trim() : lowerFirst(metric.name.trim());
+  if (metric.kind === "yes_no") return metric.current === null ? translateUiLiteral("No answer yet.") : null;
   if (metric.kind === "range") {
-    if (metric.low === null || metric.low === undefined || metric.high === null || metric.high === undefined) return `No range set for ${name}.`;
+    if (metric.low === null || metric.low === undefined || metric.high === null || metric.high === undefined) return translateUiLiteral("No range set for {{value1}}.", [name]);
   } else if (metric.target === null) {
-    return `No target set for ${name}.`;
+    return translateUiLiteral("No target set for {{value1}}.", [name]);
   }
-  if (metric.current === null) return `No reading of ${name} yet.`;
+  if (metric.current === null) return translateUiLiteral("No reading of {{value1}} yet.", [name]);
   return null;
+}
+
+const routineOutcomes = new Map([
+  ["completed", "完成"], ["failed", "失败"], ["was skipped", "被跳过"],
+  ["merged into another run", "合并到另一次运行"], ["created a task", "创建了任务"], ["started", "启动"],
+]);
+
+function localizedRoutineDetail(detail: string): string {
+  if (i18n.resolvedLanguage !== "zh-CN") return detail;
+  const parts = detail.split(", ");
+  const translated: string[] = [];
+  for (const part of parts) {
+    const next = /^next run (\d{4}-\d{2}-\d{2})$/.exec(part);
+    if (next) {
+      translated.push(`下次运行日期为 ${next[1]}`);
+      continue;
+    }
+    const last = /^last run (.+) on (\d{4}-\d{2}-\d{2})$/.exec(part);
+    const outcome = last && routineOutcomes.get(last[1]!);
+    if (!last || !outcome) return detail;
+    translated.push(`上次运行于 ${last[2]} ${outcome}`);
+  }
+  return translated.join("，");
+}
+
+/**
+ * The API sends a human-readable signal, not the individual label and dates.
+ * Match only its kind's fixed prefix/suffix. The captured title and the raw
+ * signal used to classify run outcomes must never go through a dictionary.
+ */
+export function localizeWorkSignal(signal: ResponsibilityWorkSignal): string {
+  const { kind, text, refId } = signal;
+  if (i18n.resolvedLanguage !== "zh-CN") return text;
+  if (refId === null) {
+    switch (kind) {
+      case "project_late": return text.replace(/^(\d+) more (?:project is|projects are) past the target date$/, "另有 $1 个项目已逾期");
+      case "project_due_soon": return text.replace(/^(\d+) more (?:project is|projects are) due soon$/, "另有 $1 个项目即将到期");
+      case "task_blocked": return text.replace(/^(\d+) more (?:task is|tasks are) blocked$/, "另有 $1 项任务受阻");
+      case "tasks_open_agent": return text.replace(/^(\d+) more open tasks? with other agents$/, "另有 $1 项未完成任务由其他智能体负责");
+      case "tasks_open_person": return text.replace(/^(\d+) more open tasks? with other people$/, "另有 $1 项未完成任务由其他人负责");
+      case "tasks_open_unassigned": return text.replace(/^(\d+) open tasks? not assigned to anyone$/, "$1 项未完成任务尚未分配");
+      case "tasks_completed_recently": return text.replace(/^(\d+) tasks? completed in the last (\d+) days$/, "最近 $2 天内完成 $1 项任务");
+      case "routine_active": return text.replace(/^(\d+) more (?:routine is|routines are) active$/, "另有 $1 项例行任务已启用");
+      case "routine_paused": return text.replace(/^(\d+) more (?:routine is|routines are) paused$/, "另有 $1 项例行任务已暂停");
+      case "routine_failed": return text.replace(/^(\d+) more routines? failed on the last run$/, "另有 $1 项例行任务上次运行失败");
+      default: return text;
+    }
+  }
+  switch (kind) {
+    case "metric_stale": return text.replace(/ was last updated (\d+) days? ago$/, " 上次更新于 $1 天前");
+    case "project_late": return text.replace(/ is (\d+) days? past its target date$/, " 已逾期 $1 天");
+    case "project_due_soon":
+      return text.replace(/ is due (today|tomorrow|in (\d+) days)$/, (_, when: string, days?: string) =>
+        when === "today" ? " 今天到期" : when === "tomorrow" ? " 明天到期" : ` ${days} 天后到期`);
+    case "task_blocked": return text.replace(/ is blocked$/, " 已受阻");
+    case "tasks_open_agent":
+    case "tasks_open_person": return text.replace(/^(\d+) open tasks? with /, "$1 项未完成任务交给了 ");
+    case "routine_paused": return text.replace(/ is paused$/, " 已暂停");
+    case "routine_failed": return text.replace(/ failed on its last run( \(\d{4}-\d{2}-\d{2}\))?$/, " 上次运行失败$1");
+    case "routine_active":
+      return text.replace(/ is active(?:, ((?:last run [^,]+ on \d{4}-\d{2}-\d{2}(?:, )?)?(?:next run \d{4}-\d{2}-\d{2})?))?$/,
+        (matched, detail?: string) => {
+          if (!detail) return " 已启用";
+          const localized = localizedRoutineDetail(detail);
+          return localized === detail ? matched : ` 已启用，${localized}`;
+        });
+    default: return text;
+  }
 }
 
 export type ExplanationLineKind = ResponsibilityWorkSignal["kind"] | "override" | "no_work" | "no_open_work";
@@ -641,8 +718,8 @@ export function explainResponsibilityStatus(
   const lines: ExplanationLine[] = [];
   if (rollup.healthOverridden) {
     const note = responsibility.healthNote?.trim();
-    const label = RESPONSIBILITY_HEALTH_LABEL[health].toLowerCase();
-    lines.push({ kind: "override", role: "note", text: note ? `You marked it ${label}: ${note}` : `You marked it ${label}.` });
+    const label = translateUiLiteral(RESPONSIBILITY_HEALTH_LABEL[health]).toLowerCase();
+    lines.push({ kind: "override", role: "note", text: note ? translateUiLiteral("You marked it {{value1}}: {{value2}}", [label, note]) : translateUiLiteral("You marked it {{value1}}.", [label]) });
   }
   const attention = workSummary.filter((signal) => signal.tone === "attention");
   let candidates: ExplanationLine[];
@@ -650,22 +727,22 @@ export function explainResponsibilityStatus(
     const stale = attention.filter((signal) => signal.kind === "metric_stale");
     const keeping = KEEPING_KINDS.map((kind) => workSummary.find((signal) => signal.kind === kind)).find(Boolean);
     candidates = stale.length > 0
-      ? stale.map((signal) => ({ kind: signal.kind, role: "holding" as const, text: signal.text }))
-      : keeping ? [{ kind: keeping.kind, role: "keeping" as const, text: keeping.text }] : [];
+      ? stale.map((signal) => ({ kind: signal.kind, role: "holding" as const, text: localizeWorkSignal(signal) }))
+      : keeping ? [{ kind: keeping.kind, role: "keeping" as const, text: localizeWorkSignal(keeping) }] : [];
   } else {
     const holding = [
       ...attention,
       ...(health === "not_measured" ? [] : workSummary.filter((signal) => HOLDING_NEUTRAL_KINDS.has(signal.kind))),
     ];
-    candidates = holding.map((signal) => ({ kind: signal.kind, role: "holding" as const, text: signal.text }));
+    candidates = holding.map((signal) => ({ kind: signal.kind, role: "holding" as const, text: localizeWorkSignal(signal) }));
     if (candidates.length === 0 && lines.length === 0) {
       // Nothing flagged: say what work there is and who has it, or that there is none.
       const hasWork = rollup.projects + rollup.routines + rollup.openTasks + rollup.doneTasks > 0;
       if (!hasWork) {
-        candidates = [{ kind: "no_work", role: "holding", text: "No work is filed under this yet." }];
+        candidates = [{ kind: "no_work", role: "holding", text: translateUiLiteral("No work is filed under this yet.") }];
       } else if (health !== "not_measured") {
-        const present = workSummary.map((signal) => ({ kind: signal.kind, role: "note" as const, text: signal.text }));
-        candidates = present.length > 0 ? present : [{ kind: "no_open_work", role: "note", text: "Nothing under this is open right now." }];
+        const present = workSummary.map((signal) => ({ kind: signal.kind, role: "note" as const, text: localizeWorkSignal(signal) }));
+        candidates = present.length > 0 ? present : [{ kind: "no_open_work", role: "note", text: translateUiLiteral("Nothing under this is open right now.") }];
       }
     }
   }
@@ -701,7 +778,7 @@ function routineRunDetail(signal: ResponsibilityWorkSignal | undefined, title: s
 }
 
 function agentLabel(agentId: string, agentName: (id: string) => string | undefined): string {
-  return agentName(agentId) ?? "an agent";
+  return agentName(agentId) ?? translateUiLiteral("an agent");
 }
 
 /**
@@ -730,46 +807,46 @@ export function workBearings(
       const due = describeNextDue(project.targetDate, now);
       if (due?.late) {
         const days = overdue.get(project.id)?.daysOverdue ?? daysBetween(`${project.targetDate}T00:00:00`, now);
-        return { item, bearing: "holding", reason: `${days} ${days === 1 ? "day" : "days"} late (due ${due.label})`, finished: false };
+        return { item, bearing: "holding", reason: translateUiLiteral(days === 1 ? "{{value1}} day late (due {{value2}})" : "{{value1}} days late (due {{value2}})", [String(days), due.label]), finished: false };
       }
       const daysUntil = project.targetDate && project.targetDate >= today
         ? Math.round((new Date(`${project.targetDate}T00:00:00`).getTime() - new Date(`${today}T00:00:00`).getTime()) / (24 * 60 * 60 * 1000))
         : null;
       const dueSoon = daysUntil !== null && daysUntil <= RESPONSIBILITY_DUE_SOON_DAYS;
       if (project.status === "in_progress" && (dueSoon || project.leadAgentId)) {
-        const parts = [dueSoon && due ? `Due ${due.label}, in progress` : "In progress"];
-        if (project.leadAgentId) parts.push(`led by ${agentLabel(project.leadAgentId, agentName)}`);
-        return { item, bearing: "moving", reason: parts.join(", "), finished: false };
+        const parts = [dueSoon && due ? translateUiLiteral("Due {{value1}}, in progress", [due.label]) : translateUiLiteral("In progress")];
+        if (project.leadAgentId) parts.push(translateUiLiteral("led by {{value1}}", [agentLabel(project.leadAgentId, agentName)]));
+        return { item, bearing: "moving", reason: parts.join(i18n.resolvedLanguage === "zh-CN" ? "，" : ", "), finished: false };
       }
-      const state = project.status === "backlog" || project.status === "planned" ? "Not started" : "In progress";
-      return { item, bearing: "neutral", reason: due ? `${state}, due ${due.label}` : state, finished: false };
+      const state = project.status === "backlog" || project.status === "planned" ? translateUiLiteral("Not started") : translateUiLiteral("In progress");
+      return { item, bearing: "neutral", reason: due ? translateUiLiteral("{{value1}}, due {{value2}}", [state, due.label]) : state, finished: false };
     }
     if (item.kind === "task") {
       const { task } = item;
-      if (task.status === "blocked") return { item, bearing: "holding", reason: "Blocked", finished: false };
-      if (!task.assigneeAgentId && !task.assigneeUserId) return { item, bearing: "holding", reason: "Not assigned to anyone", finished: false };
+      if (task.status === "blocked") return { item, bearing: "holding", reason: translateUiLiteral("Blocked"), finished: false };
+      if (!task.assigneeAgentId && !task.assigneeUserId) return { item, bearing: "holding", reason: translateUiLiteral("Not assigned to anyone"), finished: false };
       if (task.assigneeAgentId) {
         const name = agentLabel(task.assigneeAgentId, agentName);
-        const reason = task.status === "in_progress" ? `In progress with ${name}`
-          : task.status === "in_review" ? `In review with ${name}`
-          : `With ${name}, not started`;
+        const reason = task.status === "in_progress" ? translateUiLiteral("In progress with {{value1}}", [name])
+          : task.status === "in_review" ? translateUiLiteral("In review with {{value1}}", [name])
+          : translateUiLiteral("With {{value1}}, not started", [name]);
         return { item, bearing: "moving", reason, finished: false };
       }
-      const who = task.assigneeUserId === detail.ownerUserId ? "you" : "a person";
-      return { item, bearing: "neutral", reason: task.status === "in_review" ? `In review with ${who}` : `With ${who}`, finished: false };
+      const who = task.assigneeUserId === detail.ownerUserId ? translateUiLiteral("you") : translateUiLiteral("a person");
+      return { item, bearing: "neutral", reason: task.status === "in_review" ? translateUiLiteral("In review with {{value1}}", [who]) : translateUiLiteral("With {{value1}}", [who]), finished: false };
     }
     const { routine } = item;
     if (item.attention) return { item, bearing: "holding", reason: item.attention, finished: false };
-    if (routine.status === "paused") return { item, bearing: "holding", reason: "Paused", finished: false };
-    if (!routine.assigneeAgentId) return { item, bearing: "holding", reason: "No agent runs it", finished: false };
+    if (routine.status === "paused") return { item, bearing: "holding", reason: translateUiLiteral("Paused"), finished: false };
+    if (!routine.assigneeAgentId) return { item, bearing: "holding", reason: translateUiLiteral("No agent runs it"), finished: false };
     const detailText = routineRunDetail(
       signals.find((signal) => signal.kind === "routine_active" && signal.refId === routine.id),
       routine.title,
     );
     if (detailText && GOOD_LAST_RUN.test(detailText)) {
-      return { item, bearing: "moving", reason: `Active, ${detailText}`, finished: false };
+      return { item, bearing: "moving", reason: translateUiLiteral("Active, {{value1}}", [localizedRoutineDetail(detailText)]), finished: false };
     }
-    return { item, bearing: "neutral", reason: detailText ? `Active, ${detailText}` : "Active", finished: false };
+    return { item, bearing: "neutral", reason: detailText ? translateUiLiteral("Active, {{value1}}", [localizedRoutineDetail(detailText)]) : translateUiLiteral("Active"), finished: false };
   });
   const ordered = marked
     .map((entry, index) => ({ entry, index }))
@@ -782,7 +859,7 @@ export function workBearings(
     .map((task): BearingItem => ({
       item: { kind: "task", id: task.id, title: task.title, href: issueUrl(task), attention: null, note: null, task },
       bearing: "moving",
-      reason: `Completed ${describeReadingAge(task.updatedAt, now)}`,
+      reason: translateUiLiteral("Completed {{value1}}", [describeReadingAge(task.updatedAt, now)]),
       finished: true,
     }));
   return [...ordered, ...recent];

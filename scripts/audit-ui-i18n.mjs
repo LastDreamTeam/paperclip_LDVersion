@@ -23,7 +23,7 @@ const transparentWrappers = new Set([
   "TSNonNullExpression",
   "TSSatisfiesExpression",
 ]);
-const userFeedbackCalls = /^(?:(?:window\.)?(?:alert|confirm|prompt)|(?:addToast|pushToast|showToast|toast)|(?:toast|toasts)\.(?:error|info|success|warn|warning))$/;
+const userFeedbackCalls = /^(?:(?:window\.)?(?:alert|confirm|prompt)|set[A-Za-z]*Error|(?:addToast|pushToast|showToast|toast)|(?:toast|toasts)\.(?:error|info|success|warn|warning))$/;
 
 function walkFiles(directory) {
   return fs.readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {

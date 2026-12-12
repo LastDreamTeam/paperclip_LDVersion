@@ -20,7 +20,10 @@ corrections in `legacy-zh-CN.overrides.json`; overrides win over generated or
 bulk-imported legacy entries.
 
 The build transform covers JSX text, display props and their component defaults,
-feedback messages, and literal option metadata. For a source-defined option or
+feedback messages (including static error setters), literal option metadata,
+and the static branches of display helpers listed in `vite-ui-copy.ts`. A
+helper that also supplies a protocol discriminator, persisted field or authored
+message must keep the canonical value. Translate at its render site only. For a source-defined option or
 label dictionary, it records which fields carry product copy. A display read
 resolves the current language from that original object. API callbacks, filters
 and serialization continue to see its original values. Names, task content,
@@ -29,7 +32,10 @@ Keep those values opaque. For metadata from a shared package or labels that are
 destructured before rendering, translate the known display field explicitly.
 
 The agent, board and general display catalogs are `agent-display.zh-CN.json`,
-`board-display.zh-CN.json` and `display-copy.zh-CN.json`. Preserve established
+`board-display.zh-CN.json` and `display-copy.zh-CN.json`. Additional domain catalogs are
+`global-display.zh-CN.json`, `inbox-display.zh-CN.json`,
+`settings-display.zh-CN.json` and `work-display.zh-CN.json`.
+Preserve established
 technical names such as Runtime, Harness, Codex and MCP, and leave commands,
 environment-variable names and filenames intact. Translate the surrounding
 instructions and human-facing labels. Test the actual component in both languages,

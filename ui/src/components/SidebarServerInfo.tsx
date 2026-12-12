@@ -1,14 +1,16 @@
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
+import { useTranslation } from "@/i18n";
 import { useQuery } from "@tanstack/react-query";
 import { Clock3, FileDiff, GitCommit, type LucideIcon } from "lucide-react";
 import { healthApi, type HealthStatus } from "@/api/health";
 import { instanceSettingsApi } from "@/api/instanceSettings";
 import { queryKeys } from "@/lib/queryKeys";
 
-function formatTimestamp(value: string | null | undefined): string {
-  if (!value) return "Unavailable";
+function formatTimestamp(value: string | null | undefined, locale: string): string {
+  if (!value) return translateUiLiteral("Unavailable");
   const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "Unavailable";
-  return new Intl.DateTimeFormat(undefined, {
+  if (Number.isNaN(date.getTime())) return translateUiLiteral("Unavailable");
+  return new Intl.DateTimeFormat(locale, {
     dateStyle: "medium",
     timeStyle: "short",
   }).format(date);
@@ -24,27 +26,30 @@ function restartTimestamp(health: HealthStatus | undefined): string | null {
 
 function commitLabel(health: HealthStatus | undefined): string {
   const git = health?.serverInfo?.git;
-  if (!git?.available) return "Commit unavailable";
+  if (!git?.available) return translateUiLiteral("Commit unavailable");
   return `${git.shortSha} · ${git.subject}`;
 }
 
 function localChangesLabel(health: HealthStatus | undefined): string {
   const git = health?.serverInfo?.git;
-  if (!git?.available) return "Unavailable";
+  if (!git?.available) return translateUiLiteral("Unavailable");
   const localChanges = git.localChanges;
-  if (!localChanges) return "Change status unavailable";
-  if (!localChanges.available) return "Change status unavailable";
-  if (!localChanges.hasLocalChanges) return "Clean checkout";
+  if (!localChanges) return translateUiLiteral("Change status unavailable");
+  if (!localChanges.available) return translateUiLiteral("Change status unavailable");
+  if (!localChanges.hasLocalChanges) return translateUiLiteral("Clean checkout");
 
   const parts = [
-    [localChanges.stagedFileCount, "staged"],
-    [localChanges.unstagedFileCount, "unstaged"],
-    [localChanges.untrackedFileCount, "untracked"],
-  ]
+    [localChanges.stagedFileCount, "{{value1}} staged"],
+    [localChanges.unstagedFileCount, "{{value1}} unstaged"],
+    [localChanges.untrackedFileCount, "{{value1}} untracked"],
+  ] as const;
+  const descriptions = parts
     .filter(([count]) => Number(count) > 0)
-    .map(([count, label]) => `${count} ${label}`);
+    .map(([count, label]) => translateUiLiteral(label, [String(count)]));
 
-  return parts.length > 0 ? `Local changes present (${parts.join(", ")})` : "Local changes present";
+  return descriptions.length > 0
+    ? translateUiLiteral("Local changes present ({{value1}})", [descriptions.join(", ")])
+    : translateUiLiteral("Local changes present");
 }
 
 function ServerInfoRow({
@@ -78,6 +83,7 @@ function ServerInfoRow({
 }
 
 export function SidebarServerInfo() {
+  const { i18n } = useTranslation();
   const experimentalQuery = useQuery({
     queryKey: queryKeys.instance.experimentalSettings,
     queryFn: () => instanceSettingsApi.getExperimental(),
@@ -106,19 +112,19 @@ export function SidebarServerInfo() {
   const restartedAt = restartTimestamp(health);
   const restartedAtIsValid = isValidTimestamp(restartedAt);
   const lastRestartedLabel = healthUnavailable
-    ? "Health unavailable"
+    ? translateUiLiteral("Health unavailable")
     : isWaitingForHealth
-      ? "Loading..."
-      : formatTimestamp(restartedAt);
+      ? translateUiLiteral("Loading...")
+      : formatTimestamp(restartedAt, i18n.resolvedLanguage ?? i18n.language);
   const commit = healthUnavailable
-    ? "Health unavailable"
+    ? translateUiLiteral("Health unavailable")
     : isWaitingForHealth
-      ? "Loading..."
+      ? translateUiLiteral("Loading...")
       : commitLabel(health);
   const localChanges = healthUnavailable
-    ? "Health unavailable"
+    ? translateUiLiteral("Health unavailable")
     : isWaitingForHealth
-      ? "Loading..."
+      ? translateUiLiteral("Loading...")
       : localChangesLabel(health);
 
   return (
@@ -132,8 +138,8 @@ export function SidebarServerInfo() {
         value={lastRestartedLabel}
         dateTime={!healthUnavailable && !isWaitingForHealth && restartedAtIsValid ? restartedAt : null}
       />
-      <ServerInfoRow icon={GitCommit} label="Running commit" value={commit} />
-      <ServerInfoRow icon={FileDiff} label="Checkout state" value={localChanges} />
+      <ServerInfoRow icon={GitCommit} label={translateUiLiteral("Running commit")} value={commit} />
+      <ServerInfoRow icon={FileDiff} label={translateUiLiteral("Checkout state")} value={localChanges} />
     </div>
   );
 }

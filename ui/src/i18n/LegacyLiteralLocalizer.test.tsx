@@ -40,6 +40,18 @@ describe("static UI literal localization", () => {
     expect(readUiDisplay(option, "label")).toBe("Delete");
   });
 
+  it("localizes built-in feedback without translating names or diagnostics supplied as values", async () => {
+    const message = "This record was updated by another user or agent. Reload the latest version before editing again.";
+    await setLocale("zh-CN");
+    expect(translateUiLiteral(message)).toMatch(/[\u4e00-\u9fff]/);
+    expect(translateUiLiteral("Project: {{value1}}", ["History"])).toContain("History");
+    expect(translateUiLiteral("Assignee: {{value1}}", ["Waiting"])).toContain("Waiting");
+    expect(translateUiLiteral("Uploading part {{value1}} of {{value2}} — {{value3}} of {{value4}} uploaded.",
+      ["1", "3", "4 MB", "12 MB"])).toContain("4 MB");
+    await setLocale("en");
+    expect(translateUiLiteral(message)).toBe(message);
+  });
+
   it("preserves technical vocabulary, filenames and CLI arguments", async () => {
     await setLocale("zh-CN");
     for (const word of ["Harness / Runtime", "AGENTS.md", "ANTHROPIC_API_KEY", "pnpm install && pnpm dev"]) {

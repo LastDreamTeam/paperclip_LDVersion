@@ -1,3 +1,4 @@
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
 import { TaskVoiceLauncher } from "@/components/voice/TaskVoiceLauncher";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -103,6 +104,10 @@ const publicationFeedback: Record<ChatPublicationState, PublicationFeedback> = {
     tone: "info",
   },
 };
+
+function publicationCopy(feedback: PublicationFeedback): PublicationFeedback {
+  return { ...feedback, title: translateUiLiteral(feedback.title), body: translateUiLiteral(feedback.body) };
+}
 
 const filePhaseLabels: Record<ChatFileTransferPhase, string> = {
   consent_pending: "Consent card queued",
@@ -282,7 +287,7 @@ function ConnectedTaskComposer({
     setUploadError(null);
     setComposing(false);
     invalidateTask();
-    pushToast(publicationFeedback.published);
+    pushToast(publicationCopy(publicationFeedback.published));
   }, [invalidateTask, pushToast, storageKey]);
   // Keep the first returned ID as the anchor. A batch's blocking row may
   // change as text and files finish; no read is allowed to submit another send.
@@ -366,9 +371,9 @@ function ConnectedTaskComposer({
         }
       }
       pushToast({
-        ...feedback,
+        ...publicationCopy(feedback),
         action: {
-          label: "View activity",
+          label: translateUiLiteral("View activity"),
           href: `/apps/chat/${binding!.endpointId}/activity`,
         },
       });
@@ -829,8 +834,8 @@ function ConnectedTaskComposer({
               }
               className="space-y-1 rounded-md border border-border bg-background p-3 text-xs"
             >
-              <p className="font-medium">{currentFeedback.title}</p>
-              <p className="text-muted-foreground">{currentFeedback.body}</p>
+              <p className="font-medium">{translateUiLiteral(currentFeedback.title)}</p>
+              <p className="text-muted-foreground">{translateUiLiteral(currentFeedback.body)}</p>
               {batch && (
                 <p className="text-muted-foreground">
                   {batch.declined !== undefined &&
@@ -863,7 +868,7 @@ function ConnectedTaskComposer({
                     .map((part) => (
                       <li key={part.id}>
                         {part.fileTransfer!.filename} —{" "}
-                        {filePhaseLabels[part.fileTransfer!.phase]}
+                        {translateUiLiteral(filePhaseLabels[part.fileTransfer!.phase])}
                       </li>
                     ))}
                 </ul>

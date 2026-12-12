@@ -1,3 +1,5 @@
+import { i18n } from "@/i18n";
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
 import {
   RESPONSIBILITY_STATUS_REPORT_FRESH_DAYS,
   RESPONSIBILITY_STATUS_REPORT_LABEL,
@@ -86,7 +88,7 @@ export function agentStatusRow(
     return {
       ...base,
       kind: report.status === "unknown" ? "unclear" : report.status,
-      label: RESPONSIBILITY_STATUS_REPORT_LABEL[report.status],
+      label: translateUiLiteral(RESPONSIBILITY_STATUS_REPORT_LABEL[report.status]),
       source: report.userId ? "person" : "agent",
       message: report.message,
       detail: report.detail,
@@ -100,9 +102,13 @@ export function agentStatusRow(
   return {
     ...base,
     kind: healthKind(health),
-    label: RESPONSIBILITY_HEALTH_LABEL[health],
+    label: translateUiLiteral(RESPONSIBILITY_HEALTH_LABEL[health]),
     source: "number",
-    message: responsibility.rollup.statusSentence,
+    message: i18n.resolvedLanguage === "zh-CN"
+      ? responsibility.rollup.metric
+        ? describeMetricReading(responsibility.rollup.metric).summary
+        : translateUiLiteral(responsibility.rollup.statusSentence)
+      : responsibility.rollup.statusSentence,
     detail: null,
     outOfDate: false,
     writtenAt: null,
@@ -134,10 +140,11 @@ export function agentStatusRows(
 // ---------------------------------------------------------------------------
 
 function count(n: number, one: string, many: string) {
-  return `${n} ${n === 1 ? one : many}`;
+  return translateUiLiteral("{{value1}} " + (n === 1 ? one : many), [String(n)]);
 }
 
 function joinNames(names: readonly string[]): string {
+  if (i18n.resolvedLanguage === "zh-CN") return names.join("、");
   if (names.length <= 1) return names[0] ?? "";
   return `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
 }
@@ -149,15 +156,16 @@ export function agentStatusAuthor(
   viewerUserId: string | null,
 ): string | null {
   if (row.source === "number") return null;
-  if (row.source === "person") return row.authorUserId && row.authorUserId === viewerUserId ? "You" : "A person";
-  return (row.authorAgentId && agentName(row.authorAgentId)) || "An agent";
+  if (row.source === "person") return translateUiLiteral(row.authorUserId && row.authorUserId === viewerUserId ? "You" : "A person");
+  return (row.authorAgentId && agentName(row.authorAgentId)) || translateUiLiteral("An agent");
 }
 
 /** "today", "yesterday", "3 days ago", "on Oct 2". */
 export function writtenAgo(writtenAt: string, now: Date): string {
   const days = Math.max(0, Math.floor((now.getTime() - new Date(writtenAt).getTime()) / 86_400_000));
-  if (days === 0) return "today";
-  if (days === 1) return "yesterday";
+  if (days === 0) return translateUiLiteral("today");
+  if (days === 1) return translateUiLiteral("yesterday");
+  if (i18n.resolvedLanguage === "zh-CN") return days < 30 ? `${days} 天前` : new Date(writtenAt).toLocaleDateString("zh-CN", { month: "short", day: "numeric" });
   if (days < 30) return `${days} days ago`;
   return `on ${new Date(writtenAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}`;
 }
@@ -193,25 +201,25 @@ export function agentStatusTiles(rows: readonly AgentStatusRow[]): AgentStatusTi
   const tiles = AGENT_STATUS_TILE_ORDER.map((kind): AgentStatusTile => {
     const list = of(kind);
     let line: string;
-    if (kind === "on_track") line = `Of ${count(total, "responsibility", "responsibilities")}`;
+    if (kind === "on_track") line = translateUiLiteral("Of {{value1}}", [count(total, "responsibility", "responsibilities")]);
     else if (kind === "unclear") {
       const cantTell = list.filter((row) => row.source !== "number").length;
       const notMeasured = list.length - cantTell;
       line = list.length === 0
-        ? "Every one has a status"
-        : [cantTell > 0 ? `${cantTell} can't tell yet` : null, notMeasured > 0 ? `${notMeasured} not measured` : null].filter(Boolean).join(" · ");
-    } else line = list.length === 0 ? "None right now" : `In ${count(areasOf(list), "area", "areas")}`;
-    return { kind, label: AGENT_STATUS_TILE_LABEL[kind], value: list.length, line };
+        ? translateUiLiteral("Every one has a status")
+        : [cantTell > 0 ? translateUiLiteral("{{value1}} can't tell yet", [String(cantTell)]) : null, notMeasured > 0 ? translateUiLiteral("{{value1}} not measured", [String(notMeasured)]) : null].filter(Boolean).join(" · ");
+    } else line = list.length === 0 ? translateUiLiteral("None right now") : translateUiLiteral("In {{value1}}", [count(areasOf(list), "area", "areas")]);
+    return { kind, label: translateUiLiteral(AGENT_STATUS_TILE_LABEL[kind]), value: list.length, line };
   });
   const byAgent = rows.filter((row) => row.source === "agent").length;
   const byPerson = rows.filter((row) => row.source === "person").length;
   const outOfDate = rows.filter((row) => row.outOfDate).length;
   const fromNumber = rows.filter((row) => row.source === "number").length;
   const provenance = [
-    `${byAgent} written by ${byAgent === 1 ? "an agent" : "agents"}`,
-    outOfDate > 0 ? `${outOfDate} out of date` : null,
-    byPerson > 0 ? `${byPerson} written by a person` : null,
-    `${fromNumber} from the ${fromNumber === 1 ? "number" : "numbers"}`,
+    translateUiLiteral(byAgent === 1 ? "{{value1}} written by an agent" : "{{value1}} written by agents", [String(byAgent)]),
+    outOfDate > 0 ? translateUiLiteral("{{value1}} out of date", [String(outOfDate)]) : null,
+    byPerson > 0 ? translateUiLiteral("{{value1}} written by a person", [String(byPerson)]) : null,
+    translateUiLiteral(fromNumber === 1 ? "{{value1}} from the number" : "{{value1}} from the numbers", [String(fromNumber)]),
   ].filter(Boolean).join(" · ");
   return { tiles, total, byAgent, byPerson, outOfDate, fromNumber, provenance };
 }
@@ -249,28 +257,37 @@ export function composeAgentStatusSummary(
   const written = rows.filter((row) => row.source !== "number");
   const total = rows.length;
   let lead: string;
-  if (total === 0) lead = "You do not own any responsibilities yet.";
-  else if (written.length === 0) lead = "No agent has written a status yet. Every status below comes from the numbers.";
+  if (total === 0) lead = translateUiLiteral("You do not own any responsibilities yet.");
+  else if (written.length === 0) lead = translateUiLiteral("No agent has written a status yet. Every status below comes from the numbers.");
   else {
     const behind = written.filter((row) => row.kind === "behind").length;
     const atRisk = written.filter((row) => row.kind === "at_risk").length;
     const stale = written.filter((row) => row.outOfDate).length;
-    const intro = written.length === total
-      ? total === 1 ? "Your one status is written." : `All ${total} of your statuses are written.`
-      : `${written.length} of your ${total} statuses are written; the rest come from the numbers.`;
-    const verdict = behind + atRisk === 0
-      ? "None of the written ones is behind or at risk."
-      : `They put ${[behind > 0 ? `${behind} behind` : null, atRisk > 0 ? `${atRisk} at risk` : null].filter(Boolean).join(" and ")}.`;
-    const freshness = stale > 0 ? ` ${stale} ${stale === 1 ? "is" : "are"} older than ${RESPONSIBILITY_STATUS_REPORT_FRESH_DAYS} days.` : "";
-    lead = `${intro} ${verdict}${freshness}`;
+    if (i18n.resolvedLanguage === "zh-CN") {
+      const intro = written.length === total
+        ? `${total} 项职责均已有状态报告。`
+        : `${total} 项职责中有 ${written.length} 项已有状态报告，其余按指标推算。`;
+      const concerns = [behind && `${behind} 项进度落后`, atRisk && `${atRisk} 项存在风险`].filter(Boolean);
+      const verdict = concerns.length ? `报告显示，${concerns.join("，")}。` : "已提交报告的职责均无进度落后或风险。";
+      lead = intro + verdict + (stale ? `有 ${stale} 份报告已超过 ${RESPONSIBILITY_STATUS_REPORT_FRESH_DAYS} 天未更新。` : "");
+    } else {
+      const intro = written.length === total
+        ? total === 1 ? "Your one status is written." : `All ${total} of your statuses are written.`
+        : `${written.length} of your ${total} statuses are written; the rest come from the numbers.`;
+      const verdict = behind + atRisk === 0
+        ? "None of the written ones is behind or at risk."
+        : `They put ${[behind > 0 ? `${behind} behind` : null, atRisk > 0 ? `${atRisk} at risk` : null].filter(Boolean).join(" and ")}.`;
+      const freshness = stale > 0 ? ` ${stale} ${stale === 1 ? "is" : "are"} older than ${RESPONSIBILITY_STATUS_REPORT_FRESH_DAYS} days.` : "";
+      lead = `${intro} ${verdict}${freshness}`;
+    }
   }
   const concerning = sortAgentStatusRows(written.filter((row) => row.kind !== "on_track")).slice(0, limit);
   const lines = concerning.map((row) => ({ row, by: agentStatusAuthor(row, agentName, viewerUserId) ?? "" }));
   const waitingRows = rows.filter((row) => row.updateRequested);
   let waiting: string | null = null;
   if (waitingRows.length > 0) {
-    const names = [...new Set(waitingRows.map((row) => (row.reporterAgentId && agentName(row.reporterAgentId)) || "an agent"))];
-    waiting = `${joinNames(names)}, for ${count(waitingRows.length, "update", "updates")}`;
+    const names = [...new Set(waitingRows.map((row) => (row.reporterAgentId && agentName(row.reporterAgentId)) || translateUiLiteral("an agent")))];
+    waiting = translateUiLiteral("{{value1}}, for {{value2}}", [joinNames(names), count(waitingRows.length, "update", "updates")]);
   }
   return { lead, lines, waiting };
 }
@@ -323,7 +340,7 @@ export function agentStatusAreaGroups(
         ? { text: top.message, by: agentStatusAuthor(top, agentName, viewerUserId), fromNumber: top.source === "number" }
         : null,
       onTrack,
-      onTrackLabel: `${onTrack} of ${count(sorted.length, "responsibility", "responsibilities")} on track`,
+      onTrackLabel: translateUiLiteral("{{value1}} of {{value2}} on track", [String(onTrack), count(sorted.length, "responsibility", "responsibilities")]),
       onTrackPercent: sorted.length === 0 ? 0 : Math.round((onTrack / sorted.length) * 100),
       agentIds,
     };
@@ -348,14 +365,14 @@ export function agentStatusMetricCell(metric: ResponsibilityMetricSummary | null
   if (!metric) return null;
   const reading = describeMetricReading(metric);
   if (reading.visual.kind === "yes_no") {
-    return { label: metric.name, value: reading.current ?? "No answer yet", target: "should be yes" };
+    return { label: metric.name, value: reading.current ?? translateUiLiteral("No answer yet"), target: translateUiLiteral("should be yes") };
   }
   if (reading.visual.kind === "range" || metric.kind === "range") {
-    return { label: metric.name, value: reading.current ?? "No reading yet", target: reading.target ? `range ${reading.target}` : "no range set" };
+    return { label: metric.name, value: reading.current ?? translateUiLiteral("No reading yet"), target: reading.target ? translateUiLiteral("range {{value1}}", [reading.target]) : translateUiLiteral("no range set") };
   }
   return {
     label: metric.name,
-    value: reading.current ?? "No reading yet",
-    target: reading.target ? `${metric.direction === "at_most" ? "target at most" : "target"} ${reading.target}` : "no target set",
+    value: reading.current ?? translateUiLiteral("No reading yet"),
+    target: reading.target ? translateUiLiteral(metric.direction === "at_most" ? "target at most {{value1}}" : "target {{value1}}", [reading.target]) : translateUiLiteral("no target set"),
   };
 }

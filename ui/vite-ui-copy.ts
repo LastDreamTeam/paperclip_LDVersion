@@ -19,7 +19,7 @@ export function isComponentDisplayDefault(node: AstNode, ancestors: AstNode[]) {
     (declaration?.type === "VariableDeclarator" ? (declaration.id as AstNode).name : null);
   return typeof name === "string" && /^[A-Z]/.test(name);
 }
-const optionMember = /^(?:value|key|id|slug|type|kind|section|group|href|to|path|route|icon|Icon|keys|combo|color|tone|variant|className|disabled|onClick|action|options|items|shortcuts|count|surface|sort|statuses|status|tab|view|filter|advanced|selected|active|default|hotkey|shortcut|width|tier|protocol|mode|resolve|dashedBorder|keepsLastSummary|dotClassName)$/;
+const optionMember = /^(?:value|key|id|slug|type|kind|section|group|href|to|path|route|icon|Icon|keys|combo|color|tone|variant|className|disabled|onClick|action|options|items|shortcuts|count|surface|sort|statuses|status|tab|view|filter|advanced|selected|active|default|hotkey|shortcut|width|tier|protocol|mode|resolve|dashedBorder|keepsLastSummary|dotClassName|adapter|token|glyph|url|destructive|role|recommended)$/;
 
 /** Only annotate literal copy on plain option objects or named display dictionaries.
  * API results, interpolations, editor values, object spreads and accessors have no provenance here. */
@@ -55,7 +55,7 @@ const displayFormatters = new Set([
   "formatStoppedAge", "formatTransferProgress", "noCandidatesWords", "oauthCallbackErrorMessage",
   "oauthFailureMessage", "oauthStartFailureMessage", "projectDueStat", "quotaUnavailableMessage",
   "routinePausedNotice", "routineStat", "routineStatusDetail", "stalledWords",
-  "unavailableModelReason", "webhookUrlWarningReason",
+  "unavailableModelReason",
 ]);
 
 /** Match only presentation helpers. Never pass a computed return value through
@@ -68,7 +68,9 @@ export function displayReturn(node: AstNode, ancestors: AstNode[]) {
   const name = (fn.id as AstNode | undefined)?.name ??
     (parent?.type === "VariableDeclarator" ? (parent.id as AstNode).name : null);
   if (typeof name !== "string" || !/^[a-z]/.test(name)) return;
-  // Slash commands and mention text can be inserted into an authored message.
+  // Connection type is also used as a discriminator, and commands/mentions
+  // are inserted into authored messages. Keep their canonical values intact.
+  if (name === "connectionTypeLabel") return;
   if (name === "issueMentionTitle" || name === "slashCommandLabel") return;
   if (!/(?:Label|Tooltip|Caption|Heading|Subtitle|Title|Description)$/.test(name) &&
       !displayFormatters.has(name)) return;

@@ -274,8 +274,8 @@ function BuiltinCompanyMenu({ open: controlledOpen, onOpenChange, showChevron = 
           className="h-9 min-w-0 flex-1 justify-start gap-2 px-4 text-left hover:bg-sidebar-accent hover:text-sidebar-accent-foreground has-[>svg]:px-4 dark:hover:bg-sidebar-accent dark:hover:text-sidebar-accent-foreground"
           aria-label={
             currentName
-              ? `Open ${currentName} ${switcherNoun} switcher`
-              : `Open ${switcherNoun} switcher`
+              ? translateUiLiteral("Open {{value1}} {{value2}} switcher", [currentName, switcherNoun])
+              : translateUiLiteral("Open {{value1}} switcher", [switcherNoun])
           }
         >
           {/* Customer data: the organization name stays masked in session replay. */}
@@ -290,7 +290,7 @@ function BuiltinCompanyMenu({ open: controlledOpen, onOpenChange, showChevron = 
               className="min-w-0 truncate text-sm font-bold text-foreground"
               title={currentName ?? undefined}
             >
-              {currentName ?? `Select ${switcherNoun}`}
+              {currentName ?? translateUiLiteral("Select {{value1}}", [switcherNoun])}
             </TruncatedText>
           </span>
           {showChevron && <ChevronsUpDown className="size-3.5 shrink-0 text-muted-foreground" />}

@@ -9,7 +9,7 @@ const helper = "__paperclipTranslateUiLiteral";
 const localeHook = "__paperclipUseUiLiteralLocale";
 const register = "__paperclipRegisterDisplay";
 const read = "__paperclipReadDisplay";
-const userFeedbackCalls = /^(?:(?:window\.)?(?:alert|confirm|prompt)|(?:addToast|pushToast|showToast|toast)|(?:toast|toasts)\.(?:error|info|success|warn|warning))$/;
+const userFeedbackCalls = /^(?:(?:window\.)?(?:alert|confirm|prompt)|set[A-Za-z]*Error|(?:addToast|pushToast|showToast|toast)|(?:toast|toasts)\.(?:error|info|success|warn|warning))$/;
 const skippedElements = new Set(["code", "kbd", "noscript", "pre", "script", "style", "textarea"]);
 const transparentWrappers = new Set([
   "ParenthesizedExpression",
