@@ -1,3 +1,4 @@
+import { i18n } from "@/i18n";
 import type { ExecutionAgentQueue, ExecutionProjection } from "@paperclipai/shared";
 import { agentDetailHref } from "../pages/agent-detail-navigation";
 import { agentRouteRef } from "./utils";
@@ -16,6 +17,13 @@ export function isWaitingToStart(run: { status: string; startedAt?: string | Dat
 
 /** "Waiting for Codie", "20 slots max", "41 of 295 in line". */
 export function agentQueueWaitParts(queue: ExecutionAgentQueue): [string, string, string] {
+  if (i18n.resolvedLanguage === "zh-CN") {
+    return [
+      `等待 ${queue.agentName}`,
+      `最多同时运行 ${queue.maxConcurrentRuns} 项`,
+      `排在第 ${queue.position} 位，共 ${queue.queuedCount} 项`,
+    ];
+  }
   return [
     `Waiting for ${queue.agentName}`,
     `${queue.maxConcurrentRuns} ${queue.maxConcurrentRuns === 1 ? "slot" : "slots"} max`,

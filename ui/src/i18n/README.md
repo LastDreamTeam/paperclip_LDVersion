@@ -21,7 +21,8 @@ bulk-imported legacy entries.
 
 The build transform covers JSX text, display props and their component defaults,
 feedback messages (including static error setters), literal option metadata,
-and the static branches of display helpers listed in `vite-ui-copy.ts`. A
+local constants referenced only as display text, and the static branches of
+display helpers in `vite-ui-copy.ts`. A
 helper that also supplies a protocol discriminator, persisted field or authored
 message must keep the canonical value. Translate at its render site only. For a source-defined option or
 label dictionary, it records which fields carry product copy. A display read

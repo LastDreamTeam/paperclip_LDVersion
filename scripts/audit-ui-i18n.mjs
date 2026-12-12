@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import process from "node:process";
 import { pathToFileURL } from "node:url";
-import { displayReturn, staticDisplayFields, isComponentDisplayDefault, isDisplayAttribute } from "../ui/vite-ui-copy.ts";
+import { displayInitializers, displayReturn, staticDisplayFields, isComponentDisplayDefault, isDisplayAttribute } from "../ui/vite-ui-copy.ts";
 
 const repoRoot = path.resolve(import.meta.dirname, "..");
 const uiRoot = path.join(repoRoot, "ui", "src");
@@ -23,7 +23,7 @@ const transparentWrappers = new Set([
   "TSNonNullExpression",
   "TSSatisfiesExpression",
 ]);
-const userFeedbackCalls = /^(?:(?:window\.)?(?:alert|confirm|prompt)|set[A-Za-z]*Error|(?:addToast|pushToast|showToast|toast)|(?:toast|toasts)\.(?:error|info|success|warn|warning))$/;
+const userFeedbackCalls = /^(?:(?:window\.)?(?:alert|confirm|prompt)|set[A-Za-z]*Error|set(?:Error|RuntimeAction|ScanStatus)Message|(?:addToast|pushToast|showToast|toast)|(?:toast|toasts)\.(?:error|info|success|warn|warning))$/;
 
 function walkFiles(directory) {
   return fs.readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
@@ -144,7 +144,9 @@ function scanFile(filePath) {
   }
 
   const ancestors = [];
+  const displayValues = displayInitializers(program, children);
   function visit(node, parent) {
+    if (displayValues.has(node)) collectExpression(node, "display-initializer");
     const displayed = displayReturn(node, ancestors);
     if (displayed) collectExpression(displayed, "display-return");
     if (node.type === "AssignmentPattern" && isComponentDisplayDefault(node, ancestors)) {

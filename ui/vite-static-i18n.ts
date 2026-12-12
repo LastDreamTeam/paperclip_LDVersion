@@ -1,7 +1,7 @@
 import path from "node:path";
 import { parseSync, type Plugin } from "vite";
 import { decodeJsxEntities } from "./vite-jsx-entities";
-import { displayField, isComponentDisplayDefault, isDisplayAttribute, labelMapName, displayReturn, staticDisplayFields, type AstNode as Node } from "./vite-ui-copy";
+import { displayField, isComponentDisplayDefault, isDisplayAttribute, labelMapName, displayInitializers, displayReturn, staticDisplayFields, type AstNode as Node } from "./vite-ui-copy";
 
 // The static localization pass walks the ESTree/oxc AST that Vite already ships
 // (TypeScript 7 no longer exposes the JavaScript compiler API).
@@ -9,7 +9,7 @@ const helper = "__paperclipTranslateUiLiteral";
 const localeHook = "__paperclipUseUiLiteralLocale";
 const register = "__paperclipRegisterDisplay";
 const read = "__paperclipReadDisplay";
-const userFeedbackCalls = /^(?:(?:window\.)?(?:alert|confirm|prompt)|set[A-Za-z]*Error|(?:addToast|pushToast|showToast|toast)|(?:toast|toasts)\.(?:error|info|success|warn|warning))$/;
+const userFeedbackCalls = /^(?:(?:window\.)?(?:alert|confirm|prompt)|set[A-Za-z]*Error|set(?:Error|RuntimeAction|ScanStatus)Message|(?:addToast|pushToast|showToast|toast)|(?:toast|toasts)\.(?:error|info|success|warn|warning))$/;
 const skippedElements = new Set(["code", "kbd", "noscript", "pre", "script", "style", "textarea"]);
 const transparentWrappers = new Set([
   "ParenthesizedExpression",
@@ -122,6 +122,7 @@ export function staticUiLocalization(): Plugin {
       const replacements = new Map<number, { end: number; value: string }>();
       const componentBodies = new Map<number, Node>();
       const ancestors: Node[] = [];
+      const displayValues = displayInitializers(program, children);
       const registrations: [number, { end: number; value: string }][] = [];
 
       /** Keep preformatted examples and explicitly skipped elements verbatim. */
@@ -254,6 +255,7 @@ export function staticUiLocalization(): Plugin {
       /** Visit display positions while leaving editor contents and provider data untouched. */
       function visit(node: Node) {
         if (isInsideSkippedElement()) return;
+        if (displayValues.has(node)) collectRenderedExpression(node);
         const displayed = displayReturn(node, ancestors);
         if (displayed) collectRenderedExpression(displayed);
         if (node.type === "AssignmentPattern" && isComponentDisplayDefault(node, ancestors)) {

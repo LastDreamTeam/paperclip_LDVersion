@@ -144,6 +144,25 @@ describe("staticUiLocalization", () => {
     expect(typeof result === "string" ? result : result?.code).toContain('], [2])');
   });
 
+  it("covers empty-state actions and local display constants but not strings reused by the API", async () => {
+    const transform = staticUiLocalization().transform!;
+    const handler = typeof transform === "function" ? transform : transform.handler;
+    const source = `
+      function Page({hasItems, title}) {
+        const buttonLabel = hasItems ? "Clear filters" : title;
+        const modeLabel = "Internal mode";
+        const rawLabel = "Raw content";
+        return <><span>{buttonLabel}</span><button onClick={() => persist(modeLabel)}>{modeLabel}</button>
+          <code>{rawLabel}</code><EmptyState action="New Task" /></>;
+      }`;
+    const result = await handler.call({} as never, source, "/repo/ui/src/Page.tsx", {} as never);
+    const code = typeof result === "string" ? result : result?.code;
+    expect(code).toContain('hasItems ? __paperclipTranslateUiLiteral("Clear filters") : title');
+    expect(code).toContain('action={__paperclipTranslateUiLiteral("New Task")}');
+    expect(code).toContain('const modeLabel = "Internal mode"');
+    expect(code).toContain('const rawLabel = "Raw content"');
+  });
+
   it("translates optional option reads and display branches, preserving identifiers and command text", async () => {
     const transform = staticUiLocalization().transform!;
     const handler = typeof transform === "function" ? transform : transform.handler;

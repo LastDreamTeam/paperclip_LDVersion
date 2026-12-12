@@ -6,7 +6,7 @@ export const displayField = /^(?:label|title|subtitle|description|heading|ariaLa
 export const labelMapName = /(?:labels?|titles?|descriptions?|_verbs|_text)$/i;
 export function isDisplayAttribute(name: string, element?: unknown) {
   return translatableAttribute.test(name) ||
-    (name === "action" && typeof element === "string" && ["QueryErrorState", "QueryView", "Viewer"].includes(element));
+    (name === "action" && typeof element === "string" && ["QueryErrorState", "QueryView", "Viewer", "EmptyState"].includes(element));
 }
 
 export function isComponentDisplayDefault(node: AstNode, ancestors: AstNode[]) {
@@ -75,4 +75,53 @@ export function displayReturn(node: AstNode, ancestors: AstNode[]) {
   if (!/(?:Label|Tooltip|Caption|Heading|Subtitle|Title|Description)$/.test(name) &&
       !displayFormatters.has(name)) return;
   return node.argument as AstNode | undefined;
+}
+
+/**
+ * Identify const bindings used exclusively as rendered text inside a component.
+ * Treat every other use (comparison, payload, shadowing, callback, even an
+ * unrelated same-name binding) as ambiguous. Never translate an identifier
+ * simply because its name or current value resembles an option.
+ */
+export function displayInitializers(program: AstNode, children: (n: AstNode) => AstNode[]) {
+  const candidates = new Map<string, AstNode>();
+  const rendered = new Set<string>();
+  const ambiguous = new Set<string>();
+  const stack: AstNode[] = [];
+  function scan(node: AstNode) {
+    if (node.type === "Identifier" && typeof node.name === "string" &&
+        /^(?:label|title|tooltip|placeholder|message|[a-z]\w*(?:Label|Message|Heading|Caption|Tooltip|Placeholder|Subtitle))$/.test(node.name)) {
+      const parent = stack.at(-1);
+      const container = stack.at(-2);
+      const name = node.name;
+      if (parent?.type === "VariableDeclarator" && parent.id === node && container?.kind === "const" && parent.init &&
+          !candidates.has(name) && stack.some(a => a.type === "BlockStatement")) {
+        candidates.set(name, parent.init as AstNode);
+      } else if (parent?.type === "JSXExpressionContainer" &&
+                 (container?.type === "JSXElement" || container?.type === "JSXFragment" ||
+                  (container?.type === "JSXAttribute" && isDisplayAttribute(String((container.name as AstNode).name))))) {
+        rendered.add(name);
+      } else {
+        ambiguous.add(name);
+      }
+    }
+    if (node.type === "JSXElement") {
+      const opening = node.openingElement as AstNode;
+      const tag = (opening.name as AstNode).name;
+      if ((typeof tag === "string" && /^(code|kbd|pre|script|style|textarea|noscript)$/.test(tag)) ||
+          (opening.attributes as AstNode[]).some(attr => ["contentEditable", "data-i18n-skip"].includes(String((attr.name as AstNode | undefined)?.name)))) {
+        // Do not infer display-only use when the component also renders raw text.
+        return scanSkipped(node);
+      }
+    }
+    stack.push(node);
+    for (const child of children(node)) scan(child);
+    stack.pop();
+  }
+  function scanSkipped(node: AstNode) {
+    if (node.type === "Identifier") ambiguous.add(node.name as string);
+    for (const child of children(node)) scanSkipped(child);
+  }
+  scan(program);
+  return new Set([...candidates].filter(([name]) => rendered.has(name) && !ambiguous.has(name)).map(([, value]) => value));
 }
