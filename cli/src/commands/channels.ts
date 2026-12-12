@@ -1,6 +1,8 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import pc from "picocolors";
+import { checkBranchUpdate } from "@paperclipai/shared/branch-update";
+import { installedCliSha, isBranchDeployment } from "../branch-update.js";
 import { resolvePublishedVersion, type CommandRunner } from "./install.js";
 import { packageVersion } from "../version.js";
 
@@ -81,6 +83,30 @@ export async function channelsCommand(
   options: ChannelsOptions = {},
   runCommand: CommandRunner = defaultRunCommand,
 ): Promise<void> {
+  if (isBranchDeployment()) {
+    const result = await checkBranchUpdate(installedCliSha());
+    const instructions = "运行 paperclipai update --check 检查版本，使用部署流程更新或回滚。";
+    if (options.json) {
+      console.log(JSON.stringify({
+        current: { version: packageVersion, channel: result.channel, commit: result.currentSha },
+        channels: [result],
+        instructions,
+      }, null, 2));
+      return;
+    }
+    const status = {
+      current: "已是最新版本",
+      available: "有新版本可用",
+      local_ahead: "当前版本领先于分支",
+      diverged: "当前版本与分支已分叉",
+      unknown: "无法确认更新状态",
+    }[result.status];
+    console.log(pc.bold(`Paperclip 更新渠道 · ${result.repository} · ${result.channel}`));
+    console.log(`当前提交 ${result.currentSha ?? "未知"} · 分支提交 ${result.targetSha ?? "未知"}`);
+    console.log(result.error ? `${status}（${result.error}）` : status);
+    console.log(instructions);
+    return;
+  }
   const state = await collectChannelState(runCommand);
   const currentChannel = channelForVersion(packageVersion);
 

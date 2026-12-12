@@ -92,6 +92,18 @@ describe("managed install commands", () => {
     expect(() => resolveGitInstallRequest({ repo: "HenkDz/paperclip" })).toThrow("requires --ref");
   });
 
+  it("defaults only the deployed fork's own branch to its repository", () => {
+    process.env.PAPERCLIP_UPDATE_CHANNEL = "main_ld";
+    expect(resolveGitInstallRequest({ ref: " main_ld " })).toEqual({
+      repo: "LastDreamTeam/paperclip_LDVersion", ref: "main_ld", pinned: false,
+    });
+    expect(resolveGitInstallRequest({ ref: "main_ld", repo: "other/repo" })?.repo).toBe("other/repo");
+    expect(resolveGitInstallRequest({ ref: "master" })?.repo).toBe("paperclipai/paperclip");
+    expect(resolveGitInstallRequest({})).toBeNull();
+    process.env.PAPERCLIP_UPDATE_CHANNEL = "";
+    expect(resolveGitInstallRequest({ ref: "main_ld" })?.repo).toBe("paperclipai/paperclip");
+  });
+
   it("requires explicit non-interactive consent before resolving git refs", async () => {
     const runCommand = vi.fn();
 

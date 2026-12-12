@@ -6,6 +6,8 @@ import { promisify } from "node:util";
 import * as p from "@clack/prompts";
 import pc from "picocolors";
 import { isSupportedNodeVersion, MINIMUM_NODE_VERSION } from "@paperclipai/shared/node-version";
+import { deploymentBranch, deploymentRepository } from "@paperclipai/shared/branch-update";
+import { isBranchDeployment } from "../branch-update.js";
 import {
   addManagedPathBlock,
   assertManagedShimWritable,
@@ -132,8 +134,9 @@ export function resolveGitInstallRequest(options: InstallOptions): { repo: strin
   if (!options.ref && !options.repo) return null;
   if (!options.ref) throw new Error("--repo requires --ref.");
   if (options.canary || options.version) throw new Error("--ref cannot be combined with --canary or --version.");
-  const repo = (options.repo ?? DEFAULT_GITHUB_REPO).trim();
   const ref = options.ref.trim();
+  const repo = (options.repo ?? (ref === deploymentBranch && isBranchDeployment()
+    ? deploymentRepository : DEFAULT_GITHUB_REPO)).trim();
   if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo)) throw new Error(`--repo must be an owner/name GitHub repository, received '${repo}'.`);
   if (!ref || ref.startsWith("-") || /[\0\r\n]/.test(ref)) throw new Error(`Invalid GitHub ref '${options.ref}'.`);
   return { repo, ref, pinned: /^[0-9a-f]{7,40}$/i.test(ref) };
