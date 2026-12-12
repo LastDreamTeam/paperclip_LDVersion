@@ -10,7 +10,8 @@ import {
 } from "@paperclipai/shared";
 import { LogOut, SlidersHorizontal } from "lucide-react";
 import { describeError } from "@/api/errors";
-import { healthApi } from "@/api/health";
+import { ApiError } from "@/api/client";
+import { healthApi, type HealthStatus } from "@/api/health";
 import { instanceSettingsApi } from "@/api/instanceSettings";
 import { QueryErrorState, useQueryView } from "@/components/QueryView";
 import { ModeBadge } from "@/components/access/ModeBadge";
@@ -50,6 +51,15 @@ export function InstanceGeneralSettings({ embedded = false }: { embedded?: boole
   const healthQuery = useQuery({
     queryKey: queryKeys.health,
     queryFn: () => healthApi.get(),
+    refetchInterval: (query) => query.state.data?.update?.status === "checking" ? 2000 : false,
+  });
+  const checkUpdate = useMutation({
+    mutationFn: () => healthApi.checkUpdate(),
+    onSuccess: (update) => {
+      queryClient.setQueryData<HealthStatus>(queryKeys.health, (health) =>
+        health?.update?.channel === update.channel ? { ...health, update } : health,
+      );
+    },
   });
 
   const updateGeneralMutation = useMutation({
@@ -89,6 +99,17 @@ export function InstanceGeneralSettings({ embedded = false }: { embedded?: boole
   const backupRetention: BackupRetentionPolicy = generalQuery.data?.backupRetention ?? DEFAULT_BACKUP_RETENTION;
   const hiddenSettings = new Set(healthQuery.data?.hiddenSettings ?? []);
   const showDeploymentStatus = !hiddenSettings.has("instance.general.deploymentStatus");
+  const update = healthQuery.data?.update;
+  const installedSha = update && update.status !== "checking" ? update.currentSha : healthQuery.data?.commit;
+  const updateLabel = {
+    checking: t("pages.instanceGeneralSettings.checkingUpdates", { defaultValue: "Checking…" }),
+    current: t("pages.instanceGeneralSettings.upToDate", { defaultValue: "Up to date" }),
+    available: t("pages.instanceGeneralSettings.updateAvailable", { defaultValue: "Update available" }),
+    local_ahead: t("pages.instanceGeneralSettings.localAhead", { defaultValue: "Deployment ahead of branch" }),
+    diverged: t("pages.instanceGeneralSettings.diverged", { defaultValue: "Histories have diverged" }),
+    unknown: t("pages.instanceGeneralSettings.checkFailed", { defaultValue: "Unable to check. Try again later." }),
+  };
+  const needsLogin = checkUpdate.error instanceof ApiError && [401, 403].includes(checkUpdate.error.status);
   const showCensorUsernameInLogs = !hiddenSettings.has("instance.general.censorUsernameInLogs");
   const showBackupRetention = !hiddenSettings.has("instance.general.backupRetention");
   const showFeedbackDataSharing = !hiddenSettings.has("instance.general.feedbackDataSharingPreference");
@@ -157,6 +178,23 @@ export function InstanceGeneralSettings({ embedded = false }: { embedded?: boole
               value={healthQuery.data?.bootstrapInviteActive ? t("pages.instanceGeneralSettings.active", { defaultValue: "Active" }) : t("pages.instanceGeneralSettings.none", { defaultValue: "None" })}
             />
           </div>
+          {update?.channel === "main_ld" && (
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <code className="rounded bg-muted px-2 py-1" title={installedSha ?? undefined}>
+                {update.channel} · {installedSha?.slice(0, 12) ?? "—"}
+              </code>
+              <span role="status" className={checkUpdate.isError ? "text-destructive" : "text-muted-foreground"}>
+                {checkUpdate.isPending ? updateLabel.checking
+                  : needsLogin ? t("pages.instanceGeneralSettings.updateLogin", { defaultValue: "Sign in to the board to check for updates." })
+                  : checkUpdate.isError ? updateLabel.unknown : updateLabel[update.status] ?? updateLabel.unknown}
+              </span>
+              <Button type="button" size="sm" variant="outline" className="ml-auto"
+                disabled={checkUpdate.isPending || signOutMutation.isPending}
+                onClick={() => checkUpdate.mutate()}>
+                {t("pages.instanceGeneralSettings.checkUpdates", { defaultValue: "Check for updates" })}
+              </Button>
+            </div>
+          )}
         </div>
       </section>
       )}

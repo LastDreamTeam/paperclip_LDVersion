@@ -1,6 +1,6 @@
 import type { NativeConnectorYieldOverride, ServerInfoSnapshot } from "@paperclipai/shared";
 import { tenantSessionRecovery } from "@/lib/tenant-session-recovery";
-import { apiErrorFromResponse, apiFetch } from "./client";
+import { api, apiErrorFromResponse, apiFetch } from "./client";
 import { ApiUnavailableError, readApiJson } from "./response";
 
 export type DevServerHealthStatus = {
@@ -30,8 +30,17 @@ export type CloudInstanceHealthStatus = {
   runtimeIdentity?: { canonicalOrigin: string; stackSlug: string };
 };
 
+export type DeploymentUpdate = {
+  channel: "main_ld";
+  status: "current" | "available" | "local_ahead" | "diverged" | "unknown";
+  currentSha: string | null;
+  targetSha: string | null;
+  checkedAt: string;
+};
+
 export type HealthStatus = {
   status: "ok" | "starting";
+  update?: DeploymentUpdate | { channel: "main_ld"; status: "checking" };
   onboardingModels?: Record<string, string[]>;
   version?: string;
   /** Commit of the running server; null when build metadata is unavailable. */
@@ -59,6 +68,11 @@ export type HealthStatus = {
 };
 
 export const healthApi = {
+  checkUpdate: async (): Promise<DeploymentUpdate> => {
+    const result = await api.get<DeploymentUpdate>("/health/update-check", { cache: "no-store" });
+    if (result?.channel !== "main_ld") throw new ApiUnavailableError(502);
+    return result;
+  },
   get: async (): Promise<HealthStatus> => {
     const res = await apiFetch("/api/health", {
       credentials: "include",

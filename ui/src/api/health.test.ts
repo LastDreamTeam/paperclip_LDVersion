@@ -11,6 +11,19 @@ afterEach(() => {
 });
 
 describe("healthApi", () => {
+  it("checks only the board's deployment branch with the signed-in session", async () => {
+    const payload = { channel: "main_ld", status: "current", currentSha: "a".repeat(40) };
+    const lookup = vi.fn().mockResolvedValue(Response.json(payload));
+    vi.stubGlobal("fetch", lookup);
+    await expect(healthApi.checkUpdate()).resolves.toEqual(payload);
+    expect(lookup).toHaveBeenCalledWith("/api/health/update-check", expect.objectContaining({ credentials: "include", cache: "no-store" }));
+  });
+
+  it.each([403, 503])("surfaces a failed update lookup (%i)", async (status) => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ error: "unavailable" }, { status })));
+    await expect(healthApi.checkUpdate()).rejects.toMatchObject({ status });
+  });
+
   it("initiates tenant-session recovery and keeps the bootstrap request pending", async () => {
     const reload = vi.fn();
     const recovery = createTenantSessionRecoveryCoordinator(reload);

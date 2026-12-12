@@ -1853,6 +1853,14 @@
       "unset": "unset"
     },
     "instanceGeneralSettings": {
+      "checkUpdates": "Check for updates",
+      "checkingUpdates": "Checking…",
+      "upToDate": "Up to date",
+      "updateAvailable": "Update available",
+      "localAhead": "Deployment ahead of branch",
+      "diverged": "Histories have diverged",
+      "checkFailed": "Unable to check. Try again later.",
+      "updateLogin": "Sign in to the board to check for updates.",
       "instanceSettings": "Instance settings",
       "general": "General",
       "failedUpdateGeneralSettings": "Failed to update general settings.",
