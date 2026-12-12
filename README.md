@@ -50,6 +50,8 @@ Paperclip 是面向 AI 智能体团队的开源管理平台，由 Node.js 服务
 
 部署时保持服务端、前端和 Runner 来源一致，设置 `PAPERCLIP_UPDATE_CHANNEL=main_ld` 及 `PAPERCLIP_BUILD_COMMIT`（实际构建的完整提交号）。先从数据库备份试迁移，再在空闲时切换服务。原 npm 中文覆盖包只适用于对应历史版本，不能覆盖当前源码部署。
 
+Debian 12 x86-64 使用本次源码的 Runner。按 `packages/paperclip-runner/rust-toolchain.toml` 指定的 Rust 和锁文件构建，发布配置为 `CARGO_PROFILE_RELEASE_STRIP=symbols`、`CARGO_PROFILE_RELEASE_OPT_LEVEL=1`、`CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16`。将 `PAPERCLIP_RUNNER_BINARY` 指向同版可执行文件的绝对路径。发布前核实 SHA-256 和 `--build-metadata`，并在 `server/src/lib/local-bookworm-runner.ts` 固定本次审核的摘要。不要混用 LD7 的下载脚本。
+
 从源码构建界面或维护翻译请参阅 [UI 本地化说明](ui/src/i18n/README.md)。
 
 ## 支持的智能体

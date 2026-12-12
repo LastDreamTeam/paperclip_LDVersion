@@ -5,9 +5,10 @@ import { access, readFile, stat } from "node:fs/promises";
 import { basename, dirname, isAbsolute, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-// Exact Linux/amd64 daemon from the official 2026.1202.0 Bookworm image.
-// Keep aligned with scripts/fetch-bookworm-runner.py and the native installer.
-export const BOOKWORM_RUNNER_SHA256 = "762aa38ca9839cf1be799e719c4895b0edacfc5bc91f64e5b709c750788e2566";
+// Native Debian 12 x86-64 release from the upstream 0a12c492d Runner
+// sources, Cargo.lock and protocol. Re-qualify the executable on upgrades.
+// The historical LD7 image downloader targets a different protocol revision.
+export const BOOKWORM_RUNNER_SHA256 = "f3613e790381c57ad81dee54f5f341d6a31f43c04035ee7637ba3949cd47ac71";
 
 type RunnerPlatform = { platform?: string; architecture?: string; libc?: string; glibcVersion?: string };
 type FileIdentity = { dev: bigint; ino: bigint; size: bigint; mtimeNs: bigint; ctimeNs: bigint; mode: bigint };
