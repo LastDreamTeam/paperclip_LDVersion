@@ -65,7 +65,7 @@ function useAppDetailNavigation(props: AppDetailSidebarProps) {
     ? (connectionsQuery.data?.connections ?? []).filter((candidate) => candidate.applicationId === props.applicationId)
     : [];
   const previousConnection = latestArchivedConnection(appConnections);
-  const appName = connection ? humanizeConnectionDisplayName(connection) : application?.name ?? "App";
+  const appName = connection ? humanizeConnectionDisplayName(connection) : application?.name ?? translateUiLiteral("App");
   const logoEntry = galleryEntryFor(
     (galleryQuery.data?.apps ?? []) as AppGalleryDisplayEntry[],
     connection,
@@ -95,7 +95,7 @@ function useAppDetailNavigation(props: AppDetailSidebarProps) {
       end: true,
       badge: tab.key === "review" && reviewCount > 0 ? reviewCount : undefined,
       badgeTone: "danger" as const,
-      badgeLabel: "needing review",
+      badgeLabel: translateUiLiteral("needing review"),
     }));
 
   return {
