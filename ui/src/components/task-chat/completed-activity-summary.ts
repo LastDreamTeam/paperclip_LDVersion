@@ -1,3 +1,5 @@
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
+import { workText } from "@/lib/work-display";
 import { Brain, CirclePause, Gauge, Layers3 } from "lucide-react";
 import type { TaskChatActivityPhaseItem } from "./task-chat-model";
 import {
@@ -31,10 +33,10 @@ export function completedActivitySummary(items: Activity[]) {
     string,
     { label: string; icon: ToolIcon; order: number }
   >();
-  const add = (label: string, icon: ToolIcon, order = 0) => {
+  const add = (label: string, icon: ToolIcon, order = 0, literal = true) => {
     const existing = categories.get(label);
     if (!existing || order < existing.order)
-      categories.set(label, { label, icon, order });
+      categories.set(label, { label: literal ? translateUiLiteral(label) : label, icon, order });
   };
   const tools: Array<{
     family: ToolFamily;
@@ -94,11 +96,11 @@ export function completedActivitySummary(items: Activity[]) {
           else if (item.details.find((entry) => entry.label === "Status")?.value === "not_run") {
             const check = item.summary?.trim();
             const named = check && !/^verification-\d+$/.test(check);
-            const label = named ? `Check not run: ${check}` : "Check not run";
+            const label = named ? workText`Check not run: ${check}` : translateUiLiteral("Check not run");
             const detail = item.details.find(entry => entry.label === "Detail")?.value.trim();
             const reason = item.details.find(entry => entry.label === "Reason Code")?.value;
             const why = detail || (reason && reason !== "other" ? reason.replaceAll("_", " ") : null);
-            add(why ? `${label} — ${why}` : label, p.icon, order);
+            add(why ? `${label} — ${why}` : label, p.icon, order, false);
           } else add("Ran checks", p.icon, order);
           continue;
         }
@@ -146,7 +148,7 @@ export function completedActivitySummary(items: Activity[]) {
           : "Received provider updates";
     // One notice category leaves room for actual work. Keep warnings and errors
     // visible when the compact label truncates other activity categories.
-    add(label, strongest.icon, strongest.severity === "info" ? notices[0]!.order : -1);
+    add(label, strongest.icon, strongest.severity === "info" ? notices[0]!.order : -1, !(notices.length === 1 && strongest.summary));
   }
   const completedFamilies = new Set(
     tools.filter((tool) => tool.completed).map((tool) => tool.family),
@@ -183,7 +185,7 @@ export function completedActivitySummary(items: Activity[]) {
   return {
     label:
       values.length > 3
-        ? `${join(values.slice(0, 2).map((v) => v.label))}, and more`
+        ? workText`${join(values.slice(0, 2).map((v) => v.label))}, and more`
         : fullLabel,
     fullLabel,
     icon: values.length === 1 ? values[0].icon : Layers3,

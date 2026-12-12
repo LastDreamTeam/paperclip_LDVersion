@@ -1,3 +1,5 @@
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
+import { workText, workCountSummary } from "@/lib/work-display";
 import type { ExecutionProjection } from "@paperclipai/shared";
 import { Hourglass, Loader2 } from "lucide-react";
 import type { TranscriptEntry } from "../../adapters";
@@ -32,10 +34,7 @@ export function toolCountSummaryFromEntries(entries: readonly TranscriptEntry[])
     if (isCommandTool(entry.name, entry.input)) commands += 1;
     else other += 1;
   }
-  const parts: string[] = [];
-  if (commands > 0) parts.push(`ran ${commands} command${commands === 1 ? "" : "s"}`);
-  if (other > 0) parts.push(`called ${other} tool${other === 1 ? "" : "s"}`);
-  return parts.length > 0 ? parts.join(", ") : null;
+  return workCountSummary(commands, other);
 }
 
 /**
@@ -79,8 +78,8 @@ export function TaskChatLiveRunPill({
     ? formatDurationWords(elapsedMs)
     : null;
   const failed = ["failed", "timed_out", "cancelled", "interrupted"].includes(status);
-  const verb = active ? holdLabel ?? (waitingToStart ? WAITING_TO_START_LABEL : "Working") : failed ? "Stopped" : "Worked";
-  const suffix = elapsed ? `for ${elapsed}` : null;
+  const verb = translateUiLiteral(active ? holdLabel ?? (waitingToStart ? WAITING_TO_START_LABEL : "Working") : failed ? "Stopped" : "Worked");
+  const suffix = elapsed ? workText`for ${elapsed}` : null;
 
   if (agentQueue) {
     return (

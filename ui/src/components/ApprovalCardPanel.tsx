@@ -1,3 +1,5 @@
+import { agentRoleLabel } from "@/lib/agent-role-label";
+import { translateUiLiteral, useUiLiteralLocale } from "@/i18n/LegacyLiteralLocalizer";
 import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { FileText, UserRound } from "lucide-react";
@@ -32,6 +34,7 @@ export function ApprovalCardPanel({ item, companyId, artifactRow, onViewDetails 
   artifactRow?: ReactNode;
   onViewDetails?: () => void;
 }) {
+  useUiLiteralLocale();
   const hire = item.subject.metadata?.type === "hire_agent";
   // The feed carries no payload; the side panel reads the same query.
   const approval = useQuery({ queryKey: queryKeys.approvals.detail(item.subject.id), queryFn: () => approvalsApi.get(item.subject.id), enabled: !artifactRow });
@@ -41,28 +44,28 @@ export function ApprovalCardPanel({ item, companyId, artifactRow, onViewDetails 
   if (artifactRow) return <NeedsYouPanel>{artifactRow}</NeedsYouPanel>;
   if (hire) {
     const budget = typeof payload?.budgetMonthlyCents === "number" && payload.budgetMonthlyCents > 0 ? payload.budgetMonthlyCents : null;
-    const name = payloadString(payload, "name") ?? item.subject.title ?? "New agent";
+    const name = payloadString(payload, "name") ?? item.subject.title ?? translateUiLiteral("New agent");
     const role = payloadString(payload, "role");
     const adapter = payloadString(payload, "adapterType");
     const manager = reportsTo ? agents.data?.find((agent) => agent.id === reportsTo)?.name : null;
     const meta = [
-      manager ? `Reports to ${manager}` : null,
-      payloadString(payload, "title") ?? (role ? `${AGENT_ROLE_LABELS[role as AgentRole] ?? role} role` : null),
+      manager ? translateUiLiteral("Reports to {{value1}}", [manager]) : null,
+      payloadString(payload, "title") ?? (role ? translateUiLiteral("{{value1}} role", [agentRoleLabel(role, AGENT_ROLE_LABELS[role as AgentRole] ?? role)]) : null),
       adapter ? getAdapterLabel(adapter) : null,
     ].filter(Boolean).join(" · ");
     return <NeedsYouPanel>
-      <NeedsYouPanelRow icon={<UserRound />} title={budget ? `${name} · ${wholeDollars(budget)} / month` : name} meta={meta || undefined} onOpen={onViewDetails} label="View configuration" />
+      <NeedsYouPanelRow icon={<UserRound />} title={budget ? translateUiLiteral("{{value1}} · {{value2}} / month", [name, wholeDollars(budget)]) : name} meta={meta || undefined} onOpen={onViewDetails} label="View configuration" />
       <NeedsYouPanelNote>{budget ? "Approval creates the agent with this monthly spending limit." : "Approval creates the agent."}</NeedsYouPanelNote>
     </NeedsYouPanel>;
   }
   // The ask above already says the request's title and summary, so the panel
   // names the request and what it recommends.
-  const kind = APPROVAL_KIND_LABELS[String(item.subject.metadata?.type ?? "")] ?? "Approval request";
+  const kind = translateUiLiteral(APPROVAL_KIND_LABELS[String(item.subject.metadata?.type ?? "")] ?? "Approval request");
   const recommended = payloadString(payload, "recommendedAction");
   const next = payloadString(payload, "nextActionOnApproval");
   return <NeedsYouPanel>
     <NeedsYouPanelRow icon={<FileText />} title={recommended ?? kind} meta={recommended ? kind : undefined} onOpen={onViewDetails} label="View details" />
-    {next ? <NeedsYouPanelNote>{`On approval: ${next}`}</NeedsYouPanelNote> : null}
+    {next ? <NeedsYouPanelNote>{translateUiLiteral("On approval: {{value1}}", [next])}</NeedsYouPanelNote> : null}
   </NeedsYouPanel>;
 }
 

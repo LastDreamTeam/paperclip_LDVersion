@@ -1,3 +1,4 @@
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
 import {
   COMPANY_SEARCH_SORTS,
   type CompanySearchSort,
@@ -105,17 +106,17 @@ export interface FilterChip {
 }
 
 function humanize(value: string): string {
-  return value.replace(/_/g, " ").replace(/\b\w/g, (char) => char.toUpperCase());
+  return translateUiLiteral(value.replace(/_/g, " ").replace(/\b\w/g, (char) => char.toUpperCase()));
 }
 
 function assigneeChipLabel(filters: SearchFilters, lookups: FilterChipLookups): string {
   if (filters.assigneeAgentId === null) return "Unassigned";
   if (typeof filters.assigneeAgentId === "string") {
-    return lookups.agentName(filters.assigneeAgentId) ?? "Agent";
+    return lookups.agentName(filters.assigneeAgentId) ?? translateUiLiteral("Agent");
   }
   if (filters.assigneeUserId) {
     if (filters.assigneeUserId === lookups.currentUserId) return "Me";
-    return lookups.userName(filters.assigneeUserId) ?? "User";
+    return lookups.userName(filters.assigneeUserId) ?? translateUiLiteral("User");
   }
   return "Assignee";
 }
@@ -126,7 +127,7 @@ export function buildFilterChips(filters: SearchFilters, lookups: FilterChipLook
   for (const status of filters.status ?? []) {
     chips.push({
       id: `status:${status}`,
-      label: `Status: ${humanize(status)}`,
+      label: translateUiLiteral("Status: {{value1}}", [humanize(status)]),
       remove: (current) => {
         const next = { ...current };
         const remaining = (current.status ?? []).filter((value) => value !== status);
@@ -144,7 +145,7 @@ export function buildFilterChips(filters: SearchFilters, lookups: FilterChipLook
   for (const priority of filters.priority ?? []) {
     chips.push({
       id: `priority:${priority}`,
-      label: `Priority: ${humanize(priority)}`,
+      label: translateUiLiteral("Priority: {{value1}}", [humanize(priority)]),
       remove: (current) => {
         const next = { ...current };
         const remaining = (current.priority ?? []).filter((value) => value !== priority);
@@ -157,7 +158,7 @@ export function buildFilterChips(filters: SearchFilters, lookups: FilterChipLook
   if (filters.assigneeAgentId !== undefined || filters.assigneeUserId) {
     chips.push({
       id: "assignee",
-      label: `Assignee: ${assigneeChipLabel(filters, lookups)}`,
+      label: translateUiLiteral("Assignee: {{value1}}", [assigneeChipLabel(filters, lookups)]),
       remove: (current) => {
         const next = { ...current };
         delete next.assigneeAgentId;
@@ -169,7 +170,7 @@ export function buildFilterChips(filters: SearchFilters, lookups: FilterChipLook
   if (filters.projectId) {
     chips.push({
       id: "project",
-      label: `Project: ${lookups.projectName(filters.projectId) ?? "Project"}`,
+      label: translateUiLiteral("Project: {{value1}}", [lookups.projectName(filters.projectId) ?? translateUiLiteral("Project")]),
       remove: (current) => {
         const next = { ...current };
         delete next.projectId;
@@ -180,7 +181,7 @@ export function buildFilterChips(filters: SearchFilters, lookups: FilterChipLook
   if (filters.labelId) {
     chips.push({
       id: "label",
-      label: `Label: ${lookups.labelName(filters.labelId) ?? "Label"}`,
+      label: translateUiLiteral("Label: {{value1}}", [lookups.labelName(filters.labelId) ?? translateUiLiteral("Label")]),
       remove: (current) => {
         const next = { ...current };
         delete next.labelId;
@@ -191,7 +192,7 @@ export function buildFilterChips(filters: SearchFilters, lookups: FilterChipLook
   if (filters.updatedWithin) {
     chips.push({
       id: "updated",
-      label: `Updated: ${updatedWithinLabel(filters.updatedWithin)}`,
+      label: translateUiLiteral("Updated: {{value1}}", [updatedWithinLabel(filters.updatedWithin)]),
       remove: (current) => {
         const next = { ...current };
         delete next.updatedWithin;
@@ -207,20 +208,20 @@ export function buildFilterChips(filters: SearchFilters, lookups: FilterChipLook
 export function describeLoosenSuggestion(filterKey: string, values: string[], lookups: FilterChipLookups): string {
   switch (filterKey) {
     case "status":
-      return `Status: ${values.map(humanize).join(", ")}`;
+      return translateUiLiteral("Status: {{value1}}", [values.map(humanize).join(", ")]);
     case "priority":
-      return `Priority: ${values.map(humanize).join(", ")}`;
+      return translateUiLiteral("Priority: {{value1}}", [values.map(humanize).join(", ")]);
     case "assigneeAgentId":
-      return `Assignee: ${values.map((id) => lookups.agentName(id) ?? "Agent").join(", ")}`;
+      return translateUiLiteral("Assignee: {{value1}}", [values.map((id) => lookups.agentName(id) ?? translateUiLiteral("Agent")).join(", ")]);
     case "assigneeUserId":
-      return `Assignee: ${values.map((id) => (id === lookups.currentUserId ? "Me" : lookups.userName(id) ?? "User")).join(", ")}`;
+      return translateUiLiteral("Assignee: {{value1}}", [values.map((id) => (id === lookups.currentUserId ? translateUiLiteral("Me") : lookups.userName(id) ?? translateUiLiteral("User"))).join(", ")]);
     case "projectId":
-      return `Project: ${values.map((id) => lookups.projectName(id) ?? "Project").join(", ")}`;
+      return translateUiLiteral("Project: {{value1}}", [values.map((id) => lookups.projectName(id) ?? translateUiLiteral("Project")).join(", ")]);
     case "labelId":
-      return `Label: ${values.map((id) => lookups.labelName(id) ?? "Label").join(", ")}`;
+      return translateUiLiteral("Label: {{value1}}", [values.map((id) => lookups.labelName(id) ?? translateUiLiteral("Label")).join(", ")]);
     case "updatedWithin":
     case "updatedAfter":
-      return "Updated window";
+      return translateUiLiteral("Updated window");
     default:
       return humanize(filterKey);
   }

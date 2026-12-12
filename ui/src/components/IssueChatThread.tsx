@@ -1,3 +1,4 @@
+import { workText, workCountSummary } from "@/lib/work-display";
 import { translateUiLiteral, useUiLiteralLocale } from "@/i18n/LegacyLiteralLocalizer";
 import { createUuid } from "@/lib/uuid";
 import { ANALYTICS_MASK_CLASS, chatReplayContent } from "@/lib/analytics/privacy";
@@ -1171,11 +1172,7 @@ function toolCountSummary(toolParts: ToolCallMessagePart[]): string | null {
     if (isCommandTool(tool.toolName, tool.args)) commands++;
     else other++;
   }
-  const parts: string[] = [];
-  if (commands > 0)
-    parts.push(`ran ${commands} command${commands === 1 ? "" : "s"}`);
-  if (other > 0) parts.push(`called ${other} tool${other === 1 ? "" : "s"}`);
-  return parts.join(", ");
+  return workCountSummary(commands, other);
 }
 
 function cleanToolDisplayText(tool: ToolCallMessagePart): string {
@@ -1254,15 +1251,15 @@ function IssueChatChainOfThought({
   let headerVerb: string;
   let headerSuffix: string | null = null;
   if (isActive) {
-    headerVerb = "Working";
-    if (liveElapsed) headerSuffix = `for ${liveElapsed}`;
+    headerVerb = translateUiLiteral("Working");
+    if (liveElapsed) headerSuffix = workText`for ${liveElapsed}`;
   } else if (segmentTiming) {
     const durationMs = segmentTiming.endMs - segmentTiming.startMs;
     const durationText = formatDurationWords(durationMs);
-    headerVerb = "Worked";
-    if (durationText) headerSuffix = `for ${durationText}`;
+    headerVerb = translateUiLiteral("Worked");
+    if (durationText) headerSuffix = workText`for ${durationText}`;
   } else {
-    headerVerb = "Worked";
+    headerVerb = translateUiLiteral("Worked");
   }
 
   const toolSummary = toolCountSummary(toolParts);

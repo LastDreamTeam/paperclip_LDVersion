@@ -1,3 +1,5 @@
+import { i18n } from "@/i18n";
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
 import type {
   CreateResponsibility,
   DelegateResponsibility,
@@ -148,18 +150,18 @@ type ReadableMetric = Pick<ResponsibilityMetricSummary, "name" | "unit" | "targe
 export function describeMetricReading(metric: ReadableMetric): MetricReading {
   const kind = metric.kind ?? resolveResponsibilityMetricKind(null, metric.unit);
   const name = metric.name.trim();
-  const lowerName = name.charAt(0).toLowerCase() + name.slice(1);
+  const lowerName = i18n.resolvedLanguage === "zh-CN" ? name : name.charAt(0).toLowerCase() + name.slice(1);
   const progress = metric.attainment === null ? null : Math.min(1, Math.max(0, metric.attainment));
 
   if (kind === "yes_no") {
     const value = metric.current === null ? null : metric.current >= 1;
-    const current = value === null ? null : value ? "Yes" : "No";
+    const current = value === null ? null : value ? translateUiLiteral("Yes") : translateUiLiteral("No");
     return {
       current,
-      target: "yes",
-      targetLabel: value === true ? "as the bar asks" : "the bar is yes",
+      target: translateUiLiteral("yes"),
+      targetLabel: value === true ? translateUiLiteral("as the bar asks") : translateUiLiteral("the bar is yes"),
       progress,
-      summary: `${name}: ${current ? current.toLowerCase() : "no answer yet"}`,
+      summary: `${name}: ${current ? current.toLowerCase() : translateUiLiteral("no answer yet")}`,
       visual: { kind: "yes_no", value },
     };
   }
@@ -170,8 +172,8 @@ export function describeMetricReading(metric: ReadableMetric): MetricReading {
     const current = metric.current === null ? null : formatMetricValue(metric.current, metric.unit);
     if (low === null || high === null || !(high > low)) {
       return {
-        current, target: null, targetLabel: "no range set", progress: null,
-        summary: `${name}: ${current ?? "no reading yet"}, no range set`,
+        current, target: null, targetLabel: translateUiLiteral("no range set"), progress: null,
+        summary: translateUiLiteral("{{value1}}: {{value2}}, no range set", [name, current ?? translateUiLiteral("no reading yet")]),
         visual: { kind: "fill", progress: null },
       };
     }
@@ -184,9 +186,9 @@ export function describeMetricReading(metric: ReadableMetric): MetricReading {
     return {
       current,
       target: range,
-      targetLabel: `range ${range}`,
+      targetLabel: translateUiLiteral("range {{value1}}", [range]),
       progress,
-      summary: `${name}: ${current ?? "no reading yet"}, range ${range}`,
+      summary: translateUiLiteral("{{value1}}: {{value2}}, range {{value3}}", [name, current ?? translateUiLiteral("no reading yet"), range]),
       visual: { kind: "range", low: at(low), high: at(high), marker: metric.current === null ? null : at(metric.current) },
     };
   }
@@ -197,17 +199,17 @@ export function describeMetricReading(metric: ReadableMetric): MetricReading {
   const visual: MetricVisual = { kind: "fill", progress };
 
   if (current === null) {
-    const targetLabel = target ? (atMost ? `target at most ${target}` : `target ${target}`) : "no target set";
-    return { current: null, target, targetLabel, progress, summary: `${name}: no reading yet, ${targetLabel}`, visual };
+    const targetLabel = target ? (atMost ? translateUiLiteral("target at most {{value1}}", [target]) : translateUiLiteral("target {{value1}}", [target])) : translateUiLiteral("no target set");
+    return { current: null, target, targetLabel, progress, summary: translateUiLiteral("{{value1}}: no reading yet, {{value2}}", [name, targetLabel]), visual };
   }
   if (target === null) {
-    return { current, target, targetLabel: "no target set", progress, summary: `${name}: ${current}, no target set`, visual };
+    return { current, target, targetLabel: translateUiLiteral("no target set"), progress, summary: translateUiLiteral("{{value1}}: {{value2}}, no target set", [name, current]), visual };
   }
   if (atMost) {
-    const targetLabel = `vs. at most ${target}`;
-    return { current, target, targetLabel, progress, summary: `${name}: ${current}, target at most ${target}`, visual };
+    const targetLabel = translateUiLiteral("vs. at most {{value1}}", [target]);
+    return { current, target, targetLabel, progress, summary: translateUiLiteral("{{value1}}: {{value2}}, target at most {{value3}}", [name, current, target]), visual };
   }
-  return { current, target, targetLabel: `of ${target}`, progress, summary: `${current} of ${target} ${lowerName}`, visual };
+  return { current, target, targetLabel: translateUiLiteral("of {{value1}}", [target]), progress, summary: translateUiLiteral("{{value1}} of {{value2}} {{value3}}", [current, target, lowerName]), visual };
 }
 
 /** Whole days between two instants, never negative. */
@@ -222,7 +224,7 @@ export function describeReadingAge(updatedAt: Date | string, now: Date): string 
   if (days === 1) return "yesterday";
   if (days < 30) return `${days} days ago`;
   const date = new Date(updatedAt);
-  return `on ${date.toLocaleDateString("en-US", {
+  return `on ${date.toLocaleDateString(i18n.resolvedLanguage || "en-US", {
     month: "short",
     day: "numeric",
     ...(date.getFullYear() !== now.getFullYear() ? { year: "numeric" as const } : {}),
@@ -232,6 +234,7 @@ export function describeReadingAge(updatedAt: Date | string, now: Date): string 
 /** The stale flag's words: "Not updated in 16 days". */
 export function describeStale(updatedAt: Date | string, now: Date): string {
   const days = daysBetween(updatedAt, now);
+  if (i18n.resolvedLanguage === "zh-CN") return `已有 ${days} 天未更新`;
   return `Not updated in ${days} ${days === 1 ? "day" : "days"}`;
 }
 
@@ -425,6 +428,12 @@ export function agentsWorkingUnder(detail: {
 /** "2 tasks, 1 routine" */
 export function describeAgentWork(work: Pick<AgentAtWork, "tasks" | "routines" | "projects">): string {
   const parts: string[] = [];
+  if (i18n.resolvedLanguage === "zh-CN") {
+    if (work.tasks) parts.push(`${work.tasks} 项任务`);
+    if (work.routines) parts.push(`${work.routines} 项例行任务`);
+    if (work.projects) parts.push(`负责 ${work.projects} 个项目`);
+    return parts.join("、");
+  }
   if (work.tasks) parts.push(`${work.tasks} ${work.tasks === 1 ? "task" : "tasks"}`);
   if (work.routines) parts.push(`${work.routines} ${work.routines === 1 ? "routine" : "routines"}`);
   if (work.projects) parts.push(`leads ${work.projects} ${work.projects === 1 ? "project" : "projects"}`);
@@ -740,9 +749,9 @@ export function delegationPrefillForReason(
 
 /** Agent-run share of open work: `agentTasks` of `openTasks`, as a whole percentage. */
 export function agentPoweredShare(agentTasks: number, openTasks: number): { percent: number; label: string } {
-  if (openTasks <= 0) return { percent: 0, label: "No open tasks" };
+  if (openTasks <= 0) return { percent: 0, label: translateUiLiteral("No open tasks") };
   const percent = Math.round((Math.min(agentTasks, openTasks) / openTasks) * 100);
-  return { percent, label: `${agentTasks} of ${openTasks}` };
+  return { percent, label: translateUiLiteral("{{value1}} of {{value2}}", [String(agentTasks), String(openTasks)]) };
 }
 
 /** Local calendar date as `YYYY-MM-DD`, to compare with target dates. */
@@ -761,7 +770,7 @@ export function describeNextDue(nextDueAt: string | null, now: Date): { label: s
   const [year, month, day] = nextDueAt.split("-").map(Number);
   if (!year || !month || !day) return null;
   const date = new Date(year, month - 1, day);
-  const label = date.toLocaleDateString("en-US", {
+  const label = date.toLocaleDateString(i18n.resolvedLanguage || "en-US", {
     month: "short",
     day: "numeric",
     ...(year !== now.getFullYear() ? { year: "numeric" as const } : {}),

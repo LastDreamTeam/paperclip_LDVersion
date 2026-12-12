@@ -1,3 +1,4 @@
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
 import { ArrowRight, ArrowUpRight, Hand, Mail, UserRound, X } from "lucide-react";
 import {
   type AttentionItem,
@@ -47,7 +48,7 @@ export function AttentionViewSwitch({
       <TabsList variant="line" aria-label="Decision views" className="p-0">
         {attentionViewsFor(everyone).map((view) => (
           <TabsTrigger key={view} value={view} data-attention-view={view}>
-            {ATTENTION_VIEW_LABELS[view]}
+            {translateUiLiteral(ATTENTION_VIEW_LABELS[view])}
             {view === "mine" ? (
               counts.mine > 0 ? <Badge data-attention-view-count={view}>{counts.mine > 99 ? "99+" : counts.mine}</Badge> : null
             ) : (
@@ -113,7 +114,7 @@ export function AttentionAudienceLine({
         <span className="font-medium text-foreground">Why me?</span>
         <span data-attention-transferred-by={description.transferredByUserId}>
           {description.transferredByUserId
-            ? `${description.text} @${userLabelMap?.get(description.transferredByUserId) ?? "someone"}`
+            ? `${description.text} @${userLabelMap?.get(description.transferredByUserId) ?? translateUiLiteral("someone")}`
             : description.text}
           {responders ? <span data-attention-responders>. {responders}</span> : null}
         </span>
@@ -121,12 +122,12 @@ export function AttentionAudienceLine({
     );
   }
   if (description.kind === "other") {
-    const name = userLabelMap?.get(description.userId) ?? "another person";
+    const name = userLabelMap?.get(description.userId) ?? translateUiLiteral("another person");
     return (
       <div className={base} data-attention-audience="other">
         <Badge variant="outline" data-attention-for-user={description.userId}>
           <UserRound aria-hidden="true" />
-          For @{name}
+          {translateUiLiteral("For @{{value1}}", [name])}
         </Badge>
         {responders ? <span data-attention-responders>{responders}</span> : null}
       </div>
@@ -138,7 +139,7 @@ export function AttentionAudienceLine({
   return (
     <div className={base} data-attention-audience={description.kind}>
       <span>{attentionUnownedAudienceText(item, description, userLabelMap)}</span>
-      {alternative?.kind === "none" ? <span data-attention-no-claim>{ATTENTION_NO_CLAIM_TEXT}</span> : null}
+      {alternative?.kind === "none" ? <span data-attention-no-claim>{translateUiLiteral(ATTENTION_NO_CLAIM_TEXT)}</span> : null}
       {alternative?.kind === "assign" ? (
         <Button asChild variant="outline" size="xs">
           <Link to={alternative.href} disableIssueQuicklook data-attention-open-to-assign onClick={(event) => event.stopPropagation()}>

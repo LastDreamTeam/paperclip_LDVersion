@@ -1,16 +1,19 @@
 // @vitest-environment jsdom
+import { i18n } from "@/i18n";
 import { act, type ReactNode } from "react";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Agent, AttentionItem } from "@paperclipai/shared";
+import type { Agent, AttentionItem, DecisionHistoryItem } from "@paperclipai/shared";
 import { CoordinatorNeedsYou } from "./CoordinatorNeedsYou";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const fixture = vi.hoisted(() => ({
   byView: {} as Record<string, AttentionItem[]>,
   listCalls: [] as Array<{ view?: string }>,
+  history: [] as DecisionHistoryItem[],
+  historyFilters: [] as Array<{ agentId?: string; outcome?: string }>,
   agents: [] as Agent[] | null,
   agentsGate: null as null | Promise<void>,
   boardAccess: null as null | Record<string, unknown>,
@@ -45,8 +48,11 @@ vi.mock("@/api/attention", () => ({ attentionApi: {
     fixture.listCalls.push(options);
     return { items: [...(fixture.byView[options.view ?? ""] ?? [])], viewCounts: { mine: 0, unassigned: 0, company: 0, archived: 0, all: 0 }, receipts: [] };
   },
-  history: async () => ({ items: [], nextCursor: null }),
-  runHistory: async () => ({ items: [], nextCursor: null }),
+  history: async (_companyId: string, options: { agentId?: string; outcome?: string }) => {
+    fixture.historyFilters.push(options);
+    return { items: fixture.history, nextCursor: null };
+  },
+  runHistory: async () => [],
 } }));
 vi.mock("motion/react", () => ({
   LayoutGroup: ({ children }: { children: ReactNode }) => children,
@@ -74,6 +80,7 @@ let root: Root;
 let container: HTMLDivElement;
 let client: QueryClient | null = null;
 beforeEach(() => {
+  fixture.history = []; fixture.historyFilters = [];
   fixture.byView = {}; fixture.listCalls = []; fixture.boardAccess = null; fixture.boardAccessGate = null; fixture.agentsGate = null;
   fixture.agents = [{ id: "agent-cos", name: "Chief of Staff" }] as Agent[];
   localStorage.clear();
@@ -428,4 +435,48 @@ describe("Needs You keeps its toolbar between visits", () => {
     expect(filterButton("Filter decisions by agent").value).toBe("agent-cos");
     expect(cards()).toEqual(["waiting-agent"]);
   });
+});
+
+
+it("translates inbox history and filters on locale change without rewriting names, option text or filter values", async () => {
+  const previous = i18n.language;
+  const changeLanguage = async (language: string) => {
+    await act(async () => { await i18n.changeLanguage(language); });
+    await flush();
+  };
+  fixture.boardAccess = member("owner");
+  fixture.agents = [{ id: "agent-1", name: "Approved" }] as Agent[];
+  const entry: DecisionHistoryItem = {
+    id: "interaction:1", sourceKind: "issue_thread_interaction", sourceId: "1",
+    outcome: "answered", label: "Answers recorded", action: { outcome: "answered", detail: "2 approved · 1 rejected" },
+    resolvedByUserId: "dotta", resolvedByAgentId: null, resolvedAt: "2026-12-01T05:00:00Z",
+    issueId: "issue-1", issueTitle: "Waiting", issueIdentifier: "PAP-1", title: "History", agentId: "agent-1",
+    agentName: "Approved", projectId: null, projectName: null, href: "/PAP/issues/PAP-1", target: null,
+  };
+  fixture.history = [entry, { ...entry, id: "decision:2", sourceKind: "decision", sourceId: "2",
+    outcome: "decided", label: "Approved", action: { outcome: "decided", detail: "Approved" } }];
+  try {
+    await changeLanguage("en");
+    await visit("/decisions?folder=history");
+    expect(container.textContent).toContain("Answered by @Dotta: 2 approved · 1 rejected");
+    await changeLanguage("zh-CN");
+    const controls = () => [...container.querySelectorAll('[data-canonical-toolbar="history"] button')].map(button => button.textContent);
+    expect(controls()).toEqual(["我处理或他人代办", "全部结果", "最新优先", "全部智能体", "全部项目", "不分组"]);
+    expect(container.querySelector("[data-inbox-folders] nav")?.textContent).toContain("待决策等待中历史记录");
+    expect(container.textContent).toContain("@Dotta 已答复：已批准 2 项 · 已拒绝 1 项");
+    expect(container.textContent).toContain("@Dotta 已作出决策：Approved");
+    expect(container.textContent).toContain("PAP-1 · Waiting");
+    const agentButton = container.querySelectorAll<HTMLButtonElement>('[data-canonical-toolbar="history"] button')[3]!;
+    const agentItem = (await menuItems(agentButton)).find(item => item.textContent === "Approved");
+    expect(agentItem).toBeDefined();
+    await act(async () => agentItem!.click());
+    await flush();
+    expect(fixture.historyFilters.some(filter => filter.agentId === "agent-1")).toBe(true);
+    expect(controls()[3]).toBe("Approved");
+    await changeLanguage("en");
+    expect(controls()[0]).toBe("Handled by me or for me");
+    expect(container.textContent).toContain("Decided by @Dotta: Approved");
+  } finally {
+    await changeLanguage(previous);
+  }
 });

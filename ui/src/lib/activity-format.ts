@@ -1,3 +1,5 @@
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
+import { workText, workState } from "@/lib/work-display";
 import { googleWorkspaceToolTitle, type Agent } from "@paperclipai/shared";
 import type { CompanyUserProfile } from "./company-members";
 import { formatReviewPolicyValue } from "./review-policy";
@@ -234,20 +236,20 @@ function formatToolLabel(details: ActivityDetails): string {
   const name = readText(details?.upstreamToolName)
     ?? readText(details?.tool)?.replace(/^(?:mcp|app)\.[^:]*:|^(?:mcp|app)\.[a-z0-9-]*-[0-9a-f]{8}\./, "").replace(/-[0-9a-f]{16}$/, "");
   const title = readText(details?.toolTitle);
-  if (!name) return title ?? "an app action";
+  if (!name) return title ?? translateUiLiteral("an app action");
   return googleWorkspaceToolTitle(name, title) ?? name.replace(/[._-]+/g, " ");
 }
 
 export function formatActivityEntityLabel(entityType: string, details?: Record<string, unknown> | null): string {
   const name = readText(details?.name);
   if (entityType === "tool_application" && name) return name;
-  if (entityType === "tool_connection" && googleProviderAccessResult(details)) return "the Google Workspace connection";
-  return ENTITY_LABELS[entityType] ?? entityType.replace(/[._]+/g, " ");
+  if (entityType === "tool_connection" && googleProviderAccessResult(details)) return translateUiLiteral("the Google Workspace connection");
+  return ENTITY_LABELS[entityType] ? translateUiLiteral(ENTITY_LABELS[entityType]) : entityType.replace(/[._]+/g, " ");
 }
 
 export function formatActivityOutcome(action: string, details?: Record<string, unknown> | null): string | null {
   if (action === "tool_application.archived" && details?.reason === "last_connection_removed") {
-    return "Its last connection was removed.";
+    return translateUiLiteral("Its last connection was removed.");
   }
   return null;
 }
@@ -305,8 +307,8 @@ function asRecord(value: unknown): Record<string, unknown> | null {
 }
 
 function humanizeValue(value: unknown): string {
-  if (typeof value !== "string") return String(value ?? "none");
-  return value.replace(/_/g, " ");
+  if (typeof value !== "string") return String(value ?? translateUiLiteral("none"));
+  return workState(value);
 }
 
 function isActivityParticipant(value: unknown): value is ActivityParticipant {
@@ -332,18 +334,18 @@ function readIssueReferences(details: ActivityDetails, key: string): ActivityIss
 }
 
 function formatUserLabel(userId: string | null | undefined, options: ActivityFormatOptions = {}): string {
-  if (!userId) return "User";
-  if (userId === "local-board") return options.userProfileMap?.get(userId)?.label ?? "Local user";
-  if (options.currentUserId && userId === options.currentUserId) return "You";
+  if (!userId) return translateUiLiteral("User");
+  if (userId === "local-board") return options.userProfileMap?.get(userId)?.label ?? translateUiLiteral("Local user");
+  if (options.currentUserId && userId === options.currentUserId) return translateUiLiteral("You");
   const profile = options.userProfileMap?.get(userId);
   if (profile) return profile.label;
-  return `user ${userId.slice(0, 5)}`;
+  return workText`user ${userId.slice(0, 5)}`;
 }
 
 function formatParticipantLabel(participant: ActivityParticipant, options: ActivityFormatOptions): string {
   if (participant.type === "agent") {
     const agentId = participant.agentId ?? "";
-    return options.agentMap?.get(agentId)?.name ?? "agent";
+    return options.agentMap?.get(agentId)?.name ?? translateUiLiteral("agent");
   }
   return formatUserLabel(participant.userId, options);
 }
@@ -360,9 +362,9 @@ function formatChangedEntityLabel(
   plural: string,
   labels: string[],
 ): string {
-  if (labels.length <= 0) return plural;
-  if (labels.length === 1) return `${singular} ${labels[0]}`;
-  return `${labels.length} ${plural}`;
+  if (labels.length <= 0) return translateUiLiteral(plural);
+  if (labels.length === 1) return `${translateUiLiteral(singular)} ${labels[0]}`;
+  return `${labels.length} ${translateUiLiteral(plural)}`;
 }
 
 function readNumber(value: unknown): number | null {
@@ -383,13 +385,13 @@ function formatAcceptedPlanDecompositionDetail(details: ActivityDetails): string
   const newlyCreated = readStringArrayLength(details.newlyCreatedChildIssueIds);
   const reused = Math.max(0, totalChildren - newlyCreated);
   const parts: string[] = [];
-  if (newlyCreated > 0) parts.push(`created ${newlyCreated} new`);
-  if (reused > 0) parts.push(`reused ${reused} existing`);
-  if (parts.length === 0 && requested !== null) parts.push(`${requested} requested`);
+  if (newlyCreated > 0) parts.push(workText`created ${newlyCreated} new`);
+  if (reused > 0) parts.push(workText`reused ${reused} existing`);
+  if (parts.length === 0 && requested !== null) parts.push(workText`${requested} requested`);
   const summary = parts.length > 0 ? parts.join(", ") : null;
-  if (status === "completed" && summary) return `decomposition completed (${summary})`;
-  if (status === "completed") return "decomposition completed";
-  if (status === "in_flight" && summary) return `decomposition in flight (${summary})`;
+  if (status === "completed" && summary) return workText`decomposition completed (${summary})`;
+  if (status === "completed") return translateUiLiteral("decomposition completed");
+  if (status === "in_flight" && summary) return workText`decomposition in flight (${summary})`;
   return summary;
 }
 
@@ -400,14 +402,14 @@ function formatIssueUpdatedVerb(details: ActivityDetails): string | null {
     const from = previous.status;
     const to = humanizeValue(details.status === "in_review" && details.externalConversationState === "waiting" ? "idle" : details.status);
     return from
-      ? `changed status from ${humanizeValue(from)} to ${to} on`
-      : `changed status to ${to} on`;
+      ? workText`changed status from ${humanizeValue(from)} to ${to} on`
+      : workText`changed status to ${to} on`;
   }
   if (details.priority !== undefined) {
     const from = previous.priority;
     return from
-      ? `changed priority from ${humanizeValue(from)} to ${humanizeValue(details.priority)} on`
-      : `changed priority to ${humanizeValue(details.priority)} on`;
+      ? workText`changed priority from ${humanizeValue(from)} to ${humanizeValue(details.priority)} on`
+      : workText`changed priority to ${humanizeValue(details.priority)} on`;
   }
   return null;
 }
@@ -417,7 +419,7 @@ function formatAssigneeName(details: ActivityDetails, options: ActivityFormatOpt
   const agentId = details.assigneeAgentId;
   const userId = details.assigneeUserId;
   if (typeof agentId === "string" && agentId) {
-    return options.agentMap?.get(agentId)?.name ?? "agent";
+    return options.agentMap?.get(agentId)?.name ?? translateUiLiteral("agent");
   }
   if (typeof userId === "string" && userId) {
     return formatUserLabel(userId, options);
@@ -435,29 +437,29 @@ function formatIssueUpdatedAction(details: ActivityDetails, options: ActivityFor
     const to = humanizeValue(details.status === "in_review" && details.externalConversationState === "waiting" ? "idle" : details.status);
     parts.push(
       from
-        ? `changed the status from ${humanizeValue(from)} to ${to}`
-        : `changed the status to ${to}`,
+        ? workText`changed the status from ${humanizeValue(from)} to ${to}`
+        : workText`changed the status to ${to}`,
     );
   }
   if (details.priority !== undefined) {
     const from = previous.priority;
     parts.push(
       from
-        ? `changed the priority from ${humanizeValue(from)} to ${humanizeValue(details.priority)}`
-        : `changed the priority to ${humanizeValue(details.priority)}`,
+        ? workText`changed the priority from ${humanizeValue(from)} to ${humanizeValue(details.priority)}`
+        : workText`changed the priority to ${humanizeValue(details.priority)}`,
     );
   }
   if (details.assigneeAgentId !== undefined || details.assigneeUserId !== undefined) {
     const assigneeName = formatAssigneeName(details, options);
-    parts.push(assigneeName ? `made ${assigneeName} responsible for the task` : "cleared the responsible");
+    parts.push(assigneeName ? workText`made ${assigneeName} responsible for the task` : translateUiLiteral("cleared the responsible"));
   }
   if (details.reviewPolicy !== undefined) {
-    // `null` is the default ("anyone can approve"), so it must not read as
+    // workText`null` is the default ("anyone can approve"), so it must not read as
     // "changed the review policy to none" (PAP-16506).
-    parts.push(`changed who can approve to ${formatReviewPolicyValue(details.reviewPolicy)}`);
+    parts.push(workText`changed who can approve to ${translateUiLiteral(formatReviewPolicyValue(details.reviewPolicy))}`);
   }
-  if (details.title !== undefined) parts.push("updated the title");
-  if (details.description !== undefined) parts.push("updated the description");
+  if (details.title !== undefined) parts.push(translateUiLiteral("updated the title"));
+  if (details.description !== undefined) parts.push(translateUiLiteral("updated the description"));
 
   return parts.length > 0 ? parts.join(", ") : null;
 }
@@ -476,13 +478,13 @@ function formatStructuredIssueChange(input: {
     const removed = readIssueReferences(details, "removedBlockedByIssues").map(formatIssueReferenceLabel);
     if (added.length > 0 && removed.length === 0) {
       const changed = formatChangedEntityLabel("blocker", "blockers", added);
-      return input.forIssueDetail ? `added ${changed}` : `added ${changed} to`;
+      return input.forIssueDetail ? workText`added ${changed}` : workText`added ${changed} to`;
     }
     if (removed.length > 0 && added.length === 0) {
       const changed = formatChangedEntityLabel("blocker", "blockers", removed);
-      return input.forIssueDetail ? `removed ${changed}` : `removed ${changed} from`;
+      return input.forIssueDetail ? workText`removed ${changed}` : workText`removed ${changed} from`;
     }
-    return input.forIssueDetail ? "updated blockers" : "updated blockers on";
+    return input.forIssueDetail ? translateUiLiteral("updated blockers") : translateUiLiteral("updated blockers on");
   }
 
   if (input.action === "issue.reviewers_updated" || input.action === "issue.approvers_updated") {
@@ -492,13 +494,13 @@ function formatStructuredIssueChange(input: {
     const plural = input.action === "issue.reviewers_updated" ? "reviewers" : "approvers";
     if (added.length > 0 && removed.length === 0) {
       const changed = formatChangedEntityLabel(singular, plural, added);
-      return input.forIssueDetail ? `added ${changed}` : `added ${changed} to`;
+      return input.forIssueDetail ? workText`added ${changed}` : workText`added ${changed} to`;
     }
     if (removed.length > 0 && added.length === 0) {
       const changed = formatChangedEntityLabel(singular, plural, removed);
-      return input.forIssueDetail ? `removed ${changed}` : `removed ${changed} from`;
+      return input.forIssueDetail ? workText`removed ${changed}` : workText`removed ${changed} from`;
     }
-    return input.forIssueDetail ? `updated ${plural}` : `updated ${plural} on`;
+    return input.forIssueDetail ? workText`updated ${translateUiLiteral(plural)}` : workText`updated ${translateUiLiteral(plural)} on`;
   }
 
   return null;
@@ -512,15 +514,15 @@ export function formatActivityVerb(
   if (action.startsWith("tool_gateway.")) {
     const tool = formatToolLabel(details);
     const isTest = details?.source === "test";
-    if (action === "tool_gateway.call_completed") return `${isTest ? "tested" : "used"} ${tool} on`;
-    if (action === "tool_gateway.call_allowed") return `${isTest ? "started a test of" : "was allowed to use"} ${tool} on`;
-    if (action === "tool_gateway.call_denied") return `was blocked from using ${tool} on`;
-    if (action === "tool_gateway.approval_requested") return `asked to use ${tool} on`;
-    if (action === "tool_gateway.call_failed") return `could not ${isTest ? "test" : "use"} ${tool} on`;
-    if (action === "tool_gateway.call_deferred") return `could not finish ${isTest ? "testing" : "using"} ${tool} on`;
-    if (action === "tool_gateway.session_created") return "opened an app session for";
-    if (action === "tool_gateway.session_rejected") return "was blocked from opening an app session for";
-    if (action === "tool_gateway.discovery") return "discovered app actions for";
+    if (action === "tool_gateway.call_completed") return workText`${translateUiLiteral(isTest ? "tested" : "used")} ${tool} on`;
+    if (action === "tool_gateway.call_allowed") return workText`${translateUiLiteral(isTest ? "started a test of" : "was allowed to use")} ${tool} on`;
+    if (action === "tool_gateway.call_denied") return workText`was blocked from using ${tool} on`;
+    if (action === "tool_gateway.approval_requested") return workText`asked to use ${tool} on`;
+    if (action === "tool_gateway.call_failed") return workText`could not ${translateUiLiteral(isTest ? "test" : "use")} ${tool} on`;
+    if (action === "tool_gateway.call_deferred") return workText`could not finish ${translateUiLiteral(isTest ? "testing" : "using")} ${tool} on`;
+    if (action === "tool_gateway.session_created") return translateUiLiteral("opened an app session for");
+    if (action === "tool_gateway.session_rejected") return translateUiLiteral("was blocked from opening an app session for");
+    if (action === "tool_gateway.discovery") return translateUiLiteral("discovered app actions for");
   }
 
   if (action === "issue.updated") {
@@ -531,11 +533,11 @@ export function formatActivityVerb(
   if (action === "issue.stalled_review_decided") {
     const decision = typeof details?.action === "string" ? details.action : null;
     const label = decision ? STALLED_REVIEW_DECISION_LABELS[decision] : null;
-    if (label) return `${label} on`;
+    if (label) return workText`${translateUiLiteral(label)} on`;
   }
 
   const outcomeLabel = formatInteractionOutcomeLabel(action, details);
-  if (outcomeLabel) return `${outcomeLabel} on`;
+  if (outcomeLabel) return workText`${translateUiLiteral(outcomeLabel)} on`;
 
   const structuredChange = formatStructuredIssueChange({
     action,
@@ -545,7 +547,7 @@ export function formatActivityVerb(
   });
   if (structuredChange) return structuredChange;
 
-  return ACTIVITY_ROW_VERBS[action] ?? action.replace(/[._]/g, " ");
+  return ACTIVITY_ROW_VERBS[action] ? translateUiLiteral(ACTIVITY_ROW_VERBS[action]) : action.replace(/[._]/g, " ");
 }
 
 export function formatIssueActivityAction(
@@ -574,18 +576,18 @@ export function formatIssueActivityAction(
   if (action === "issue.stalled_review_decided") {
     const decision = typeof details?.action === "string" ? details.action : null;
     const label = decision ? STALLED_REVIEW_DECISION_LABELS[decision] : null;
-    if (label) return label;
+    if (label) return translateUiLiteral(label);
   }
 
   const outcomeLabel = formatInteractionOutcomeLabel(action, details);
-  if (outcomeLabel) return outcomeLabel;
+  if (outcomeLabel) return translateUiLiteral(outcomeLabel);
 
   if (action.startsWith("issue.monitor_") && details) {
     const serviceName = typeof details.serviceName === "string" && details.serviceName.trim()
       ? details.serviceName.trim()
       : null;
-    const base = ISSUE_ACTIVITY_LABELS[action] ?? action.replace(/[._]/g, " ");
-    return serviceName ? `${base} for ${serviceName}` : base;
+    const base = ISSUE_ACTIVITY_LABELS[action] ? translateUiLiteral(ISSUE_ACTIVITY_LABELS[action]) : action.replace(/[._]/g, " ");
+    return serviceName ? workText`${base} for ${serviceName}` : base;
   }
 
   if (
@@ -600,8 +602,8 @@ export function formatIssueActivityAction(
   ) {
     const key = typeof details.key === "string" ? details.key : "document";
     const title = typeof details.title === "string" && details.title ? ` (${details.title})` : "";
-    return `${ISSUE_ACTIVITY_LABELS[action] ?? action} ${key}${title}`;
+    return `${translateUiLiteral(ISSUE_ACTIVITY_LABELS[action] ?? action)} ${key}${title}`;
   }
 
-  return ISSUE_ACTIVITY_LABELS[action] ?? action.replace(/[._]/g, " ");
+  return ISSUE_ACTIVITY_LABELS[action] ? translateUiLiteral(ISSUE_ACTIVITY_LABELS[action]) : action.replace(/[._]/g, " ");
 }

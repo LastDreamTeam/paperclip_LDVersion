@@ -1,3 +1,4 @@
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
 import type {
   ResponsibilityProjectSummary,
   ResponsibilityRecentRun,
@@ -60,7 +61,7 @@ export function projectDueStat(project: Pick<ResponsibilityProjectSummary, "targ
 
 /** "4 of 10 tasks done", for the progress meter's words. */
 export function projectProgressLabel(progress: NonNullable<ResponsibilityProjectSummary["progress"]>): string {
-  return `${progress.done} of ${progress.total} ${progress.total === 1 ? "task" : "tasks"} done`;
+  return `${progress.done} of ${progress.total} ${progress.total === 1 ? translateUiLiteral("task") : translateUiLiteral("tasks")} done`;
 }
 
 /** Open tasks in the order given, and the done ones the table can reveal (cancelled ones are not shown). */

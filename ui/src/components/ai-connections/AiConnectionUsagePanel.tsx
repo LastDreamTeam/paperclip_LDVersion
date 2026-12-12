@@ -1,3 +1,4 @@
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
 import { useMutation } from "@tanstack/react-query";
 import type { AiConnectionUsage, AiConnectionUsageLimit, AiManagedConnectionSummary } from "@paperclipai/shared";
 import { supportsAiConnectionUsage } from "@paperclipai/shared";
@@ -23,53 +24,53 @@ function limitLabel(window: AiConnectionUsageLimit) {
 }
 
 function limitValue(window: AiConnectionUsageLimit) {
-  if (window.used === 0 && window.limit === 0) return `${amount(window.limit, window.unit)} cap`;
-  if (window.used != null && window.limit != null) return `${amount(window.used, window.unit)} / ${amount(window.limit, window.unit)} used`;
-  if (window.usedPercent != null) return `${usageNumber(window.usedPercent)}% used`;
-  if (window.used != null) return `${amount(window.used, window.unit)} used`;
-  if (window.remainingPercent != null) return `${usageNumber(window.remainingPercent)}% left`;
-  return "Not reported";
+  if (window.used === 0 && window.limit === 0) return translateUiLiteral("{{value1}} cap", [String(amount(window.limit, window.unit))]);
+  if (window.used != null && window.limit != null) return translateUiLiteral("{{value1}} / {{value2}} used", [String(amount(window.used, window.unit)), String(amount(window.limit, window.unit))]);
+  if (window.usedPercent != null) return translateUiLiteral("{{value1}}% used", [String(usageNumber(window.usedPercent))]);
+  if (window.used != null) return translateUiLiteral("{{value1}} used", [String(amount(window.used, window.unit))]);
+  if (window.remainingPercent != null) return translateUiLiteral("{{value1}}% left", [String(usageNumber(window.remainingPercent))]);
+  return translateUiLiteral("Not reported");
 }
 
 function limitDetails(window: AiConnectionUsageLimit) {
   const details: string[] = [];
-  if (window.allowed === false) details.push("Blocked");
-  else if (window.limitReached === true) details.push("Limit reached");
-  if (window.allowed === true && (window.limitReached === true || window.usedPercent == null)) details.push("Usage allowed");
+  if (window.allowed === false) details.push(translateUiLiteral("Blocked"));
+  else if (window.limitReached === true) details.push(translateUiLiteral("Limit reached"));
+  if (window.allowed === true && (window.limitReached === true || window.usedPercent == null)) details.push(translateUiLiteral("Usage allowed"));
   if (window.used == null || window.limit == null) {
-    if (window.remaining != null) details.push(`${amount(window.remaining, window.unit)} left`);
-    if (window.limit != null) details.push(`${amount(window.limit, window.unit)} cap`);
+    if (window.remaining != null) details.push(translateUiLiteral("{{value1}} left", [String(amount(window.remaining, window.unit))]));
+    if (window.limit != null) details.push(translateUiLiteral("{{value1}} cap", [String(amount(window.limit, window.unit))]));
   }
-  if (window.resetsAt) details.push(`Resets ${formatDateTime(window.resetsAt, { includeYear: false })}`);
-  else if (window.resetInterval) details.push(`Resets ${window.resetInterval}`);
+  if (window.resetsAt) details.push(translateUiLiteral("Resets {{value1}}", [formatDateTime(window.resetsAt, { includeYear: false })]));
+  else if (window.resetInterval) details.push(translateUiLiteral("Resets {{value1}}", [String(window.resetInterval)]));
   return details.join(" · ");
 }
 
 function overageSummary(usage: AiConnectionUsage) {
   const overage = usage.overage!;
-  const details = [overage.available === true ? "Available"
-    : overage.enabled === false ? "Off"
-    : overage.available === false ? (overage.enabled === true ? "On · Unavailable" : "Unavailable")
-    : overage.enabled === true ? "On · Availability unknown" : "Not reported"];
-  if (overage.unlimited === true) details.push("Unlimited");
+  const details = [overage.available === true ? translateUiLiteral("Available")
+    : overage.enabled === false ? translateUiLiteral("Off")
+    : overage.available === false ? (overage.enabled === true ? translateUiLiteral("On · Unavailable") : translateUiLiteral("Unavailable"))
+    : overage.enabled === true ? translateUiLiteral("On · Availability unknown") : translateUiLiteral("Not reported")];
+  if (overage.unlimited === true) details.push(translateUiLiteral("Unlimited"));
   else if (overage.balance != null && (overage.balance !== 0 || overage.enabled !== false)) details.push(amount(overage.balance, overage.unit));
   if (overage.remaining != null && (overage.remaining !== 0 || overage.enabled !== false)
     && !usage.limits.some((window) => window.scope === "overage" && window.remaining === overage.remaining && window.unit === overage.unit)) {
-    details.push(`${amount(overage.remaining, overage.unit)} left`);
+    details.push(translateUiLiteral("{{value1}} left", [String(amount(overage.remaining, overage.unit))]));
   }
   return details.join(" · ");
 }
 
 function usageError(usage: AiConnectionUsage) {
   switch (usage.errorCode) {
-    case "authentication_required": return "Sign in again to check usage.";
-    case "permission_denied": return "Usage access denied.";
-    case "rate_limited": return "Too many checks. Try again later.";
-    case "provider_unavailable": return "Provider unavailable. Try again.";
-    case "invalid_response": return "Couldn’t read usage. Try again.";
-    case "connection_unavailable": return "Reconnect to check usage.";
-    case "unsupported": return "Usage unavailable.";
-    default: return usage.message ?? "Usage unavailable.";
+    case "authentication_required": return translateUiLiteral("Sign in again to check usage.");
+    case "permission_denied": return translateUiLiteral("Usage access denied.");
+    case "rate_limited": return translateUiLiteral("Too many checks. Try again later.");
+    case "provider_unavailable": return translateUiLiteral("Provider unavailable. Try again.");
+    case "invalid_response": return translateUiLiteral("Couldn’t read usage. Try again.");
+    case "connection_unavailable": return translateUiLiteral("Reconnect to check usage.");
+    case "unsupported": return translateUiLiteral("Usage unavailable.");
+    default: return usage.message ?? translateUiLiteral("Usage unavailable.");
   }
 }
 

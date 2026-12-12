@@ -1,3 +1,4 @@
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
 import type {
   AttentionDetailImage,
   AttentionFeed,
@@ -194,7 +195,7 @@ function quote(text: string | null | undefined): string | null {
 }
 
 function countNoun(count: number, singular: string): string {
-  return `${count} ${count === 1 ? singular : `${singular}s`}`;
+  return translateUiLiteral("{{value1}} " + singular + (count === 1 ? "" : "s"), [String(count)]);
 }
 
 /**
@@ -230,7 +231,7 @@ export function attentionDetailLine(item: AttentionItem): string | null {
     }
     case "item_verdicts": {
       const q = quote(detail.promptExcerpt);
-      const label = `${countNoun(detail.itemCount, "item")} to verdict`;
+      const label = translateUiLiteral(detail.itemCount === 1 ? "{{value1}} item to verdict" : "{{value1}} items to verdict", [String(detail.itemCount)]);
       return q ? `${label} — ${q}` : label;
     }
     case "failed_run":
@@ -243,11 +244,12 @@ export function attentionDetailLine(item: AttentionItem): string | null {
       const b = detail.blockingIssue;
       if (!b) return null;
       const id = b.identifier ? `${b.identifier} ` : "";
-      return b.title ? `Blocked by ${id}${b.title}` : b.identifier ? `Blocked by ${b.identifier}` : null;
+      const blocker = b.title ? id + b.title : b.identifier;
+      return blocker ? translateUiLiteral("Blocked by {{value1}}", [blocker]) : null;
     }
     case "budget":
       // Budget amounts are cents, like the Spend line of the budget card.
-      return `${Math.round(detail.observedPercent)}% of budget used (${formatCents(detail.amountObserved)} / ${formatCents(detail.amountLimit)})`;
+      return translateUiLiteral("{{value1}}% of budget used ({{value2}} / {{value3}})", [String(Math.round(detail.observedPercent)), formatCents(detail.amountObserved), formatCents(detail.amountLimit)]);
     case "generic":
       return quote(detail.summaryExcerpt);
     default:
@@ -425,10 +427,10 @@ export const DECIDE_BY_OPTIONS: ReadonlyArray<[DecideByPreset, string]> = [
 
 /** Human label for any stored `decideBy` value (preset or `YYYY-MM-DD`). */
 export function decideByLabel(decideBy: string | null): string {
-  if (!decideBy) return "Not set";
-  if (decideBy === "today") return "Today";
-  if (decideBy === "this_week") return "This week";
-  if (decideBy === "whenever") return "Whenever";
+  if (!decideBy) return translateUiLiteral("Not set");
+  if (decideBy === "today") return translateUiLiteral("Today");
+  if (decideBy === "this_week") return translateUiLiteral("This week");
+  if (decideBy === "whenever") return translateUiLiteral("Whenever");
   if (/^\d{4}-\d{2}-\d{2}$/.test(decideBy)) {
     const parsed = new Date(`${decideBy}T00:00:00.000Z`);
     return Number.isFinite(parsed.getTime())

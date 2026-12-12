@@ -1,3 +1,5 @@
+import { useTranslation } from "@/i18n";
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
 import { useEffect } from "react";
 import { ArrowLeft } from "lucide-react";
 import { Link } from "@/lib/router";
@@ -20,15 +22,16 @@ import { useReviewQueue } from "./useReviewCount";
 export function AppsReview() {
   const { selectedCompanyId } = useCompany();
   const { setBreadcrumbs } = useBreadcrumbs();
+  const { i18n } = useTranslation();
   const queue = useReviewQueue();
 
   useEffect(() => {
     setBreadcrumbs([
-      { label: "Plugins", href: "/apps" },
-      { label: "Reviews" },
+      { label: translateUiLiteral("Plugins"), href: "/apps" },
+      { label: translateUiLiteral("Reviews") },
     ]);
     return () => setBreadcrumbs([]);
-  }, [setBreadcrumbs]);
+  }, [setBreadcrumbs, i18n.resolvedLanguage]);
 
   if (!selectedCompanyId) {
     return <div className="p-6 text-sm text-muted-foreground">Select an organization to review approvals.</div>;

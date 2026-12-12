@@ -43,3 +43,34 @@ export function staticDisplayFields(object: AstNode, ancestors: AstNode[]): { ke
     return [{ key, text: value.value }];
   });
 }
+
+const displayFormatters = new Set([
+  "ago", "automationCountsLine", "candidateReasonWords", "describeCheckAge",
+  "describeMetricChart", "describeMetricGap", "describeMetricReadLine", "describeMetricTarget",
+  "describeMissingMeasure", "describeReadingAge", "describeRefreshPolicy", "describeSchedule",
+  "describeScheduleTrigger", "describeStale", "describeWorkspaceReadinessCause",
+  "dispositionRetryUnavailableReason", "driftDetail", "formatActivityOutcome",
+  "formatBootSourceDriftSummary", "formatDirtyFieldList", "formatLeaseRemaining",
+  "formatMetricViewValue", "formatNextRun", "formatRelativeTime", "formatRelativeTimestamp",
+  "formatStoppedAge", "formatTransferProgress", "noCandidatesWords", "oauthCallbackErrorMessage",
+  "oauthFailureMessage", "oauthStartFailureMessage", "projectDueStat", "quotaUnavailableMessage",
+  "routinePausedNotice", "routineStat", "routineStatusDetail", "stalledWords",
+  "unavailableModelReason", "webhookUrlWarningReason",
+]);
+
+/** Match only presentation helpers. Never pass a computed return value through
+ * the dictionary: only the static branches of the expression belong to us. */
+export function displayReturn(node: AstNode, ancestors: AstNode[]) {
+  if (node.type !== "ReturnStatement") return;
+  const fn = ancestors.findLast(a => /^(?:FunctionDeclaration|ArrowFunctionExpression|FunctionExpression)$/.test(a.type));
+  if (!fn) return;
+  const parent = ancestors[ancestors.indexOf(fn) - 1];
+  const name = (fn.id as AstNode | undefined)?.name ??
+    (parent?.type === "VariableDeclarator" ? (parent.id as AstNode).name : null);
+  if (typeof name !== "string" || !/^[a-z]/.test(name)) return;
+  // Slash commands and mention text can be inserted into an authored message.
+  if (name === "issueMentionTitle" || name === "slashCommandLabel") return;
+  if (!/(?:Label|Tooltip|Caption|Heading|Subtitle|Title|Description)$/.test(name) &&
+      !displayFormatters.has(name)) return;
+  return node.argument as AstNode | undefined;
+}

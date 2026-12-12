@@ -1,3 +1,5 @@
+import { i18n } from "@/i18n";
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
 import {
   defaultPrimaryDisplay,
   responsibilityAttainment,
@@ -180,7 +182,7 @@ export function formatMetricViewValue(metric: Pick<ResponsibilityMetricView, "ki
 
 /** "Nov 9": a short date for an axis or a table. */
 export function formatChartDate(iso: string): string {
-  return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  return new Date(iso).toLocaleDateString(i18n.resolvedLanguage || "en-US", { month: "short", day: "numeric" });
 }
 
 /** What the metric aims for, in words: "target at least 20", "target at most 2 days", "range 12–24 months", "the bar is yes"; null without one. */
@@ -196,12 +198,12 @@ export function describeMetricTarget(metric: Pick<ResponsibilityMetricView, "kin
 export function metricReferences(metric: Pick<ResponsibilityMetricView, "kind" | "unit" | "display" | "target" | "direction" | "low" | "high">): { value: number; label: string }[] {
   if (metric.kind === "range" && metric.low !== null && metric.high !== null) {
     return [
-      { value: metric.high, label: `High ${formatMetricViewValue(metric, metric.high)}` },
-      { value: metric.low, label: `Low ${formatMetricViewValue(metric, metric.low)}` },
+      { value: metric.high, label: translateUiLiteral("High {{value1}}", [formatMetricViewValue(metric, metric.high)]) },
+      { value: metric.low, label: translateUiLiteral("Low {{value1}}", [formatMetricViewValue(metric, metric.low)]) },
     ];
   }
   if (metric.target === null || metric.kind === "yes_no") return [];
-  return [{ value: metric.target, label: `${metric.direction === "at_most" ? "At most" : "Target"} ${formatMetricViewValue(metric, metric.target)}` }];
+  return [{ value: metric.target, label: `${metric.direction === "at_most" ? translateUiLiteral("At most") : translateUiLiteral("Target")} ${formatMetricViewValue(metric, metric.target)}` }];
 }
 
 /**
@@ -209,21 +211,21 @@ export function metricReferences(metric: Pick<ResponsibilityMetricView, "kind" |
  * 8 readings from Oct 1 to Nov 16, latest 2 days, target at most 2 days."
  */
 export function describeMetricChart(metric: ResponsibilityMetricView): string {
-  const form = metric.display === "bar" ? "Bars per week" : metric.display === "line" ? "Line over time" : metric.display === "percent" ? "Percentage" : "Number";
+  const form = translateUiLiteral(metric.display === "bar" ? "Bars per week" : metric.display === "line" ? "Line over time" : metric.display === "percent" ? "Percentage" : "Number");
   const target = describeMetricTarget(metric);
   const tail = target ? `, ${target}` : "";
   const { readings } = metric;
   if (readings.length === 0) return `${form} of ${metric.title}: no readings yet${tail}.`;
   const latest = formatMetricViewValue(metric, readings.at(-1)!.value);
   if (metric.display === "number" || metric.display === "percent" || readings.length === 1) {
-    return `${form} of ${metric.title}: ${latest}${readings.length === 1 && metric.display !== "number" && metric.display !== "percent" ? ", one reading so far" : ""}${tail}.`;
+    return `${form} of ${metric.title}: ${latest}${readings.length === 1 && metric.display !== "number" && metric.display !== "percent" ? translateUiLiteral(", one reading so far") : ""}${tail}.`;
   }
   const values = readings.map((reading) => reading.value);
   const low = formatMetricViewValue(metric, Math.min(...values));
   const high = formatMetricViewValue(metric, Math.max(...values));
   const span = metric.display === "bar"
-    ? `${readings.length} weeks from ${formatChartDate(readings[0]!.recordedAt)}`
-    : `${readings.length} readings from ${formatChartDate(readings[0]!.recordedAt)} to ${formatChartDate(readings.at(-1)!.recordedAt)}`;
+    ? translateUiLiteral("{{value1}} weeks from {{value2}}", [String(readings.length), formatChartDate(readings[0]!.recordedAt)])
+    : translateUiLiteral("{{value1}} readings from {{value2}} to {{value3}}", [String(readings.length), formatChartDate(readings[0]!.recordedAt), formatChartDate(readings.at(-1)!.recordedAt)]);
   return `${form} of ${metric.title}: ${span}, between ${low} and ${high}, latest ${latest}${tail}.`;
 }
 

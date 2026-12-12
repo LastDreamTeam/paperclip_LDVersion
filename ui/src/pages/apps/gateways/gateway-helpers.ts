@@ -1,3 +1,4 @@
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
 import type {
   ToolApplication,
   ToolConnection,
@@ -80,23 +81,23 @@ export function formatScope(
 ): string {
   if (gateway.contextScopeType !== "none" && gateway.contextScopeId) {
     if (gateway.contextScopeType === "project") {
-      return `Project · ${projectNames.get(gateway.contextScopeId) ?? shortId(gateway.contextScopeId)}`;
+      return translateUiLiteral("Project · {{value1}}", [String(projectNames.get(gateway.contextScopeId) ?? shortId(gateway.contextScopeId))]);
     }
     if (gateway.contextScopeType === "agent") {
-      return `Agent · ${agentNames.get(gateway.contextScopeId) ?? shortId(gateway.contextScopeId)}`;
+      return translateUiLiteral("Agent · {{value1}}", [String(agentNames.get(gateway.contextScopeId) ?? shortId(gateway.contextScopeId))]);
     }
     return `${gateway.contextScopeType} · ${shortId(gateway.contextScopeId)}`;
   }
-  if (gateway.projectId) return `Project · ${projectNames.get(gateway.projectId) ?? shortId(gateway.projectId)}`;
-  if (gateway.agentId) return `Agent · ${agentNames.get(gateway.agentId) ?? shortId(gateway.agentId)}`;
-  return "Organization";
+  if (gateway.projectId) return translateUiLiteral("Project · {{value1}}", [String(projectNames.get(gateway.projectId) ?? shortId(gateway.projectId))]);
+  if (gateway.agentId) return translateUiLiteral("Agent · {{value1}}", [String(agentNames.get(gateway.agentId) ?? shortId(gateway.agentId))]);
+  return translateUiLiteral("Organization");
 }
 
 export function formatOwner(gateway: ToolMcpGatewayWithTokens, agentNames: Map<string, string>): string {
   if (gateway.createdByAgentId) {
-    return agentNames.get(gateway.createdByAgentId) ?? `Agent ${shortId(gateway.createdByAgentId)}`;
+    return agentNames.get(gateway.createdByAgentId) ?? translateUiLiteral("Agent {{value1}}", [String(shortId(gateway.createdByAgentId))]);
   }
-  return "User";
+  return translateUiLiteral("User");
 }
 
 /** Whether the gateway is exposing tools to clients right now. */
@@ -106,14 +107,14 @@ export function isGatewayOn(gateway: ToolMcpGatewayWithTokens): boolean {
 
 /** Human summary of how many tools a profile allows. */
 export function allowedToolsLabel(profile: ToolProfileWithDetails | undefined): string {
-  if (!profile) return "Profile unavailable";
+  if (!profile) return translateUiLiteral("Profile unavailable");
   const { accessMode, allowedToolCount, totalToolCount, excludedToolCount } = profile.summary;
   const count =
     accessMode === "all_except"
       ? Math.max(totalToolCount - excludedToolCount, 0)
       : allowedToolCount;
-  if (count === 0) return "No tools allowed";
-  return `${count} ${count === 1 ? "tool" : "tools"}`;
+  if (count === 0) return translateUiLiteral("No tools allowed");
+  return translateUiLiteral(count === 1 ? "{{value1}} tool" : "{{value1}} tools", [String(count)]);
 }
 
 export type GatewayAppRow = {
@@ -178,7 +179,7 @@ export function deriveGatewayApps(
       toolCount: toolCountByApp.get(applicationId) ?? 0,
       needsAttention: Boolean(attentionConnection),
       attentionReason: attentionConnection
-        ? "Sign-in expired — reconnect to restore access."
+        ? translateUiLiteral("Sign-in expired — reconnect to restore access.")
         : null,
     });
   }

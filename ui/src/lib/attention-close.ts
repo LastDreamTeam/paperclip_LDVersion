@@ -1,3 +1,5 @@
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
+import { i18n } from "@/i18n";
 import {
   ATTENTION_CLAIMABLE_SOURCE_KINDS,
   attentionStaleReasonText,
@@ -47,7 +49,7 @@ export function attentionUserLabel(
   userId: string,
   userLabelMap: ReadonlyMap<string, string> | null | undefined,
 ): string {
-  return userLabelMap?.get(userId) ?? "another person";
+  return userLabelMap?.get(userId) ?? translateUiLiteral("another person");
 }
 
 /** People the card can go to: everyone in the directory but the viewer and the current owner. */
@@ -85,15 +87,15 @@ export function attentionHiddenState(item: AttentionItem): AttentionHiddenState 
 /** "Archived Oct 29" or "Back Fri, Oct 31, 9:00 AM" (local time). */
 export function attentionHiddenText(hidden: AttentionHiddenState): string {
   if (hidden.kind === "snoozed") {
-    return `Back ${new Date(hidden.until).toLocaleString(undefined, {
+    return translateUiLiteral("Back {{value1}}", [new Date(hidden.until).toLocaleString(i18n.resolvedLanguage === "zh-CN" ? "zh-CN" : undefined, {
       weekday: "short",
       month: "short",
       day: "numeric",
       hour: "numeric",
       minute: "2-digit",
-    })}`;
+    })]);
   }
-  return `Archived ${new Date(hidden.since).toLocaleDateString(undefined, { month: "short", day: "numeric" })}`;
+  return translateUiLiteral("Archived {{value1}}", [new Date(hidden.since).toLocaleDateString(i18n.resolvedLanguage === "zh-CN" ? "zh-CN" : undefined, { month: "short", day: "numeric" })]);
 }
 
 /**
@@ -147,7 +149,7 @@ export function planStaleWithdraw(items: AttentionItem[]): {
 }
 
 export function attentionStaleChipText(item: AttentionItem): string | null {
-  return item.stale ? attentionStaleReasonText(item.stale.reason) : null;
+  return item.stale ? translateUiLiteral(attentionStaleReasonText(item.stale.reason)) : null;
 }
 
 /** The 409 the close, claim and transfer endpoints send when someone else was first. */
@@ -167,10 +169,10 @@ export function attentionAlreadyClosedText(
   details: AttentionAlreadyClosedDetails,
   userLabelMap: ReadonlyMap<string, string> | null | undefined,
 ): string {
-  if (details.resolvedByUserId) return `Already answered by @${attentionUserLabel(details.resolvedByUserId, userLabelMap)}`;
-  return details.resolvedByAgentId ? "Already answered by an agent" : "Already answered";
+  if (details.resolvedByUserId) return translateUiLiteral("Already answered by @{{value1}}", [attentionUserLabel(details.resolvedByUserId, userLabelMap)]);
+  return translateUiLiteral(details.resolvedByAgentId ? "Already answered by an agent" : "Already answered");
 }
 
 export function attentionForOtherText(name: string, verb: "withdraw" | "continue"): string {
-  return verb === "withdraw" ? `This is for @${name}. Withdraw anyway?` : `This is for @${name}. Continue?`;
+  return translateUiLiteral(verb === "withdraw" ? "This is for @{{value1}}. Withdraw anyway?" : "This is for @{{value1}}. Continue?", [name]);
 }

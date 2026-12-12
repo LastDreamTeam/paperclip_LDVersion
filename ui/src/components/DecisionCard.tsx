@@ -1,3 +1,4 @@
+import { translateUiLiteral, useUiLiteralLocale } from "@/i18n/LegacyLiteralLocalizer";
 import { useMemo, useState, type ReactNode } from "react";
 import {
   AlertTriangle,
@@ -67,18 +68,18 @@ export interface DecisionCardProps {
 // --- small helpers ----------------------------------------------------------
 
 function humanStatus(status: string | null | undefined): string {
-  if (!status) return "unknown";
-  return status.replaceAll("_", " ");
+  if (!status) return translateUiLiteral("unknown");
+  return translateUiLiteral(status.replaceAll("_", " "));
 }
 
 function issueLabel(ref: DecisionIssueRef | null, fallbackId: string): string {
   if (ref?.identifier) return ref.identifier;
   if (ref?.title) return ref.title;
-  return `issue ${fallbackId.slice(0, 8)}`;
+  return translateUiLiteral("issue {{value1}}", [fallbackId.slice(0, 8)]);
 }
 
 function pluralize(count: number, singular: string): string {
-  return `${count} ${count === 1 ? singular : `${singular}s`}`;
+  return translateUiLiteral("{{value1}} " + singular + (count === 1 ? "" : "s"), [String(count)]);
 }
 
 function isDestructiveOption(option: DecisionOption): boolean {
@@ -100,26 +101,26 @@ function effectSummary(
   const target = issueLabel(resolve(effect.targetIssueId), effect.targetIssueId);
   switch (effect.type) {
     case "comment_on_issue":
-      return `Comment on ${target}`;
+      return translateUiLiteral("Comment on {{value1}}", [target]);
     case "create_issue": {
       const parent = effect.draft.parentId
         ? issueLabel(resolve(effect.draft.parentId), effect.draft.parentId)
         : target;
-      return `Create issue “${effect.draft.title}” under ${parent}`;
+      return translateUiLiteral("Create issue “{{value1}}” under {{value2}}", [effect.draft.title, parent]);
     }
     case "update_issue_status":
-      return `Set ${target} to ${humanStatus(effect.status)}`;
+      return translateUiLiteral("Set {{value1}} to {{value2}}", [target, humanStatus(effect.status)]);
     case "assign_issue":
-      return `Reassign ${target}`;
+      return translateUiLiteral("Reassign {{value1}}", [target]);
     case "resolve_blocker":
-      return `Unblock ${target} — remove ${pluralize(effect.removeBlockedByIssueIds.length, "blocker")}`;
+      return translateUiLiteral("Unblock {{value1}} — remove {{value2}}", [target, pluralize(effect.removeBlockedByIssueIds.length, "blocker")]);
     case "cancel_issue_tree": {
       const snapshot = snapshots[effect.targetIssueId];
       const descendantCount = snapshot?.descendantCount ?? snapshot?.descendantIds?.length ?? snapshot?.childCount ?? 0;
-      return `Cancel ${target} and its sub-tree (${pluralize(descendantCount + 1, "issue")})`;
+      return translateUiLiteral("Cancel {{value1}} and its sub-tree ({{value2}})", [target, pluralize(descendantCount + 1, "issue")]);
     }
     default:
-      return "Apply effect";
+      return translateUiLiteral("Apply effect");
   }
 }
 
@@ -145,43 +146,44 @@ function executionRow(
   const target = issueLabel(targetRef, execution.targetIssueId);
   const result = execution.result ?? {};
   if (execution.status === "skipped") {
-    return { key: execution.id, status: "skipped", summary: `Skipped ${target} — target changed since proposal`, link: targetRef };
+    return { key: execution.id, status: "skipped", summary: translateUiLiteral("Skipped {{value1}} — target changed since proposal", [target]), link: targetRef };
   }
   if (execution.status === "failed") {
-    const cause = FAILURE_CAUSE[execution.error ?? ""] ?? execution.error ?? "the effect could not run";
-    return { key: execution.id, status: "failed", summary: `Failed on ${target} — ${cause}`, link: targetRef };
+    const knownCause = FAILURE_CAUSE[execution.error ?? ""];
+    const cause = knownCause ? translateUiLiteral(knownCause) : execution.error ?? translateUiLiteral("the effect could not run");
+    return { key: execution.id, status: "failed", summary: translateUiLiteral("Failed on {{value1}} — {{value2}}", [target, cause]), link: targetRef };
   }
   if (execution.status === "claimed") {
-    return { key: execution.id, status: "claimed", summary: `Running on ${target}…`, link: targetRef };
+    return { key: execution.id, status: "claimed", summary: translateUiLiteral("Running on {{value1}}…", [target]), link: targetRef };
   }
   // executed
   switch (execution.effectType) {
     case "comment_on_issue":
-      return { key: execution.id, status: "executed", summary: `Commented on ${target}`, link: targetRef };
+      return { key: execution.id, status: "executed", summary: translateUiLiteral("Commented on {{value1}}", [target]), link: targetRef };
     case "create_issue": {
       const createdId = typeof result.issueId === "string" ? result.issueId : null;
       const created = createdId ? resolve(createdId) : null;
       return {
         key: execution.id,
         status: "executed",
-        summary: `Created ${created ? issueLabel(created, createdId!) : "a new issue"}`,
+        summary: translateUiLiteral("Created {{value1}}", [created ? issueLabel(created, createdId!) : translateUiLiteral("a new issue")]),
         link: created ?? targetRef,
       };
     }
     case "update_issue_status":
-      return { key: execution.id, status: "executed", summary: `Set ${target} to ${humanStatus(typeof result.status === "string" ? result.status : null)}`, link: targetRef };
+      return { key: execution.id, status: "executed", summary: translateUiLiteral("Set {{value1}} to {{value2}}", [target, humanStatus(typeof result.status === "string" ? result.status : null)]), link: targetRef };
     case "assign_issue":
-      return { key: execution.id, status: "executed", summary: `Reassigned ${target}`, link: targetRef };
+      return { key: execution.id, status: "executed", summary: translateUiLiteral("Reassigned {{value1}}", [target]), link: targetRef };
     case "resolve_blocker": {
       const removed = Array.isArray(result.removedBlockedByIssueIds) ? result.removedBlockedByIssueIds.length : 0;
-      return { key: execution.id, status: "executed", summary: `Removed ${pluralize(removed, "blocker")} from ${target}`, link: targetRef };
+      return { key: execution.id, status: "executed", summary: translateUiLiteral("Removed {{value1}} from {{value2}}", [pluralize(removed, "blocker"), target]), link: targetRef };
     }
     case "cancel_issue_tree": {
       const cancelled = Array.isArray(result.cancelledIssueIds) ? result.cancelledIssueIds.length : 0;
-      return { key: execution.id, status: "executed", summary: `Cancelled ${pluralize(cancelled, "issue")} under ${target}`, link: targetRef };
+      return { key: execution.id, status: "executed", summary: translateUiLiteral("Cancelled {{value1}} under {{value2}}", [pluralize(cancelled, "issue"), target]), link: targetRef };
     }
     default:
-      return { key: execution.id, status: "executed", summary: `Applied effect on ${target}`, link: targetRef };
+      return { key: execution.id, status: "executed", summary: translateUiLiteral("Applied effect on {{value1}}", [target]), link: targetRef };
   }
 }
 
@@ -241,6 +243,7 @@ export function DecisionCard({
   onDecide,
   className,
 }: DecisionCardProps) {
+  useUiLiteralLocale();
   const [inputValues, setInputValues] = useState<Record<string, string>>({});
   const [confirmOptionId, setConfirmOptionId] = useState<string | null>(null);
   const [confirmText, setConfirmText] = useState("");
@@ -340,7 +343,7 @@ export function DecisionCard({
             </span>
           )}
           <span className={cn("inline-flex items-center rounded-full border px-2 py-0.5 text-(length:--text-micro) font-semibold uppercase tracking-wide", BADGE[tone])}>
-            {badgeLabel}
+            {translateUiLiteral(badgeLabel)}
           </span>
         </div>
       </div>
@@ -393,7 +396,7 @@ export function DecisionCard({
         <div className="mt-3 rounded-lg border border-amber-500/50 bg-amber-500/10 px-3 py-2">
           <div className="flex items-center gap-2 text-sm font-medium text-amber-800 dark:text-amber-200">
             <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden />
-            {pluralize(staleTargetIds.length, "target")} changed since this was proposed
+            {translateUiLiteral("{{value1}} changed since this was proposed", [pluralize(staleTargetIds.length, "target")])}
           </div>
           <ul className="mt-1.5 space-y-1 text-xs text-amber-900/90 dark:text-amber-100/90">
             {staleTargetIds.map((id) => {
@@ -504,7 +507,7 @@ export function DecisionCard({
                     {previewRows && previewRows.length > 0 ? (
                       <>
                         <p className="mt-1 text-xs text-muted-foreground">
-                          {pluralize(previewRows.length, "issue")} will be cancelled:
+                          {translateUiLiteral("{{value1}} will be cancelled:", [pluralize(previewRows.length, "issue")])}
                         </p>
                         <ul className="mt-1 max-h-40 space-y-0.5 overflow-auto text-xs">
                           {previewRows.map((row) => (
@@ -552,7 +555,7 @@ export function DecisionCard({
                         onClick={() => onDecide?.(option.id, inputValues)}
                       >
                         {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                        {previewRows ? `Cancel ${pluralize(previewRows.length, "issue")}` : "Cancel tree"}
+                        {previewRows ? translateUiLiteral("Cancel {{value1}}", [pluralize(previewRows.length, "issue")]) : "Cancel tree"}
                       </Button>
                     </div>
                   </div>

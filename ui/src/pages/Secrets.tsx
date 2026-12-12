@@ -350,7 +350,7 @@ function providerLabel(providers: SecretProviderDescriptor[] | undefined, id: Se
 
 /** The provider as a person would name it: Paperclip's own storage is not "local encrypted". */
 function vaultKindLabel(providers: SecretProviderDescriptor[] | undefined, id: SecretProvider) {
-  return id === "local_encrypted" ? "Paperclip-encrypted" : providerLabel(providers, id);
+  return id === "local_encrypted" ? translateUiLiteral("Paperclip-encrypted") : providerLabel(providers, id);
 }
 
 function normalizeSecretKeyForPreview(input: string) {
@@ -499,12 +499,12 @@ export function getCreateProviderBlockReason(
   health: SecretProviderHealthResponse | null,
   providerConfig?: CompanySecretProviderConfig | null,
 ) {
-  if (!provider) return "Select a provider.";
+  if (!provider) return translateUiLiteral("Select a provider.");
   if (mode === "managed" && provider.supportsManagedValues === false) {
-    return `${provider.label} does not support Paperclip-managed secret values.`;
+    return translateUiLiteral("{{value1}} does not support Paperclip-managed secret values.", [provider.label]);
   }
   if (mode === "external" && provider.supportsExternalReferences === false) {
-    return `${provider.label} does not support linked external references.`;
+    return translateUiLiteral("{{value1}} does not support linked external references.", [provider.label]);
   }
   const selectedProviderConfigBlockReason = providerConfig?.provider === provider.id
     ? getProviderConfigBlockReason(providerConfig)
@@ -515,15 +515,15 @@ export function getCreateProviderBlockReason(
     if (selectedProviderConfigReady) return null;
     if (selectedProviderConfigBlockReason) return selectedProviderConfigBlockReason;
     const healthEntry = healthEntryForProvider(health, provider.id);
-    const deploymentMessage = `${provider.label} is not set up on this Paperclip server.`;
-    const nextStep = " Choose a vault that is ready, or ask your administrator to set it up.";
+    const deploymentMessage = translateUiLiteral("{{value1}} is not set up on this Paperclip server.", [provider.label]);
+    const nextStep = translateUiLiteral(" Choose a vault that is ready, or ask your administrator to set it up.");
     return healthEntry?.message
       ? `${deploymentMessage}${nextStep} ${healthEntry.message}`
       : `${deploymentMessage}${nextStep}`;
   }
   const healthEntry = healthEntryForProvider(health, provider.id);
   if (healthEntry?.status === "error") {
-    return `${provider.label} health check failed: ${healthEntry.message}`;
+    return translateUiLiteral("{{value1}} health check failed: {{value2}}", [provider.label, String(healthEntry.message)]);
   }
   return null;
 }
@@ -537,10 +537,10 @@ export function getProviderConfigBlockReason(
   config: CompanySecretProviderConfig | null | undefined,
 ) {
   if (!config) return null;
-  if (config.status === "disabled") return "This vault is disabled.";
-  if (config.status === "coming_soon") return "Paperclip can't store or read secrets in this vault yet.";
+  if (config.status === "disabled") return translateUiLiteral("This vault is disabled.");
+  if (config.status === "coming_soon") return translateUiLiteral("Paperclip can't store or read secrets in this vault yet.");
   if (config.healthStatus === "error") {
-    return config.healthMessage ?? "Paperclip couldn't reach this vault.";
+    return config.healthMessage ?? translateUiLiteral("Paperclip couldn't reach this vault.");
   }
   return null;
 }
@@ -665,8 +665,8 @@ export function parseEnvAssignment(text: string): { name: string; value: string 
 }
 
 function providerVaultLabel(configs: CompanySecretProviderConfig[], id: string | null | undefined) {
-  if (!id) return "Paperclip's default";
-  return configs.find((config) => config.id === id)?.displayName ?? "Unknown vault";
+  if (!id) return translateUiLiteral("Paperclip's default");
+  return configs.find((config) => config.id === id)?.displayName ?? translateUiLiteral("Unknown vault");
 }
 
 function buildProviderVaultConfig(form: ProviderVaultForm): Record<string, unknown> {
@@ -1363,7 +1363,7 @@ export function Secrets() {
 
   const rotateMutation = useMutation({
     mutationFn: () => {
-      if (!selectedSecret) throw new Error("Select a secret first");
+      if (!selectedSecret) throw new Error(translateUiLiteral("Select a secret first"));
       if (selectedSecret.managedMode === "external_reference" && rotateMode === "reference") {
         return secretsApi.rotate(selectedSecret.id, {
           externalRef: rotateExternalRef.trim() || selectedSecret.externalRef || undefined,

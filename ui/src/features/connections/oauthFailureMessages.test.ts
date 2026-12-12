@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { i18n } from "@/i18n";
 import {
+  oauthCallbackErrorMessage,
   oauthFailureMessage,
   oauthStartFailureMessage,
   readOAuthApiErrorDetails,
@@ -102,4 +104,21 @@ describe("oauthStartFailureMessage", () => {
     expect(oauthStartFailureMessage({ body: { details: { code: "other" } } }, "Server message"))
       .toBe("Server message");
   });
+});
+
+it("localizes OAuth guidance after filtering provider errors and keeps denial distinct from other failures", async () => {
+  const original = i18n.language;
+  try {
+    await i18n.changeLanguage("zh-CN");
+    expect(oauthFailureMessage("oauth_dynamic_client_registration_failed", "invalid_redirect_uri")).toContain("回调网址");
+    expect(oauthCallbackErrorMessage("denied", null, "unknown_private_message"))
+      .toBe("授权已取消或被拒绝，已保存的连接未更改。");
+    expect(oauthCallbackErrorMessage("error", null, "unknown_private_message"))
+      .toBe("授权未完成，已保存的连接仍在，可以重试。");
+    expect(oauthFailureMessage(null, "invalid_grant")).toBe("服务商拒绝了授权码，请重新登录。");
+    await i18n.changeLanguage("en");
+    expect(oauthFailureMessage(null, "invalid_grant")).toBe("The provider rejected the authorization code. Try signing in again.");
+  } finally {
+    await i18n.changeLanguage(original);
+  }
 });

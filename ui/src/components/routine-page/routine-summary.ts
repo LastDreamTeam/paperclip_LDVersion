@@ -1,3 +1,4 @@
+import { i18n } from "@/i18n";
 import type { RoutineDetail, RoutineTrigger } from "@paperclipai/shared";
 import { describeSchedule } from "@/components/ScheduleEditor";
 
@@ -67,12 +68,12 @@ export function nextScheduledRun(triggers: readonly RoutineTrigger[]): Date | nu
 
 /** "today at 9:36 AM", "tomorrow at 2:00 PM", otherwise a short dated form. */
 export function formatNextRun(date: Date, now: Date = new Date()): string {
-  const time = date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  const time = date.toLocaleTimeString(i18n.resolvedLanguage, { hour: "numeric", minute: "2-digit" });
   const startOfDay = (value: Date) => new Date(value.getFullYear(), value.getMonth(), value.getDate()).getTime();
   const days = Math.round((startOfDay(date) - startOfDay(now)) / 86_400_000);
   if (days === 0) return `today at ${time}`;
   if (days === 1) return `tomorrow at ${time}`;
-  const day = date.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+  const day = date.toLocaleDateString(i18n.resolvedLanguage, { weekday: "short", month: "short", day: "numeric" });
   return `${day} at ${time}`;
 }
 

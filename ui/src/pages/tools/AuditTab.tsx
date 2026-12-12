@@ -1,3 +1,4 @@
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
 import { useEffect, useMemo, useState } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { ChevronDown, ChevronRight, ScrollText } from "lucide-react";
@@ -160,7 +161,7 @@ function DetailFact({ label, value, mono }: { label: string; value: string; mono
 
 function OutcomeChip({ outcome }: { outcome: ToolAuditOutcome }) {
   const meta = OUTCOME_META[outcome] ?? OUTCOME_META.unknown;
-  return <StatusBadge status={meta.status} label={meta.label} />;
+  return <StatusBadge status={meta.status} label={translateUiLiteral(meta.label)} />;
 }
 
 function ActivityRow({

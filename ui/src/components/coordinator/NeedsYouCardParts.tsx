@@ -1,3 +1,5 @@
+import { i18n } from "@/i18n";
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
 import { ArrowUpRight, Check, Hand } from "lucide-react";
 import { type Agent, type AttentionItem, type AttentionReceipt, type AttentionSubject } from "@paperclipai/shared";
 import { AgentAvatar } from "@/components/AgentAvatar";
@@ -33,9 +35,9 @@ export function NeedsYouRequester({ item, agentMap, userLabelMap, currentUserId 
   const base = "inline-flex min-w-0 items-center gap-2 border-s border-border ps-2 text-xs leading-4.5 text-muted-foreground";
   if (requester?.kind === "user") {
     if (requester.id === currentUserId) return null;
-    const name = userLabelMap?.get(requester.id) ?? requester.name ?? "A teammate";
+    const name = userLabelMap?.get(requester.id) ?? requester.name ?? translateUiLiteral("A teammate");
     return <span data-attention-requester="user" className={base} title={name}>
-      <Avatar size="xs" aria-hidden="true"><AvatarFallback>{deriveInitials(name)}</AvatarFallback></Avatar><span className="truncate">from {name}</span>
+      <Avatar size="xs" aria-hidden="true"><AvatarFallback>{deriveInitials(name)}</AvatarFallback></Avatar><span className="truncate">{translateUiLiteral("from {{value1}}", [name])}</span>
     </span>;
   }
   const agent = requester?.kind === "agent" ? agentMap.get(requester.id) : undefined;
@@ -43,7 +45,7 @@ export function NeedsYouRequester({ item, agentMap, userLabelMap, currentUserId 
   if (!name) return null;
   return <span data-attention-requester="agent" className={base} title={name}>
     <AgentAvatar agent={agent ?? { id: requester?.id, name }} name={name} size={20} />
-    <span className="truncate">from {name}</span>
+    <span className="truncate">{translateUiLiteral("from {{value1}}", [name])}</span>
   </span>;
 }
 
@@ -66,13 +68,14 @@ export function NeedsYouAudience({ item, currentUserId, userLabelMap, onClaim, c
   const audience = item.audience;
   if (audience?.kind === "user" && audience.userId) {
     const mine = audience.userId === currentUserId;
-    const name = userLabelMap?.get(audience.userId) ?? "a teammate";
+    const name = userLabelMap?.get(audience.userId) ?? translateUiLiteral("a teammate");
+    const recipient = i18n.resolvedLanguage === "zh-CN" ? `交给 ${name}` : `For ${name}`;
     const why = description?.kind === "mine"
-      ? `Why me? ${description.text}${description.transferredByUserId ? ` @${userLabelMap?.get(description.transferredByUserId) ?? "someone"}` : ""}`
+      ? translateUiLiteral("Why me? {{value1}}", [description.text + (description.transferredByUserId ? ` @${userLabelMap?.get(description.transferredByUserId) ?? translateUiLiteral("someone")}` : "")])
       : undefined;
     return <span data-attention-audience={mine ? "mine" : "other"} data-attention-for-user={mine ? undefined : audience.userId}
-      className="min-w-0 truncate text-xs leading-4.5 text-muted-foreground" title={mine ? why : `For ${name}`}>
-      {mine ? "For you" : `For ${name}`}
+      className="min-w-0 truncate text-xs leading-4.5 text-muted-foreground" title={mine ? why : recipient}>
+      {mine ? translateUiLiteral("For you") : recipient}
     </span>;
   }
   if (!description || description.kind === "mine" || description.kind === "other") return null;
@@ -87,7 +90,7 @@ export function NeedsYouAudience({ item, currentUserId, userLabelMap, onClaim, c
       <Link to={alternative.href} disableIssueQuicklook data-attention-open-to-assign onClick={(event) => event.stopPropagation()}>Open to assign</Link>
     </Button> : null}
     {description.kind === "pool" ? <span className={cn("whitespace-nowrap", compact && "order-first")}>No owner yet</span> : null}
-    {alternative?.kind === "none" ? <span data-attention-no-claim className="sr-only">{ATTENTION_NO_CLAIM_TEXT}</span> : null}
+    {alternative?.kind === "none" ? <span data-attention-no-claim className="sr-only">{translateUiLiteral(ATTENTION_NO_CLAIM_TEXT)}</span> : null}
   </div>;
 }
 
@@ -128,14 +131,14 @@ export function NeedsYouReceiptCard({ receipt, userLabelMap, onDismiss, onOpen, 
   onOpen: (href: string) => void;
   dismissing?: boolean;
 }) {
-  const actor = userLabelMap?.get(receipt.actorUserId) ?? "Someone";
+  const actor = userLabelMap?.get(receipt.actorUserId) ?? translateUiLiteral("Someone");
   const href = receipt.href ?? receipt.issue?.href ?? null;
   const negative = receipt.outcome === "rejected" || receipt.outcome === "withdrawn";
   return <article className="coordinator-decision-card space-y-3" data-attention-receipt={receipt.outcome} aria-label={attentionReceiptLine(receipt, userLabelMap)}>
     <div className="flex flex-wrap items-center justify-between gap-4">
       <span className="text-xs leading-4.5 text-muted-foreground">View a request update</span>
       <div className="flex min-w-0 flex-wrap items-center gap-3 text-xs leading-4.5 text-muted-foreground">
-        <span className="inline-flex min-w-0 items-center gap-1"><Avatar size="xs" aria-hidden="true"><AvatarFallback>{deriveInitials(actor)}</AvatarFallback></Avatar><span>from {actor}</span></span>
+        <span className="inline-flex min-w-0 items-center gap-1"><Avatar size="xs" aria-hidden="true"><AvatarFallback>{deriveInitials(actor)}</AvatarFallback></Avatar><span>{translateUiLiteral("from {{value1}}", [actor])}</span></span>
         <time dateTime={receipt.createdAt} title={new Date(receipt.createdAt).toLocaleString()}>{timeAgo(receipt.createdAt)}</time>
       </div>
     </div>
@@ -145,7 +148,7 @@ export function NeedsYouReceiptCard({ receipt, userLabelMap, onDismiss, onOpen, 
     </div>
     <NeedsYouPanel>
       <NeedsYouPanelRow icon={negative ? <StatusIcon status="cancelled" /> : <Check className="text-(--status-task-icon-done)" />}
-        title={attentionReceiptLine(receipt, userLabelMap).replace(/@/g, "")} />
+        title={attentionReceiptLine(receipt, userLabelMap, false)} />
     </NeedsYouPanel>
     <DecisionCardFooter leading={receipt.issue?.href ? <NeedsYouTaskLink task={{ kind: "issue", id: receipt.issue.id, companyId: "", title: receipt.issue.title, identifier: receipt.issue.identifier, status: null, href: receipt.issue.href, metadata: {} }} onOpen={onOpen} /> : null}>
       <Button type="button" variant="ghost" disabled={dismissing} onClick={() => onDismiss(receipt)}>Dismiss</Button>

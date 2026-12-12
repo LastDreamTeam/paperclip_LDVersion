@@ -1,3 +1,5 @@
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
+import { workText } from "@/lib/work-display";
 export type {
   AskUserQuestionsAnswer,
   AskUserQuestionsInteraction,
@@ -164,19 +166,19 @@ export function buildItemVerdictsSummary(
     result: interaction.result,
   });
   if (interaction.status === "answered") {
-    const parts = [`${progress.decided} decided`];
-    if (progress.approved > 0) parts.push(`${progress.approved} approved`);
-    if (progress.rejected > 0) parts.push(`${progress.rejected} rejected`);
-    if (progress.deferred > 0) parts.push(`${progress.deferred} deferred`);
+    const parts = [workText`${progress.decided} decided`];
+    if (progress.approved > 0) parts.push(workText`${progress.approved} approved`);
+    if (progress.rejected > 0) parts.push(workText`${progress.rejected} rejected`);
+    if (progress.deferred > 0) parts.push(workText`${progress.deferred} deferred`);
     return parts.join(" · ");
   }
   if (interaction.status === "expired") {
     const outcome = interaction.result?.outcome;
-    if (outcome === "superseded_by_comment") return "Verdicts expired after comment";
-    if (outcome === "stale_target") return "Verdicts expired after target changed";
-    return "Verdicts expired";
+    if (outcome === "superseded_by_comment") return translateUiLiteral("Verdicts expired after comment");
+    if (outcome === "stale_target") return translateUiLiteral("Verdicts expired after target changed");
+    return translateUiLiteral("Verdicts expired");
   }
-  return `${progress.decided} of ${progress.total} decided`;
+  return workText`${progress.decided} of ${progress.total} decided`;
 }
 
 export function getCheckboxConfirmationSelectedLabels(args: {
@@ -224,65 +226,65 @@ export function buildIssueThreadInteractionSummary(
   const administrativeOutcome = interaction.result && "outcome" in interaction.result
     ? interaction.result.outcome
     : null;
-  if (administrativeOutcome === "skipped") return "Skipped interaction";
-  if (administrativeOutcome === "withdrawn") return "Withdrawn interaction";
-  if (administrativeOutcome === "issue_closed") return "Expired when issue closed";
-  if (administrativeOutcome === "addressee_deleted") return "Cancelled when addressee was deleted";
+  if (administrativeOutcome === "skipped") return translateUiLiteral("Skipped interaction");
+  if (administrativeOutcome === "withdrawn") return translateUiLiteral("Withdrawn interaction");
+  if (administrativeOutcome === "issue_closed") return translateUiLiteral("Expired when issue closed");
+  if (administrativeOutcome === "addressee_deleted") return translateUiLiteral("Cancelled when addressee was deleted");
   if (interaction.kind === "suggest_tasks") {
     const count = interaction.payload.tasks.length;
     if (interaction.status === "accepted") {
       const createdCount = interaction.result?.createdTasks?.length ?? 0;
       const skippedCount = interaction.result?.skippedClientKeys?.length ?? 0;
       if (skippedCount > 0) {
-        return `Accepted ${createdCount} of ${count} tasks`;
+        return workText`Accepted ${createdCount} of ${count} tasks`;
       }
-      return createdCount === 1 ? "Accepted 1 task" : `Accepted ${createdCount} tasks`;
+      return createdCount === 1 ? translateUiLiteral("Accepted 1 task") : workText`Accepted ${createdCount} tasks`;
     }
     if (interaction.status === "rejected") {
-      return count === 1 ? "Rejected 1 task" : `Rejected ${count} tasks`;
+      return count === 1 ? translateUiLiteral("Rejected 1 task") : workText`Rejected ${count} tasks`;
     }
-    return count === 1 ? "Suggested 1 task" : `Suggested ${count} tasks`;
+    return count === 1 ? translateUiLiteral("Suggested 1 task") : workText`Suggested ${count} tasks`;
   }
 
   if (interaction.kind === "request_confirmation") {
     if (interaction.payload.projectGitAuthorization) {
-      if (interaction.status === "accepted") return "Authorized project GitHub access";
-      if (interaction.status === "rejected") return "Declined project GitHub access";
-      if (interaction.status === "pending") return "Choose GitHub access";
+      if (interaction.status === "accepted") return translateUiLiteral("Authorized project GitHub access");
+      if (interaction.status === "rejected") return translateUiLiteral("Declined project GitHub access");
+      if (interaction.status === "pending") return translateUiLiteral("Choose GitHub access");
     }
-    if (interaction.status === "accepted") return "Confirmed request";
+    if (interaction.status === "accepted") return translateUiLiteral("Confirmed request");
     if (interaction.status === "rejected") {
       const rejectLabel = interaction.payload.rejectLabel?.trim();
-      return rejectLabel ? `Selected “${rejectLabel}”` : "Declined request";
+      return rejectLabel ? workText`Selected “${rejectLabel}”` : translateUiLiteral("Declined request");
     }
     if (interaction.status === "expired") {
       const outcome = interaction.result?.outcome;
-      if (outcome === "superseded_by_comment") return "Confirmation expired after comment";
-      if (outcome === "stale_target") return "Confirmation expired after target changed";
-      return "Confirmation expired";
+      if (outcome === "superseded_by_comment") return translateUiLiteral("Confirmation expired after comment");
+      if (outcome === "stale_target") return translateUiLiteral("Confirmation expired after target changed");
+      return translateUiLiteral("Confirmation expired");
     }
-    return "Requested confirmation";
+    return translateUiLiteral("Requested confirmation");
   }
 
   if (interaction.kind === "request_checkbox_confirmation") {
     const optionCount = interaction.payload.options.length;
     if (interaction.status === "accepted") {
       const selectedCount = interaction.result?.selectedOptionIds?.length ?? 0;
-      if (selectedCount === 0) return "Confirmed with no options selected";
+      if (selectedCount === 0) return translateUiLiteral("Confirmed with no options selected");
       return selectedCount === 1
-        ? `Confirmed 1 of ${optionCount} options`
-        : `Confirmed ${selectedCount} of ${optionCount} options`;
+        ? workText`Confirmed 1 of ${optionCount} options`
+        : workText`Confirmed ${selectedCount} of ${optionCount} options`;
     }
-    if (interaction.status === "rejected") return "Declined selection";
+    if (interaction.status === "rejected") return translateUiLiteral("Declined selection");
     if (interaction.status === "expired") {
       const outcome = interaction.result?.outcome;
-      if (outcome === "superseded_by_comment") return "Selection expired after comment";
-      if (outcome === "stale_target") return "Selection expired after target changed";
-      return "Selection expired";
+      if (outcome === "superseded_by_comment") return translateUiLiteral("Selection expired after comment");
+      if (outcome === "stale_target") return translateUiLiteral("Selection expired after target changed");
+      return translateUiLiteral("Selection expired");
     }
     return optionCount === 1
-      ? "Requested a selection from 1 option"
-      : `Requested a selection from ${optionCount} options`;
+      ? translateUiLiteral("Requested a selection from 1 option")
+      : workText`Requested a selection from ${optionCount} options`;
   }
 
   if (interaction.kind === "request_item_verdicts") {
@@ -290,61 +292,63 @@ export function buildIssueThreadInteractionSummary(
   }
 
   if (interaction.kind === "connection_intent") {
-    if (interaction.status === "accepted") return `${interaction.payload.serviceName} connected`;
-    if (interaction.status === "rejected") return `${interaction.payload.serviceName} declined`;
+    if (interaction.status === "accepted") return workText`${interaction.payload.serviceName} connected`;
+    if (interaction.status === "rejected") return workText`${interaction.payload.serviceName} declined`;
     if (interaction.status === "expired") {
       return interaction.result?.outcome === "superseded"
-        ? `${interaction.payload.serviceName} request superseded`
-        : `${interaction.payload.serviceName} request expired`;
+        ? workText`${interaction.payload.serviceName} request superseded`
+        : workText`${interaction.payload.serviceName} request expired`;
     }
-    return `Connect ${interaction.payload.serviceName}`;
+    return workText`Connect ${interaction.payload.serviceName}`;
   }
 
   if (interaction.kind === "suggest_routine") {
-    if (interaction.status === "accepted") return `Routine set up: ${interaction.payload.title}`;
-    if (interaction.status === "rejected") return "Routine offer declined";
-    if (interaction.status !== "pending") return "Routine offer closed";
-    return `Repeat ${interaction.payload.title}?`;
+    if (interaction.status === "accepted") return workText`Routine set up: ${interaction.payload.title}`;
+    if (interaction.status === "rejected") return translateUiLiteral("Routine offer declined");
+    if (interaction.status !== "pending") return translateUiLiteral("Routine offer closed");
+    return workText`Repeat ${interaction.payload.title}?`;
   }
 
   if (interaction.kind === "propose_responsibility_bar") {
-    if (interaction.status === "accepted") return `Bar set: ${interaction.payload.bar.standard}`;
-    if (interaction.status === "rejected") return "Proposed bar: not right";
-    if (interaction.result?.outcome === "replaced") return "Proposed bar replaced";
-    if (interaction.status !== "pending") return "Proposed bar closed";
-    return `Proposed bar: ${interaction.payload.bar.standard}`;
+    if (interaction.status === "accepted") return workText`Bar set: ${interaction.payload.bar.standard}`;
+    if (interaction.status === "rejected") return translateUiLiteral("Proposed bar: not right");
+    if (interaction.result?.outcome === "replaced") return translateUiLiteral("Proposed bar replaced");
+    if (interaction.status !== "pending") return translateUiLiteral("Proposed bar closed");
+    return workText`Proposed bar: ${interaction.payload.bar.standard}`;
   }
 
   if (interaction.kind === "propose_automation") {
-    if (interaction.status === "accepted") return `Automation set up: ${interaction.payload.title}`;
-    if (interaction.status === "rejected") return "Proposed automation: not right";
-    if (interaction.result?.outcome === "replaced") return "Proposed automation replaced";
-    if (interaction.status !== "pending") return "Proposed automation closed";
-    return `Proposed automation: ${interaction.payload.title}`;
+    if (interaction.status === "accepted") return workText`Automation set up: ${interaction.payload.title}`;
+    if (interaction.status === "rejected") return translateUiLiteral("Proposed automation: not right");
+    if (interaction.result?.outcome === "replaced") return translateUiLiteral("Proposed automation replaced");
+    if (interaction.status !== "pending") return translateUiLiteral("Proposed automation closed");
+    return workText`Proposed automation: ${interaction.payload.title}`;
   }
 
   if (interaction.kind === "propose_dashboard_changes") {
-    if (interaction.status === "accepted") return `Dashboard changed${interaction.result?.summary ? `: ${interaction.result.summary}` : ""}`;
-    if (interaction.status === "rejected") return "Proposed dashboard changes: not right";
-    if (interaction.result?.outcome === "replaced") return "Proposed dashboard changes replaced";
-    if (interaction.status !== "pending") return "Proposed dashboard changes closed";
-    return "Proposed dashboard changes";
+    if (interaction.status === "accepted") return interaction.result?.summary
+      ? workText`Dashboard changed: ${interaction.result.summary}`
+      : translateUiLiteral("Dashboard changed");
+    if (interaction.status === "rejected") return translateUiLiteral("Proposed dashboard changes: not right");
+    if (interaction.result?.outcome === "replaced") return translateUiLiteral("Proposed dashboard changes replaced");
+    if (interaction.status !== "pending") return translateUiLiteral("Proposed dashboard changes closed");
+    return translateUiLiteral("Proposed dashboard changes");
   }
 
   const count = interaction.payload.questions.length;
   if (interaction.status === "answered") {
-    return count === 1 ? "Answered 1 question" : `Answered ${count} questions`;
+    return count === 1 ? translateUiLiteral("Answered 1 question") : workText`Answered ${count} questions`;
   }
   if (interaction.status === "cancelled") {
-    return count === 1 ? "Cancelled 1 question" : `Cancelled ${count} questions`;
+    return count === 1 ? translateUiLiteral("Cancelled 1 question") : workText`Cancelled ${count} questions`;
   }
   if (interaction.status === "expired") {
     if (interaction.result?.expirationReason === "superseded_by_comment") {
-      return count === 1 ? "Question expired after comment" : "Questions expired after comment";
+      return count === 1 ? translateUiLiteral("Question expired after comment") : translateUiLiteral("Questions expired after comment");
     }
-    return count === 1 ? "Question expired" : "Questions expired";
+    return count === 1 ? translateUiLiteral("Question expired") : translateUiLiteral("Questions expired");
   }
-  return count === 1 ? "Asked 1 question" : `Asked ${count} questions`;
+  return count === 1 ? translateUiLiteral("Asked 1 question") : workText`Asked ${count} questions`;
 }
 
 /** Readable model input for a durable answer delivered into a successor run. */

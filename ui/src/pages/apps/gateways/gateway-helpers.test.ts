@@ -7,8 +7,10 @@ import type {
   ToolProfileWithDetails,
 } from "@paperclipai/shared";
 import { describe, expect, it } from "vitest";
+import { i18n } from "@/i18n";
 import {
   activeTokenCount,
+  allowedToolsLabel,
   defaultGatewayTokenName,
   deriveGatewayApps,
   expiringTokenCount,
@@ -149,6 +151,27 @@ describe("isGatewayOn", () => {
 });
 
 describe("formatScope", () => {
+  it("localizes gateway facts without translating names or changing the scope and permissions", async () => {
+    const original = i18n.language;
+    const project = gateway({ contextScopeType: "project", contextScopeId: "p1" });
+    const projects = new Map([["p1", "Settings"]]);
+    const profile = {
+      summary: { accessMode: "all_except", totalToolCount: 5, excludedToolCount: 2, allowedToolCount: 0 },
+    } as ToolProfileWithDetails;
+    try {
+      await i18n.changeLanguage("zh-CN");
+      expect(formatScope(project, projects, new Map())).toBe("项目 · Settings");
+      expect(allowedToolsLabel(profile)).toBe("3 个工具");
+      await i18n.changeLanguage("en");
+      expect(formatScope(project, projects, new Map())).toBe("Project · Settings");
+      expect(allowedToolsLabel(profile)).toBe("3 tools");
+      expect(project.contextScopeType).toBe("project");
+      expect(profile.summary.accessMode).toBe("all_except");
+    } finally {
+      await i18n.changeLanguage(original);
+    }
+  });
+
   it("labels organization, project, and agent scopes", () => {
     expect(formatScope(gateway(), new Map(), new Map())).toBe("Organization");
     expect(

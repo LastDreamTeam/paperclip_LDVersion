@@ -1,3 +1,5 @@
+import { useTranslation } from "@/i18n";
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
 import { useEffect } from "react";
 import { useParams, useSearchParams } from "@/lib/router";
 import { useBreadcrumbs } from "@/context/BreadcrumbContext";
@@ -16,6 +18,7 @@ import { TEMPLATES, type TemplateKey } from "./profile-model";
 export function ProfileWizardRoute({ mode }: { mode: "new" | "edit" }) {
   const { selectedCompany, selectedCompanyId } = useCompany();
   const { setBreadcrumbs } = useBreadcrumbs();
+  const { i18n } = useTranslation();
   const params = useParams<{ profileId?: string }>();
   const [searchParams] = useSearchParams();
 
@@ -28,13 +31,13 @@ export function ProfileWizardRoute({ mode }: { mode: "new" | "edit" }) {
 
   useEffect(() => {
     setBreadcrumbs([
-      { label: selectedCompany?.name ?? "Organization", href: "/dashboard" },
-      { label: "Apps", href: "/apps" },
-      { label: "Access profiles", href: advancedTabHref("profiles") },
-      { label: mode === "edit" ? "Resume draft" : "New profile" },
+      { label: selectedCompany?.name ?? translateUiLiteral("Organization"), href: "/dashboard" },
+      { label: translateUiLiteral("Apps"), href: "/apps" },
+      { label: translateUiLiteral("Access profiles"), href: advancedTabHref("profiles") },
+      { label: translateUiLiteral(mode === "edit" ? "Resume draft" : "New profile") },
     ]);
     return () => setBreadcrumbs([]);
-  }, [setBreadcrumbs, selectedCompany?.name, mode]);
+  }, [setBreadcrumbs, selectedCompany?.name, mode, i18n.resolvedLanguage]);
 
   if (!selectedCompanyId) {
     return <div className="p-6 text-sm text-muted-foreground">Select an organization to create a profile.</div>;

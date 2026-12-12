@@ -1,3 +1,5 @@
+import { useTranslation } from "@/i18n";
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
 import { useEffect } from "react";
 import { useParams } from "@/lib/router";
 import { useBreadcrumbs } from "@/context/BreadcrumbContext";
@@ -9,17 +11,18 @@ import { ProfileDetail } from "./ProfileDetail";
 export function ProfileDetailRoute() {
   const { selectedCompany, selectedCompanyId } = useCompany();
   const { setBreadcrumbs } = useBreadcrumbs();
+  const { i18n } = useTranslation();
   const params = useParams<{ profileId?: string }>();
 
   useEffect(() => {
     setBreadcrumbs([
-      { label: selectedCompany?.name ?? "Company", href: "/dashboard" },
-      { label: "Apps", href: "/apps" },
-      { label: "Access profiles", href: advancedTabHref("profiles") },
-      { label: "Profile detail" },
+      { label: selectedCompany?.name ?? translateUiLiteral("Company"), href: "/dashboard" },
+      { label: translateUiLiteral("Apps"), href: "/apps" },
+      { label: translateUiLiteral("Access profiles"), href: advancedTabHref("profiles") },
+      { label: translateUiLiteral("Profile detail") },
     ]);
     return () => setBreadcrumbs([]);
-  }, [setBreadcrumbs, selectedCompany?.name]);
+  }, [setBreadcrumbs, selectedCompany?.name, i18n.resolvedLanguage]);
 
   if (!selectedCompanyId || !params.profileId) {
     return <div className="p-6 text-sm text-muted-foreground">Select an organization and profile.</div>;

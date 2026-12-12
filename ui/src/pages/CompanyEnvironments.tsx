@@ -1,3 +1,4 @@
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
 import { useSettingsBreadcrumbLabel } from "@/i18n/use-settings-breadcrumb-label";
 import {
   useCallback,
@@ -110,19 +111,19 @@ function environmentEditPath(environmentId: string) {
 // the block before the user hits it.
 function environmentDeleteBlockMessage(impact: EnvironmentDeleteBlastRadius): string | null {
   if (impact.staticReferences.isManagedLocal) {
-    return "Cannot delete the managed local environment.";
+    return translateUiLiteral("Cannot delete the managed local environment.");
   }
   if (impact.staticReferences.isInstanceDefault) {
-    return "Cannot delete the current instance default environment. Set a new default environment before deleting this one.";
+    return translateUiLiteral("Cannot delete the current instance default environment. Set a new default environment before deleting this one.");
   }
   if (impact.pendingCleanupLeaseCount > 0) {
-    return "Cannot delete this environment while a sandbox cleanup is pending. Wait for the cleanup sweep to destroy the orphan sandbox, then retry.";
+    return translateUiLiteral("Cannot delete this environment while a sandbox cleanup is pending. Wait for the cleanup sweep to destroy the orphan sandbox, then retry.");
   }
   if (impact.reusableSandboxLeaseCount > 0) {
     if (impact.reusableSandboxLeaseHolders.some(holder => holder.leasePolicy === "retain_on_failure")) {
-      return "Cannot delete this environment while it keeps a failed run's workspace copy (a stopped sandbox kept for file recovery). Deleting the environment with consent destroys that sandbox and the files only it holds.";
+      return translateUiLiteral("Cannot delete this environment while it keeps a failed run's workspace copy (a stopped sandbox kept for file recovery). Deleting the environment with consent destroys that sandbox and the files only it holds.");
     }
-    return "Cannot delete this environment while it has a reusable sandbox lease. Remove the associated execution workspace or issue so Paperclip can destroy the sandbox, then retry.";
+    return translateUiLiteral("Cannot delete this environment while it has a reusable sandbox lease. Remove the associated execution workspace or issue so Paperclip can destroy the sandbox, then retry.");
   }
   return null;
 }
@@ -397,17 +398,17 @@ function setupConnectionFallbackMessage(input: {
   isLoading: boolean;
 }): string | null {
   if (input.refreshError) {
-    return "Setup connection details could not be refreshed. You can still finish or cancel this setup.";
+    return translateUiLiteral("Setup connection details could not be refreshed. You can still finish or cancel this setup.");
   }
   if (input.isLoading) return null;
   if (!input.payload) {
-    return "Connection details are not available yet. You can still finish or cancel this setup.";
+    return translateUiLiteral("Connection details are not available yet. You can still finish or cancel this setup.");
   }
   if (input.payload.type !== "ssh") {
-    return "Browser terminal is not available for this provider connection. Use the provider setup instructions, then finish or cancel here.";
+    return translateUiLiteral("Browser terminal is not available for this provider connection. Use the provider setup instructions, then finish or cancel here.");
   }
   if (!readConnectionCommand(input.payload)) {
-    return "Connection details are not available yet. You can still finish or cancel this setup.";
+    return translateUiLiteral("Connection details are not available yet. You can still finish or cancel this setup.");
   }
   return null;
 }
@@ -458,16 +459,16 @@ function parseTerminalFrame(raw: string): Record<string, unknown> | null {
 function customImageTerminalStatusCopy(state: CustomImageTerminalConnectionState) {
   switch (state) {
     case "connecting":
-      return "Connecting";
+      return translateUiLiteral("Connecting");
     case "connected":
-      return "Connected";
+      return translateUiLiteral("Connected");
     case "closed":
-      return "Closed";
+      return translateUiLiteral("Closed");
     case "error":
-      return "Connection failed";
+      return translateUiLiteral("Connection failed");
     case "idle":
     default:
-      return "Ready to connect";
+      return translateUiLiteral("Ready to connect");
   }
 }
 
@@ -484,15 +485,15 @@ function customImageTerminalCloseReasonCopy(reason: unknown) {
 
   switch (reason) {
     case "expired":
-      return "Setup session expired.";
+      return translateUiLiteral("Setup session expired.");
     case "ssh_closed":
-      return "SSH session closed.";
+      return translateUiLiteral("SSH session closed.");
     case "server_shutdown":
-      return "Terminal server shut down.";
+      return translateUiLiteral("Terminal server shut down.");
     case "setup_finished":
-      return "Setup session finished.";
+      return translateUiLiteral("Setup session finished.");
     case "setup_cancelled":
-      return "Setup session cancelled.";
+      return translateUiLiteral("Setup session cancelled.");
     default:
       return null;
   }
@@ -840,21 +841,21 @@ function capabilityState(capability: EnvironmentProviderCapability | null | unde
 function sessionStatusCopy(status: EnvironmentCustomImageSetupSession["status"]) {
   switch (status) {
     case "starting":
-      return "Setup starting";
+      return translateUiLiteral("Setup starting");
     case "waiting_for_user":
-      return "Setup running";
+      return translateUiLiteral("Setup running");
     case "capturing":
-      return "Capturing template";
+      return translateUiLiteral("Capturing template");
     case "promoted":
-      return "Template captured";
+      return translateUiLiteral("Template captured");
     case "cancelled":
-      return "Setup cancelled";
+      return translateUiLiteral("Setup cancelled");
     case "timed_out":
-      return "Setup expired";
+      return translateUiLiteral("Setup expired");
     case "failed":
-      return "Setup failed";
+      return translateUiLiteral("Setup failed");
     default:
-      return "Setup status";
+      return translateUiLiteral("Setup status");
   }
 }
 
@@ -884,9 +885,9 @@ function relinkDriftWarning(conflict: EnvironmentCustomImageRelinkConflict): str
     if (valued) {
       return `The base image changed: ${valued.path} ${formatRelinkDriftValue(valued.from)} -> ${formatRelinkDriftValue(valued.to)}.`;
     }
-    return "The base image changed since this image was captured.";
+    return translateUiLiteral("The base image changed since this image was captured.");
   }
-  return "The server cannot verify the boot source; the snapshot will override the current base image.";
+  return translateUiLiteral("The server cannot verify the boot source; the snapshot will override the current base image.");
 }
 
 function EnvironmentImageTemplatePanel({
@@ -1108,8 +1109,8 @@ function EnvironmentImageTemplatePanel({
   if (state.kind !== "supported") {
     return (
       <div className="mt-3 border-t border-border/60 pt-3 text-xs" data-testid={`custom-image-template-state-${environment.id}`}>
-        <div className="font-medium text-foreground">{state.label}</div>
-        <div className="mt-1 text-muted-foreground">{state.reason}</div>
+        <div className="font-medium text-foreground">{translateUiLiteral(state.label)}</div>
+        <div className="mt-1 text-muted-foreground">{state.reason ? translateUiLiteral(state.reason) : null}</div>
       </div>
     );
   }

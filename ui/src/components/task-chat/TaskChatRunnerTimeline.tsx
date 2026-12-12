@@ -1,3 +1,5 @@
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
+import { workText } from "@/lib/work-display";
 import { useId, type ReactNode } from "react";
 import { Terminal } from "lucide-react";
 import { ActivityDisclosureButton, CompletedActivityLabel, ExpandedActivity } from "./TaskChatRunnerActivityGroup";
@@ -23,14 +25,14 @@ function callName(item: Activity): string | undefined {
 function commandLabel(count: number, name?: string | null) {
   if (count === 1) return humanizeToolName(name);
   const number = ["", "", "two", "three", "four", "five"][count];
-  return number ? `Ran ${number} commands` : "Ran commands";
+  return number ? workText`Ran ${translateUiLiteral(number)} commands` : translateUiLiteral("Ran commands");
 }
 
 export function compactWorkLabel(marks: readonly import("@/api/activity").RunWorkMark[] | undefined, start = -Infinity, end = Infinity) {
   const work = marks?.filter(mark => Date.parse(mark.at) >= start && Date.parse(mark.at) < end);
   if (!work?.length) return undefined;
   const tools = work.filter(mark => mark.kind === "tool");
-  return tools.length ? commandLabel(tools.length, tools[0].name) : work.some(mark => mark.kind === "check") ? "Ran checks" : "Activity";
+  return tools.length ? commandLabel(tools.length, tools[0].name) : work.some(mark => mark.kind === "check") ? translateUiLiteral("Ran checks") : translateUiLiteral("Activity");
 }
 
 /** Live and saved replies share one fold. Plans, files and requests keep their slots. */
@@ -47,8 +49,8 @@ export function TaskChatRunnerTimeline({ turnId, rows, completed, history, rende
   const activities = phases.flatMap(phase => phase.items);
   const names = activities.map(callName).filter((name): name is string => Boolean(name));
   const checks = activities.some(item => item.kind === "protocol" && item.surface === "provider_activity" && item.family === "verification");
-  const localLabel = names.length ? commandLabel(names.length, names[0]) : checks ? "Ran checks"
-    : phases.some(phase => phase.interstitial || phase.items.length) || rows.some(row => row.kind === "subagent_group") ? "Activity" : null;
+  const localLabel = names.length ? commandLabel(names.length, names[0]) : checks ? translateUiLiteral("Ran checks")
+    : phases.some(phase => phase.interstitial || phase.items.length) || rows.some(row => row.kind === "subagent_group") ? translateUiLiteral("Activity") : null;
   const label = history?.label ?? localLabel;
   const fold = completed && Boolean(label);
   const single = names.length === 1 || (!names.length && activities.length === 1);

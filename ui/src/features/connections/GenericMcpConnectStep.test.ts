@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { i18n } from "@/i18n";
 import { newCustomHeaderRow, type CustomHeaderRow } from "@/pages/apps/generic-mcp-connect";
 import { genericMcpAuthSummary } from "./GenericMcpConnectStep";
 
@@ -8,6 +9,24 @@ function header(name: string, value: string): CustomHeaderRow {
 
 describe("genericMcpAuthSummary", () => {
   const base = { headers: [newCustomHeaderRow()], oauthClientId: "" };
+
+  it("counts configured headers in both languages without exposing credential values", async () => {
+    const original = i18n.language;
+    const params = {
+      ...base,
+      authMode: "custom_headers" as const,
+      headers: [header("X-Key", "private-example"), header("X-Workspace", " ")],
+    };
+    try {
+      await i18n.changeLanguage("zh-CN");
+      expect(genericMcpAuthSummary(params)).toBe("使用 1 个自定义请求头登录。");
+      expect(params.headers[0].value).toBe("private-example");
+      await i18n.changeLanguage("en");
+      expect(genericMcpAuthSummary(params)).toBe("Signs in with 1 custom header.");
+    } finally {
+      await i18n.changeLanguage(original);
+    }
+  });
 
   it("states each sign-in choice in plain words", () => {
     expect(genericMcpAuthSummary({ ...base, authMode: "auto" })).toBe("Paperclip asks the server how to sign in.");

@@ -1,3 +1,5 @@
+import { useTranslation } from "@/i18n";
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
 import { useWorkspaceIsolationControls } from "@/hooks/useWorkspaceIsolationControls";
 import { useEffect, useMemo, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate, useParams } from "@/lib/router";
@@ -145,7 +147,7 @@ function formatJson(value: Record<string, unknown> | null | undefined) {
 }
 
 function formatOptionalDateTime(value: Date | string | null | undefined) {
-  return value ? formatDateTime(value) : "Never";
+  return value ? formatDateTime(value) : translateUiLiteral("Never");
 }
 
 function normalizeText(value: string) {
@@ -325,7 +327,7 @@ function validateForm(form: WorkspaceFormState) {
     try {
       new URL(repoUrl);
     } catch {
-      return "Repo URL must be a valid URL.";
+      return translateUiLiteral("Repo URL must be a valid URL.");
     }
   }
 
@@ -364,21 +366,21 @@ function Field({
 function workspaceOperationPhaseLabel(phase: string) {
   switch (phase) {
     case "worktree_prepare":
-      return "Worktree setup";
+      return translateUiLiteral("Worktree setup");
     case "workspace_config_freshness":
-      return "Config freshness";
+      return translateUiLiteral("Config freshness");
     case "workspace_provision":
-      return "Provision";
+      return translateUiLiteral("Provision");
     case "workspace_seed":
-      return "Database seed";
+      return translateUiLiteral("Database seed");
     case "workspace_runtime_provision":
-      return "Runtime provision";
+      return translateUiLiteral("Runtime provision");
     case "workspace_teardown":
-      return "Teardown";
+      return translateUiLiteral("Teardown");
     case "worktree_cleanup":
-      return "Worktree cleanup";
+      return translateUiLiteral("Worktree cleanup");
     case "workspace_finalize":
-      return "Finalize";
+      return translateUiLiteral("Finalize");
     default:
       return phase;
   }
@@ -784,6 +786,7 @@ export function ExecutionWorkspaceDetail() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { setBreadcrumbs } = useBreadcrumbs();
+  const { i18n } = useTranslation();
   const { selectedCompanyId, setSelectedCompanyId } = useCompany();
   const { hideHostPaths } = useManagedSandboxOnly();
   const [form, setForm] = useState<WorkspaceFormState | null>(null);
@@ -913,13 +916,13 @@ export function ExecutionWorkspaceDetail() {
   useEffect(() => {
     if (!workspace) return;
     const crumbs = [
-      { label: "Projects", href: "/projects" },
+      { label: translateUiLiteral("Projects"), href: "/projects" },
       ...(project ? [{ label: project.name, href: `/projects/${projectRef}` }] : []),
-      ...(project ? [{ label: "Workspaces", href: `/projects/${projectRef}/workspaces` }] : []),
+      ...(project ? [{ label: translateUiLiteral("Workspaces"), href: `/projects/${projectRef}/workspaces` }] : []),
       { label: workspace.name },
     ];
     setBreadcrumbs(crumbs);
-  }, [setBreadcrumbs, workspace, project, projectRef]);
+  }, [setBreadcrumbs, workspace, project, projectRef, i18n.resolvedLanguage]);
 
   const updateWorkspace = useMutation({
     mutationFn: (patch: Record<string, unknown>) => executionWorkspacesApi.update(workspace!.id, patch),
@@ -1104,7 +1107,7 @@ export function ExecutionWorkspaceDetail() {
 
         <Tabs value={activeTab ?? "issues"} onValueChange={(value) => handleTabChange(value as ExecutionWorkspaceTab)}>
           <PageTabBar
-            items={workspaceTabItems.map((item) => ({ value: item.value, label: item.label }))}
+            items={workspaceTabItems.map((item) => ({ value: item.value, label: item.value.startsWith("plugin:") ? item.label : translateUiLiteral(item.label) }))}
             align="start"
             value={activeTab ?? "issues"}
             onValueChange={(value) => handleTabChange(value as ExecutionWorkspaceTab)}

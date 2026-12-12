@@ -60,7 +60,7 @@ const inboxFolders: ReadonlyArray<{ value: "needs" | "waiting" | "history"; labe
 
 /** Rule 7: a card that cannot answer inline links to the exact control, named by its verb. */
 function openLabel(item: AttentionItem) {
-  return (item.decisionVerbs ?? []).find((verb) => verb.id === "open_recovery" || verb.id === "inspect")?.label ?? "Open to review";
+  return translateUiLiteral((item.decisionVerbs ?? []).find((verb) => verb.id === "open_recovery" || verb.id === "inspect")?.label ?? "Open to review");
 }
 
 /** Say each thing once (IA4): a quoted excerpt of the title is not a second line. */
@@ -230,13 +230,15 @@ export function CoordinatorNeedsYou() {
   const groups = useMemo(() => {
     const result = new Map<string, AttentionItem[]>();
     for (const item of currentItems.slice(0, renderLimit)) {
-      const label = groupBy === "type" ? needsYouSection(item) : groupBy === "task" ? item.relatedIssue?.identifier ?? item.relatedIssue?.title ?? "Other decisions"
-        : groupBy === "agent" ? item.originAgentName ?? "Other agents" : groupBy === "project" ? item.project?.name ?? "No project" : "";
-      result.set(label, [...(result.get(label) ?? []), item]);
+      const label = groupBy === "type" ? needsYouSection(item) : groupBy === "task" ? item.relatedIssue?.identifier ?? item.relatedIssue?.title ?? translateUiLiteral("Other decisions")
+        : groupBy === "agent" ? item.originAgentName ?? translateUiLiteral("Other agents") : groupBy === "project" ? item.project?.name ?? translateUiLiteral("No project") : "";
+      const entries = result.get(label);
+      if (entries) entries.push(item);
+      else result.set(label, [item]);
     }
     // By type, decisions come before problems (Paper "A · Compact cards").
     return groupBy === "type" ? [...result].sort(([a], [b]) => (a === "decisions" ? 0 : 1) - (b === "decisions" ? 0 : 1)) : [...result];
-  }, [currentItems, groupBy, renderLimit]);
+  }, [currentItems, groupBy, renderLimit, i18n.resolvedLanguage]);
   useEffect(() => {
     if (!deepLinkDecisionId || !selectedCompanyId) return;
     if (!pendingItems.some(item => item.sourceKind === "decision" && item.subject.id === deepLinkDecisionId)) {
@@ -442,9 +444,9 @@ export function CoordinatorNeedsYou() {
       const selected = value === activeFolder?.value;
       const waitingCount = feed.data?.waitingCount;
       return <Button key={value} size="sm" variant={selected ? "secondary" : "ghost"} aria-current={selected ? "page" : undefined}
-        onClick={() => changeFolder(value)}>{label}{value === "waiting" && waitingCount ? ` · ${waitingCount}` : ""}</Button>;
+        onClick={() => changeFolder(value)}>{translateUiLiteral(label)}{value === "waiting" && waitingCount ? ` · ${waitingCount}` : ""}</Button>;
     })}</nav>
-    {activeFolder?.description && <p className="text-sm text-muted-foreground">{activeFolder.description}</p>}
+    {activeFolder?.description && <p className="text-sm text-muted-foreground">{translateUiLiteral(activeFolder.description)}</p>}
   </div>;
   const receipts = feed.data?.receipts ?? [];
   if (historyOpen) return <section className="coordinator-needs-you w-full space-y-6" aria-label="Decision history" data-coordinator-decision-history>
@@ -461,7 +463,7 @@ export function CoordinatorNeedsYou() {
   const summarySections = (Object.keys(counts) as NeedsYouSection[]).filter(section => counts[section] > 0);
 
   const sectionHeading = (section: NeedsYouSection) => <h2 className="text-base font-medium" data-needs-you-section={section}>
-    {NEEDS_YOU_SECTIONS[section].title}
+    {translateUiLiteral(NEEDS_YOU_SECTIONS[section].title)}
   </h2>;
   const mobileActiveTab = isMobile && reviewPanelOpen
     ? reviewTabs.tabs.find(tab => tab.id === reviewTabs.activeTabId) ?? reviewTabs.tabs[0] ?? null
@@ -479,18 +481,18 @@ export function CoordinatorNeedsYou() {
       <ToolbarSearch query={query} onQueryChange={setQuery} label="Search decisions" placeholder="Search…" />
       <div className="design-toolbar-actions">
         <InboxFilter label="Filter decisions by agent" heading="Agents" value={agentFilter} onChange={chooseAgent}
-          defaultLabel={agentFilter ? undefined : "By agents"}
-          options={[{ value: "", label: "All agents" }, ...(agentQuery.data ?? []).map(agent => ({ value: agent.id, label: agent.name }))]} />
+          defaultLabel={agentFilter ? undefined : translateUiLiteral("By agents")}
+          options={[{ value: "", label: translateUiLiteral("All agents") }, ...(agentQuery.data ?? []).map(agent => ({ value: agent.id, label: agent.name }))]} />
         <InboxFilter label="Filter decisions by project" heading="Projects" value={projectFilter} onChange={chooseProject}
-          defaultLabel={projectFilter ? undefined : "By projects"}
-          options={[{ value: "", label: "All projects" }, ...projects.map(([value, label]) => ({ value, label }))]} />
+          defaultLabel={projectFilter ? undefined : translateUiLiteral("By projects")}
+          options={[{ value: "", label: translateUiLiteral("All projects") }, ...projects.map(([value, label]) => ({ value, label }))]} />
         {!waitingOpen && assignee && <InboxFilter label="Filter decisions by assignee" heading="Assigned to" value={assignee} onChange={chooseAssignee}
           disabled={awaitingEveryone}
           options={assignee.startsWith("user:") && !assigneeOptions.some(option => option.value === assignee)
             ? [...assigneeOptions, { value: assignee, label: translateUiLiteral("Someone else") }] : assigneeOptions} />}
         <InboxFilter<NeedsYouGroup> label="Group decisions" heading="Group by" value={groupBy} onChange={next => keepToolbar({ groupBy: next })}
-          options={[{ value: "type", label: "By type" }, { value: "task", label: "By task" }, { value: "agent", label: "By agent" },
-            { value: "project", label: "By project" }, { value: "none", label: "No grouping" }]} />
+          options={[{ value: "type", label: translateUiLiteral("By type") }, { value: "task", label: translateUiLiteral("By task") }, { value: "agent", label: translateUiLiteral("By agent") },
+            { value: "project", label: translateUiLiteral("By project") }, { value: "none", label: translateUiLiteral("No grouping") }]} />
         <DropdownMenu>
           <DropdownMenuTrigger asChild><Button variant="ghost" size="sm" data-attention-view-menu>View<ChevronDown className="size-4" /></Button></DropdownMenuTrigger>
           <DropdownMenuContent align="end" collisionPadding={8} className="w-(--sz-260px)">
@@ -512,9 +514,9 @@ export function CoordinatorNeedsYou() {
     {!feedWaiting && feedView.kind !== "error" && currentItems.length === 0 && (
       staleItems.length || snoozedItems.length
         ? <p className="py-8 text-center text-sm text-muted-foreground">{staleItems.length ? "No current cards. Stale cards are below." : "No archived cards. Snoozed cards are below."}</p>
-        : <EmptyState placement="upper" message={pendingItems.length ? "No open decisions match these filters." : waitingOpen ? "Nothing is waiting." : view === "mine" && feed.data?.waitingCount ? `You’re caught up. ${feed.data.waitingCount} ${feed.data.waitingCount === 1 ? "item is" : "items are"} waiting.` : translateUiLiteral(EMPTY_VIEW_TEXT[view])} />
+        : <EmptyState placement="upper" message={pendingItems.length ? "No open decisions match these filters." : waitingOpen ? "Nothing is waiting." : view === "mine" && feed.data?.waitingCount ? translateUiLiteral(feed.data.waitingCount === 1 ? "You’re caught up. {{value1}} item is waiting." : "You’re caught up. {{value1}} items are waiting.", [String(feed.data.waitingCount)]) : translateUiLiteral(EMPTY_VIEW_TEXT[view])} />
     )}
-    {groups.map(([label, items], index) => <div key={label} className="space-y-3" role={groupBy === "type" ? "group" : undefined} aria-label={groupBy === "type" ? NEEDS_YOU_SECTIONS[label as NeedsYouSection].title : undefined}>
+    {groups.map(([label, items], index) => <div key={label} className="space-y-3" role={groupBy === "type" ? "group" : undefined} aria-label={groupBy === "type" ? translateUiLiteral(NEEDS_YOU_SECTIONS[label as NeedsYouSection].title) : undefined}>
       {groupBy === "type" ? index > 0 ? sectionHeading(label as NeedsYouSection) : null : label ? <h2 className="text-sm font-medium text-muted-foreground">{label}</h2> : null}
       <InboxLimitCards items={items} renderCard={renderCard} />
     </div>)}

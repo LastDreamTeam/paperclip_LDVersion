@@ -1,3 +1,5 @@
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
+import { workText } from "@/lib/work-display";
 import { useId, useState, type ReactNode } from "react";
 import { completedActivitySummary } from "./completed-activity-summary";
 import {
@@ -46,11 +48,11 @@ const DISCLOSURE_CARET_CLASS =
 
 /** "120ms", "1.2s", "14s", "2m 03s". */
 export function formatToolDuration(ms: number): string {
-  if (ms < 1_000) return `${Math.max(0, Math.round(ms))}ms`;
-  if (ms < 10_000) return `${(ms / 1_000).toFixed(1)}s`;
+  if (ms < 1_000) return workText`${Math.max(0, Math.round(ms))}ms`;
+  if (ms < 10_000) return workText`${(ms / 1_000).toFixed(1)}s`;
   const seconds = Math.round(ms / 1_000);
-  if (seconds < 60) return `${seconds}s`;
-  return `${Math.floor(seconds / 60)}m ${String(seconds % 60).padStart(2, "0")}s`;
+  if (seconds < 60) return workText`${seconds}s`;
+  return workText`${Math.floor(seconds / 60)}m ${String(seconds % 60).padStart(2, "0")}s`;
 }
 
 function toolPresentation(item: ToolActivity) {
@@ -107,6 +109,14 @@ function providerTrailing(item: Extract<Activity, { kind: "protocol" }>): Pick<A
   return {};
 }
 
+function displayToolAction(label: string) {
+  const [action, outcome] = label.split(" · ");
+  if (outcome && ["failed", "interrupted", "retried"].includes(outcome)) {
+    return `${translateUiLiteral(action!)} · ${translateUiLiteral(outcome)}`;
+  }
+  return translateUiLiteral(label);
+}
+
 function presentation(item: Activity, active: boolean, taskLabel?: string): ActivityRowPresentation | null {
   if (item.kind === "tool") {
     const tool = toolPresentation(item);
@@ -137,7 +147,7 @@ function presentation(item: Activity, active: boolean, taskLabel?: string): Acti
     if (item.blockedReason) {
       return {
         icon: ShieldX,
-        label: "Blocked",
+        label: translateUiLiteral("Blocked"),
         target: subject ? (terminal ? `$ ${subject}` : subject) : undefined,
         mono: true,
         running: false,
@@ -146,7 +156,7 @@ function presentation(item: Activity, active: boolean, taskLabel?: string): Acti
     }
     return {
       icon: tool.icon,
-      label: verb,
+      label: displayToolAction(verb),
       target: subject ? (terminal ? `$ ${subject}` : subject) : undefined,
       mono: true,
       running,
@@ -159,7 +169,7 @@ function presentation(item: Activity, active: boolean, taskLabel?: string): Acti
     const running = active && Boolean(item.streaming);
     return {
       icon: Brain,
-      label: running ? "Thinking" : "Thought",
+      label: translateUiLiteral(running ? "Thinking" : "Thought"),
       target:
         latestReasoningHeadline(item.lines.join("\n")) ??
         item.lines
@@ -175,7 +185,7 @@ function presentation(item: Activity, active: boolean, taskLabel?: string): Acti
     if (!protocol) return null;
     return {
       icon: protocol.icon,
-      label: protocolActivityLabel(item, protocol),
+      label: displayToolAction(protocolActivityLabel(item, protocol)),
       target: protocol.detail,
       mono: true,
       running: active && protocolActivityIsRunning(item),
@@ -206,7 +216,7 @@ function presentation(item: Activity, active: boolean, taskLabel?: string): Acti
     .join(" · ");
   return {
     icon: Gauge,
-    label: item.label ?? "Token usage",
+    label: item.label ?? translateUiLiteral("Token usage"),
     target: usage || item.detail,
     mono: false,
     running: false,
@@ -668,7 +678,7 @@ export function TaskChatRunnerActivityGroup({
   const latest = activities.at(-1);
   const summary = completedActivitySummary(activities);
   const SummaryIcon = summary.icon;
-  const countLabel = `${activities.length} ${activities.length === 1 ? "activity" : "activities"}`;
+  const countLabel = activities.length === 1 ? workText`${activities.length} activity` : workText`${activities.length} activities`;
   const editTotals = activities.reduce(
     (sum, activity) =>
       activity.kind === "tool" && activity.diff

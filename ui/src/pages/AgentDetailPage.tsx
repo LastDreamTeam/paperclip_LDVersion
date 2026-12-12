@@ -1,3 +1,5 @@
+import { useTranslation } from "@/i18n";
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
 import { useEffect, useMemo } from "react";
 import { useBreadcrumbs } from "@/context/BreadcrumbContext";
 import { useQuery } from "@tanstack/react-query";
@@ -27,13 +29,14 @@ function AgentPluginDetail() {
   const requestedSlots = useMemo(() => declaredSlots.filter(item => `plugin:${item.pluginKey}:${item.id}` === tab), [declaredSlots, tab]);
   const { slots: [slot], isLoading: environmentLoading } = useAgentEnvironmentSlots(requestedSlots, agent?.id, agent?.companyId);
   const { setBreadcrumbs } = useBreadcrumbs();
+  const { i18n } = useTranslation();
   useEffect(() => {
     setBreadcrumbs([
-      { label: "Agents", href: "/agents" },
+      { label: translateUiLiteral("Agents"), href: "/agents" },
       { label: agent?.name ?? agentId, href: `/agents/${encodeURIComponent(agentId)}/overview` },
-      { label: slot?.displayName ?? "Plugin view" },
+      { label: slot?.displayName ?? translateUiLiteral("Plugin view") },
     ]);
-  }, [setBreadcrumbs, agent?.name, agentId, slot?.displayName]);
+  }, [setBreadcrumbs, agent?.name, agentId, slot?.displayName, i18n.resolvedLanguage]);
   if (error) return <p role="alert">Agent unavailable</p>;
   if (!agent || isLoading || slotsLoading || environmentLoading) return <p role="status">Loading agent view…</p>;
   return <div className="mx-auto max-w-5xl space-y-4">

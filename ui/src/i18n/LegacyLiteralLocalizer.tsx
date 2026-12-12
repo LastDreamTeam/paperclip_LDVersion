@@ -8,6 +8,10 @@ import agentDisplay from "./agent-display.zh-CN.json";
 import boardDisplay from "./board-display.zh-CN.json";
 import displayCopy from "./display-copy.zh-CN.json";
 import connectorDescriptions from "./connector-descriptions.zh-CN.json";
+import globalDisplay from "./global-display.zh-CN.json";
+import inboxDisplay from "./inbox-display.zh-CN.json";
+import settingsDisplay from "./settings-display.zh-CN.json";
+import workDisplay from "./work-display.zh-CN.json";
 import en from "./locales/en.json";
 import zhCN from "./locales/zh-CN.json";
 
@@ -43,6 +47,10 @@ const translations = {
   ...connectorDescriptions,
   ...boardDisplay,
   ...agentDisplay,
+  ...globalDisplay,
+  ...inboxDisplay,
+  ...settingsDisplay,
+  ...workDisplay,
 };
 
 // Match source templates before interpolating any user content.

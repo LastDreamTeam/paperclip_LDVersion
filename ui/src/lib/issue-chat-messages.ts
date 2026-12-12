@@ -1,3 +1,5 @@
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
+import { workText, durationWords, workState } from "@/lib/work-display";
 import type { ExecutionProjection } from "@paperclipai/shared";
 import type {
   ReasoningMessagePart,
@@ -558,7 +560,7 @@ function authorNameForComment(
 }
 
 function formatStatusLabel(status: string) {
-  return status.replace(/_/g, " ");
+  return workState(status);
 }
 
 function createCommentMessage(args: {
@@ -788,19 +790,7 @@ function computeSegmentTimings(entries: readonly IssueChatTranscriptEntry[]): Se
 export function formatDurationWords(ms: number | null) {
   if (ms === null || !Number.isFinite(ms) || ms <= 0) return null;
   const totalSeconds = Math.max(1, Math.round(ms / 1000));
-  if (totalSeconds < 60) {
-    return `${totalSeconds} second${totalSeconds === 1 ? "" : "s"}`;
-  }
-  const totalMinutes = Math.round(totalSeconds / 60);
-  if (totalMinutes < 60) {
-    return `${totalMinutes} minute${totalMinutes === 1 ? "" : "s"}`;
-  }
-  const hours = Math.floor(totalMinutes / 60);
-  const minutes = totalMinutes % 60;
-  if (minutes === 0) {
-    return `${hours} hour${hours === 1 ? "" : "s"}`;
-  }
-  return `${hours} hour${hours === 1 ? "" : "s"} ${minutes} minute${minutes === 1 ? "" : "s"}`;
+  return durationWords(totalSeconds);
 }
 
 function runDurationLabel(run: {
@@ -818,24 +808,24 @@ function runDurationLabel(run: {
   const stopReason = typeof run.resultJson?.stopReason === "string" ? run.resultJson.stopReason : null;
   switch (run.status) {
     case "succeeded":
-      return durationText ? `Worked for ${durationText}` : "Finished work";
+      return durationText ? workText`Worked for ${durationText}` : translateUiLiteral("Finished work");
     case "failed":
     case "error":
-      return durationText ? `Failed after ${durationText}` : "Run failed";
+      return durationText ? workText`Failed after ${durationText}` : translateUiLiteral("Run failed");
     case "timed_out":
-      return durationText ? `Timed out after ${durationText}` : "Run timed out";
+      return durationText ? workText`Timed out after ${durationText}` : translateUiLiteral("Run timed out");
     case "cancelled":
       if (isOperatorInterruptedRun(run.resultJson, run.errorCode)) {
-        return durationText ? `Interrupted by a user after ${durationText}` : "Interrupted by a user";
+        return durationText ? workText`Interrupted by a user after ${durationText}` : translateUiLiteral("Interrupted by a user");
       }
       if (stopReason === "paused") {
-        return durationText ? `Paused by a user after ${durationText}` : "Paused by a user";
+        return durationText ? workText`Paused by a user after ${durationText}` : translateUiLiteral("Paused by a user");
       }
-      return durationText ? `Cancelled after ${durationText}` : "Run cancelled";
+      return durationText ? workText`Cancelled after ${durationText}` : translateUiLiteral("Run cancelled");
     case "queued":
-      return "Queued";
+      return translateUiLiteral("Queued");
     case "running":
-      return "Working...";
+      return translateUiLiteral("Working...");
     default:
       return formatStatusLabel(run.status);
   }
@@ -847,7 +837,7 @@ function createHistoricalRunMessage(run: IssueChatLinkedRun, agentMap?: Map<stri
     id: `run:${run.runId}`,
     role: "system",
     createdAt: toDate(runTimestamp(run)),
-    content: [{ type: "text", text: `${agentName} run ${run.runId.slice(0, 8)} ${formatStatusLabel(run.status)}` }],
+    content: [{ type: "text", text: workText`${agentName} run ${run.runId.slice(0, 8)} ${formatStatusLabel(run.status)}` }],
     metadata: {
       custom: {
         kind: "run",

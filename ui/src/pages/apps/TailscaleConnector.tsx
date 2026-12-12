@@ -1,3 +1,5 @@
+import { useTranslation } from "@/i18n";
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
 import { useEffect, useRef } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { tailscaleApi, type TailscaleConnection } from "@/api/tailscale";
@@ -37,6 +39,7 @@ export function TailscaleConnectorCard({ onNavigate }: { onNavigate: (href: stri
 export function TailscaleConnector() {
   const { selectedCompanyId } = useCompany();
   const { setBreadcrumbs } = useBreadcrumbs();
+  const { i18n } = useTranslation();
   const client = useQueryClient();
   const [searchParams] = useSearchParams();
   const connections = useTailscaleConnections(selectedCompanyId);
@@ -61,9 +64,9 @@ export function TailscaleConnector() {
     onSuccess: () => { authorization.cancel(); return client.invalidateQueries({ queryKey: tailscaleConnectionsKey(selectedCompanyId) }); } });
   useEffect(() => authorization.cancel, [selectedCompanyId, authorization.cancel]);
   useEffect(() => {
-    setBreadcrumbs([{ label: "Plugins", href: "/apps" }, { label: "Tailscale" }]);
+    setBreadcrumbs([{ label: translateUiLiteral("Plugins"), href: "/apps" }, { label: "Tailscale" }]);
     return () => setBreadcrumbs([]);
-  }, [setBreadcrumbs]);
+  }, [setBreadcrumbs, i18n.resolvedLanguage]);
   if (!selectedCompanyId) return <p className="text-sm text-muted-foreground">Select an organization to connect Tailscale.</p>;
   if (connections.access.isPending) return <p className="text-sm text-muted-foreground">Checking Tailscale management access…</p>;
   if (connections.access.error) return <p role="alert" className="text-sm text-destructive">{describeError(connections.access.error, { action: "check Tailscale management access" }).body}</p>;

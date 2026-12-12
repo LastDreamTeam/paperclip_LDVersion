@@ -1,3 +1,4 @@
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
 import { useMemo, useState } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { ChevronDown, ChevronRight } from "lucide-react";
@@ -100,7 +101,7 @@ function ActivityRow({ event }: { event: ToolGatewayActivityEvent }) {
           </span>
         </span>
         <span className="flex shrink-0 items-center gap-2 whitespace-nowrap">
-          <StatusBadge status={outcome.status} label={outcome.label} />
+          <StatusBadge status={outcome.status} label={translateUiLiteral(outcome.label)} />
           <span className="text-xs text-muted-foreground">
             · <RelativeTime value={event.createdAt} />
           </span>
@@ -111,7 +112,7 @@ function ActivityRow({ event }: { event: ToolGatewayActivityEvent }) {
         <div className="border-t border-border bg-muted/30 px-4 py-3 pl-10 text-xs">
           <dl>
             {rawTool ? <Fact label="Tool" value={rawTool} mono /> : null}
-            {event.invocation?.status ? <Fact label="Call status" value={event.invocation.status} /> : null}
+            {event.invocation?.status ? <Fact label="Call status" value={translateUiLiteral(event.invocation.status)} /> : null}
             {event.invocation?.policyDecision ? <Fact label="Decision" value={event.invocation.policyDecision} /> : null}
             {reason ? <Fact label="Reason" value={reason} mono /> : null}
             {duration ? <Fact label="Duration" value={duration} /> : null}

@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { i18n } from "@/i18n";
 import {
+  audienceSummary,
+  grantAccountLabel,
   connectionNameForCredentialPolicy,
   connectionNameForGrantKind,
   connectionTypeLabel,
@@ -7,6 +10,22 @@ import {
 } from "./connection-identity";
 
 describe("connectionTypeLabel", () => {
+  it("keeps saved organization names and user-provided account labels independent of locale", async () => {
+    const original = i18n.language;
+    try {
+      await i18n.changeLanguage("zh-CN");
+      expect(grantAccountLabel(null)).toBe("共享凭据");
+      expect(grantAccountLabel({ kind: "user", providerTenant: null }, { subjectLabel: "Settings" })).toBe("Settings");
+      expect(connectionNameForCredentialPolicy("Settings", "shared")).toBe("Settings for the organization");
+      expect(audienceSummary({ members: [] })).toBe("所有组织成员");
+      await i18n.changeLanguage("en");
+      expect(grantAccountLabel(null)).toBe("Shared credential");
+      expect(connectionNameForCredentialPolicy("Settings", "shared")).toBe("Settings for the organization");
+    } finally {
+      await i18n.changeLanguage(original);
+    }
+  });
+
   it("names each credential policy", () => {
     expect(connectionTypeLabel("per_user")).toBe("Personal");
     expect(connectionTypeLabel("per_agent")).toBe("Dedicated agent");

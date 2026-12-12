@@ -1,3 +1,4 @@
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
 import {
   checkMcpRemoteHeaderName,
   checkMcpRemoteHeaderValue,
@@ -185,8 +186,8 @@ function dynamicClientRegistrationGuidance(
   const upstreamStatus = details?.upstreamStatus ?? null;
   if (providerError === "invalid_redirect_uri") {
     return {
-      title: "This server didn't allow Paperclip's callback URL",
-      body: "The server rejected Paperclip's callback URL during automatic sign-in setup. Some servers only allow approved clients or require registering an app first. Ask the provider to allowlist the callback URL below, or enter your own client ID under Browser sign-in.",
+      title: translateUiLiteral("This server didn't allow Paperclip's callback URL"),
+      body: translateUiLiteral("The server rejected Paperclip's callback URL during automatic sign-in setup. Some servers only allow approved clients or require registering an app first. Ask the provider to allowlist the callback URL below, or enter your own client ID under Browser sign-in."),
       focus: "oauth_client",
     };
   }
@@ -196,8 +197,8 @@ function dynamicClientRegistrationGuidance(
     || providerError === "unapproved_software_statement"
   ) {
     return {
-      title: "This server rejected automatic sign-in setup",
-      body: "The server rejected Paperclip's automatic sign-in registration details. Register Paperclip in the provider's settings using the callback URL below, then enter your client ID under Browser sign-in.",
+      title: translateUiLiteral("This server rejected automatic sign-in setup"),
+      body: translateUiLiteral("The server rejected Paperclip's automatic sign-in registration details. Register Paperclip in the provider's settings using the callback URL below, then enter your client ID under Browser sign-in."),
       focus: "oauth_client",
     };
   }
@@ -207,8 +208,8 @@ function dynamicClientRegistrationGuidance(
     || providerError === "invalid_client"
   ) {
     return {
-      title: "This server refused automatic sign-in setup",
-      body: "The server did not allow Paperclip to register itself automatically. Register Paperclip in the provider's settings using the callback URL below, or enter your own client ID under Browser sign-in.",
+      title: translateUiLiteral("This server refused automatic sign-in setup"),
+      body: translateUiLiteral("The server did not allow Paperclip to register itself automatically. Register Paperclip in the provider's settings using the callback URL below, or enter your own client ID under Browser sign-in."),
       focus: "oauth_client",
     };
   }
@@ -219,20 +220,20 @@ function dynamicClientRegistrationGuidance(
   ) {
     if (upstreamStatus === 429) {
       return {
-        title: "The server is rate-limiting sign-in setup",
-        body: "The server asked Paperclip to slow down while setting up sign-in. Wait a moment and try again.",
+        title: translateUiLiteral("The server is rate-limiting sign-in setup"),
+        body: translateUiLiteral("The server asked Paperclip to slow down while setting up sign-in. Wait a moment and try again."),
         focus: "none",
       };
     }
     return {
-      title: "The server's sign-in service had an error",
-      body: "The server's sign-in endpoint reported a temporary error while setting up sign-in. Try again shortly, or contact the provider if it keeps happening.",
+      title: translateUiLiteral("The server's sign-in service had an error"),
+      body: translateUiLiteral("The server's sign-in endpoint reported a temporary error while setting up sign-in. Try again shortly, or contact the provider if it keeps happening."),
       focus: "none",
     };
   }
   return {
-    title: "This server rejected automatic sign-in setup",
-    body: "The server wouldn't let Paperclip register itself automatically. Ask the provider to allowlist the callback URL below, or enter your own client ID under Browser sign-in.",
+    title: translateUiLiteral("This server rejected automatic sign-in setup"),
+    body: translateUiLiteral("The server wouldn't let Paperclip register itself automatically. Ask the provider to allowlist the callback URL below, or enter your own client ID under Browser sign-in."),
     focus: "oauth_client",
   };
 }
@@ -249,58 +250,58 @@ export function genericConnectGuidance(
   message: string | null | undefined,
   details?: GenericConnectFailureDetails,
 ): GenericConnectGuidance {
-  const fallback = message?.trim() || "Paperclip couldn't connect to that address. Check it and try again.";
+  const fallback = message?.trim() || translateUiLiteral("Paperclip couldn't connect to that address. Check it and try again.");
   switch (code) {
     case "mcp_remote_url_missing":
     case "mcp_remote_url_invalid":
       return {
-        title: "That doesn't look like a server address",
-        body: "Paste the full address, starting with https:// — for example https://mcp.example.com/mcp.",
+        title: translateUiLiteral("That doesn't look like a server address"),
+        body: translateUiLiteral("Paste the full address, starting with https:// — for example https://mcp.example.com/mcp."),
         focus: "url",
       };
     case "remote_http_private_endpoint":
       return {
-        title: "That address is inside a private network",
-        body: "This Paperclip is reachable from the internet, so it won't call addresses on your local network. Use the server's public address instead.",
+        title: translateUiLiteral("That address is inside a private network"),
+        body: translateUiLiteral("This Paperclip is reachable from the internet, so it won't call addresses on your local network. Use the server's public address instead."),
         focus: "url",
       };
     case "remote_http_dns_failed":
       return {
-        title: "We couldn't find that host",
-        body: "The address didn't resolve. Check the spelling, or confirm the server is published on the internet.",
+        title: translateUiLiteral("We couldn't find that host"),
+        body: translateUiLiteral("The address didn't resolve. Check the spelling, or confirm the server is published on the internet."),
         focus: "url",
       };
     case "remote_http_connect_failed":
     case "remote_http_response_timeout":
       return {
-        title: "We couldn't reach that server",
+        title: translateUiLiteral("We couldn't reach that server"),
         body: fallback,
         focus: "url",
       };
     case "mcp_header_rejected":
       return {
-        title: "Paperclip can't send that header",
+        title: translateUiLiteral("Paperclip can't send that header"),
         body: fallback,
         focus: "credentials",
       };
     case "tool_access_name_conflict":
       return {
-        title: "Paperclip couldn’t name this connection",
-        body: "Try connecting again.",
+        title: translateUiLiteral("Paperclip couldn’t name this connection"),
+        body: translateUiLiteral("Try connecting again."),
         focus: "none",
       };
     case "oauth_challenge":
       return {
-        title: "This server wants a credential",
-        body: "It asked us to authenticate but didn't offer a sign-in Paperclip can complete on its own. Add the key or headers its docs list below.",
+        title: translateUiLiteral("This server wants a credential"),
+        body: translateUiLiteral("It asked us to authenticate but didn't offer a sign-in Paperclip can complete on its own. Add the key or headers its docs list below."),
         focus: "credentials",
       };
     case "oauth_dynamic_client_registration_failed":
       return dynamicClientRegistrationGuidance(details);
     case "oauth_dcr_response_invalid":
       return {
-        title: "The server returned invalid sign-in setup data",
-        body: "The server answered Paperclip's automatic sign-in setup with an unusable response. Register Paperclip in the provider's settings using the callback URL below, then enter your client ID under Browser sign-in.",
+        title: translateUiLiteral("The server returned invalid sign-in setup data"),
+        body: translateUiLiteral("The server answered Paperclip's automatic sign-in setup with an unusable response. Register Paperclip in the provider's settings using the callback URL below, then enter your client ID under Browser sign-in."),
         focus: "oauth_client",
       };
     case "oauth_dcr_not_supported":
@@ -310,34 +311,34 @@ export function genericConnectGuidance(
     case "oauth_manual_client_required":
     case "oauth_manual_client_rebinding_required":
       return {
-        title: "This server needs sign-in details you create yourself",
-        body: "Register Paperclip in the provider's settings using the callback URL below, then add the client ID and secret it gives you under Browser sign-in.",
+        title: translateUiLiteral("This server needs sign-in details you create yourself"),
+        body: translateUiLiteral("Register Paperclip in the provider's settings using the callback URL below, then add the client ID and secret it gives you under Browser sign-in."),
         focus: "oauth_client",
       };
     case "oauth_pkce_s256_required":
       return {
-        title: "This server's sign-in isn't compatible with Paperclip",
-        body: "The server doesn't advertise the security option Paperclip requires for browser sign-in. Check whether it supports a key or custom headers instead.",
+        title: translateUiLiteral("This server's sign-in isn't compatible with Paperclip"),
+        body: translateUiLiteral("The server doesn't advertise the security option Paperclip requires for browser sign-in. Check whether it supports a key or custom headers instead."),
         focus: "credentials",
       };
     case "oauth_metadata_failed":
       return {
-        title: "We couldn't read this server's sign-in settings",
-        body: "The server asked for browser sign-in, but its sign-in configuration endpoint failed or returned invalid data. Confirm the server address, or check with the provider.",
+        title: translateUiLiteral("We couldn't read this server's sign-in settings"),
+        body: translateUiLiteral("The server asked for browser sign-in, but its sign-in configuration endpoint failed or returned invalid data. Confirm the server address, or check with the provider."),
         focus: "url",
       };
     case "oauth_redirect_rejected":
     case "oauth_redirect_limit":
       return {
-        title: "The server's sign-in redirect couldn't be followed",
+        title: translateUiLiteral("The server's sign-in redirect couldn't be followed"),
         body: fallback,
         focus: "url",
       };
     case "oauth_token_exchange_failed":
     case "oauth_access_token_missing":
       return {
-        title: "The server didn't finish granting access",
-        body: "Sign-in reached the server, but it didn't return an access token Paperclip could use. Try again, or check that your account allows this app.",
+        title: translateUiLiteral("The server didn't finish granting access"),
+        body: translateUiLiteral("Sign-in reached the server, but it didn't return an access token Paperclip could use. Try again, or check that your account allows this app."),
         focus: "none",
       };
     case "mcp_remote_http_error":
@@ -345,26 +346,26 @@ export function genericConnectGuidance(
     case "mcp_catalog_invalid":
     case "mcp_catalog_pagination":
       return {
-        title: "The remote server returned an error",
+        title: translateUiLiteral("The remote server returned an error"),
         body: fallback,
         focus: "url",
       };
     case "oauth_redirect_origin_unsupported":
     case "oauth_redirect_uri_invalid":
       return {
-        title: "This Paperclip needs a public HTTPS address first",
-        body: "Sign-in sends the operator back to Paperclip, so this instance has to be reachable over HTTPS. Ask your Paperclip admin to configure it.",
+        title: translateUiLiteral("This Paperclip needs a public HTTPS address first"),
+        body: translateUiLiteral("Sign-in sends the operator back to Paperclip, so this instance has to be reachable over HTTPS. Ask your Paperclip admin to configure it."),
         focus: "deployment",
       };
     case "runtime_error":
       return {
-        title: "We couldn't reach that server",
-        body: "Nothing answered at that address. Confirm the server is running and the address is right, then try again.",
+        title: translateUiLiteral("We couldn't reach that server"),
+        body: translateUiLiteral("Nothing answered at that address. Confirm the server is running and the address is right, then try again."),
         focus: "url",
       };
     default:
       return {
-        title: "Paperclip couldn't connect",
+        title: translateUiLiteral("Paperclip couldn't connect"),
         body: fallback,
         focus: "none",
       };

@@ -1,3 +1,4 @@
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
 import { useState, type KeyboardEvent, type ReactNode } from "react";
 import { Check, Copy, Loader2, Plus, X } from "lucide-react";
 import type { AppDefinition, ConnectToolAppResult, GenericMcpProbeResult } from "@paperclipai/shared";
@@ -63,42 +64,42 @@ export function genericMcpAuthSummary(input: {
 }): string {
   switch (input.authMode) {
     case "none":
-      return "No sign-in. The server is open to anyone with the address.";
+      return translateUiLiteral("No sign-in. The server is open to anyone with the address.");
     case "bearer":
-      return "Signs in with a key or token.";
+      return translateUiLiteral("Signs in with a key or token.");
     case "custom_headers": {
       const count = input.headers.filter((row) => row.name.trim() && row.value.trim()).length;
       return count === 0
-        ? "Signs in with custom headers."
-        : `Signs in with ${count} custom ${count === 1 ? "header" : "headers"}.`;
+        ? translateUiLiteral("Signs in with custom headers.")
+        : translateUiLiteral(count === 1 ? "Signs in with {{value1}} custom header." : "Signs in with {{value1}} custom headers.", [String(count)]);
     }
     case "oauth":
       return input.oauthClientId.trim()
-        ? "You’ll sign in at the provider, using your own client ID."
-        : "You’ll sign in at the provider.";
+        ? translateUiLiteral("You’ll sign in at the provider, using your own client ID.")
+        : translateUiLiteral("You’ll sign in at the provider.");
     default: {
       const probe = input.probeResult;
       if (probe) {
         if (probe.detectedAuth === "oauth_auto") {
           return probe.authorizationHost
-            ? `Browser sign-in detected at ${probe.authorizationHost}.`
-            : "Browser sign-in detected.";
+            ? translateUiLiteral("Browser sign-in detected at {{value1}}.", [String(probe.authorizationHost)])
+            : translateUiLiteral("Browser sign-in detected.");
         }
         if (probe.detectedAuth === "oauth_manual") {
           return probe.authorizationHost
-            ? `Browser sign-in at ${probe.authorizationHost} needs a client ID.`
-            : "Browser sign-in needs a client ID.";
+            ? translateUiLiteral("Browser sign-in at {{value1}} needs a client ID.", [String(probe.authorizationHost)])
+            : translateUiLiteral("Browser sign-in needs a client ID.");
         }
         if (probe.detectedAuth === "bearer") {
-          return "Detected key or token authentication.";
+          return translateUiLiteral("Detected key or token authentication.");
         }
         if (probe.detectedAuth === "none") {
           return probe.toolCount != null
-            ? `No sign-in needed · ${probe.toolCount} ${probe.toolCount === 1 ? "tool" : "tools"} found.`
-            : "No sign-in needed. Ready to connect.";
+            ? translateUiLiteral(probe.toolCount === 1 ? "No sign-in needed · {{value1}} tool found." : "No sign-in needed · {{value1}} tools found.", [String(probe.toolCount)])
+            : translateUiLiteral("No sign-in needed. Ready to connect.");
         }
       }
-      return "Paperclip asks the server how to sign in.";
+      return translateUiLiteral("Paperclip asks the server how to sign in.");
     }
   }
 }

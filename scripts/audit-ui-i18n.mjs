@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import process from "node:process";
 import { pathToFileURL } from "node:url";
-import { staticDisplayFields, isComponentDisplayDefault, isDisplayAttribute } from "../ui/vite-ui-copy.ts";
+import { displayReturn, staticDisplayFields, isComponentDisplayDefault, isDisplayAttribute } from "../ui/vite-ui-copy.ts";
 
 const repoRoot = path.resolve(import.meta.dirname, "..");
 const uiRoot = path.join(repoRoot, "ui", "src");
@@ -145,6 +145,8 @@ function scanFile(filePath) {
 
   const ancestors = [];
   function visit(node, parent) {
+    const displayed = displayReturn(node, ancestors);
+    if (displayed) collectExpression(displayed, "display-return");
     if (node.type === "AssignmentPattern" && isComponentDisplayDefault(node, ancestors)) {
       collectExpression(node.right, "component-default");
     }
@@ -273,6 +275,10 @@ if (checkMode) {
     ...JSON.parse(fs.readFileSync(path.join(uiRoot, "i18n", "connector-descriptions.zh-CN.json"), "utf8")),
     ...JSON.parse(fs.readFileSync(path.join(uiRoot, "i18n", "board-display.zh-CN.json"), "utf8")),
     ...JSON.parse(fs.readFileSync(path.join(uiRoot, "i18n", "agent-display.zh-CN.json"), "utf8")),
+    ...JSON.parse(fs.readFileSync(path.join(uiRoot, "i18n", "global-display.zh-CN.json"), "utf8")),
+    ...JSON.parse(fs.readFileSync(path.join(uiRoot, "i18n", "inbox-display.zh-CN.json"), "utf8")),
+    ...JSON.parse(fs.readFileSync(path.join(uiRoot, "i18n", "settings-display.zh-CN.json"), "utf8")),
+    ...JSON.parse(fs.readFileSync(path.join(uiRoot, "i18n", "work-display.zh-CN.json"), "utf8")),
   };
   const uncovered = rendered.filter(({ text }) => !keyedEnglish.has(text) && typeof legacyChinese[text] !== "string");
   const placeholderMismatches = Object.entries(legacyChinese).filter(([english, chinese]) => {

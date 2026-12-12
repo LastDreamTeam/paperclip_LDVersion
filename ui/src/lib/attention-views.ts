@@ -1,8 +1,10 @@
+import { i18n } from "@/i18n";
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
+import { receiptDisplay } from "./attention-display";
 import {
   ATTENTION_CLAIMABLE_SOURCE_KINDS,
   ATTENTION_PERSONAL_VIEWS,
   attentionAudienceReasonText,
-  attentionReceiptText,
   type AttentionItem,
   type AttentionPersonalView,
   type AttentionReceipt,
@@ -60,7 +62,7 @@ export function attentionEveryoneViewAllowed(
 
 /** "N cards need an owner" (recommendation e). Never part of the badge. */
 export function unassignedBannerText(count: number) {
-  return count === 1 ? "1 card needs an owner" : `${count} cards need an owner`;
+  return translateUiLiteral(count === 1 ? "{{value1}} card needs an owner" : "{{value1}} cards need an owner", [String(count)]);
 }
 
 /**
@@ -121,15 +123,15 @@ export function describeAttentionAudience(
     if (audience.userId !== currentUserId) return { kind: "other", userId: audience.userId };
     // "Transferred by @x" replaces "Sent to you" (PAP-749 plan §6, Rule 12).
     if (audience.transferredByUserId) {
-      return { kind: "mine", text: "Transferred by", transferredByUserId: audience.transferredByUserId };
+      return { kind: "mine", text: translateUiLiteral("Transferred by"), transferredByUserId: audience.transferredByUserId };
     }
     const text = attentionAudienceReasonText(audience.reason);
-    return text ? { kind: "mine", text } : null;
+    return text ? { kind: "mine", text: translateUiLiteral(text) } : null;
   }
   if (audience.kind === "pool") {
-    return { kind: "pool", text: ATTENTION_POOL_AUDIENCE_TEXT, claimable: attentionItemClaimable(item) };
+    return { kind: "pool", text: translateUiLiteral(ATTENTION_POOL_AUDIENCE_TEXT), claimable: attentionItemClaimable(item) };
   }
-  return { kind: "company", text: ATTENTION_COMPANY_AUDIENCE_TEXT, claimable: attentionItemClaimable(item) };
+  return { kind: "company", text: translateUiLiteral(ATTENTION_COMPANY_AUDIENCE_TEXT), claimable: attentionItemClaimable(item) };
 }
 
 /**
@@ -148,17 +150,20 @@ export function attentionResponderText(
   const facts = item.sourceKind === "issue_thread_interaction" ? item.resolverAudience : null;
   if (!facts) return null;
   const mine = description.kind === "mine";
-  const too = mine ? " too" : "";
   if (facts.addresseeUserId) {
-    if (mine) return "Only you can answer it.";
-    return `Only @${userLabelMap?.get(facts.addresseeUserId) ?? "the addressed person"} can answer it.`;
+    if (mine) return translateUiLiteral("Only you can answer it.");
+    return translateUiLiteral("Only @{{value1}} can answer it.", [userLabelMap?.get(facts.addresseeUserId) ?? translateUiLiteral("the addressed person")]);
   }
-  if (facts.effectiveResolverPolicy === "human_only") return `Any board member can answer it${too}.`;
-  if (facts.addresseeAgentId) return `${facts.addresseeName?.trim() || "The addressed agent"} or any board member can answer it${too}.`;
+  if (facts.effectiveResolverPolicy === "human_only") return translateUiLiteral(mine ? "Any board member can answer it too." : "Any board member can answer it.");
+  if (facts.addresseeAgentId) {
+    return translateUiLiteral(mine ? "{{value1}} or any board member can answer it too." : "{{value1}} or any board member can answer it.",
+      [facts.addresseeName?.trim() || translateUiLiteral("The addressed agent")]);
+  }
   if (facts.effectiveResolverPolicy === "not_creator") {
-    return `Anyone except ${facts.createdByAgentName?.trim() || "the agent that asked"} can answer it${too}.`;
+    return translateUiLiteral(mine ? "Anyone except {{value1}} can answer it too." : "Anyone except {{value1}} can answer it.",
+      [facts.createdByAgentName?.trim() || translateUiLiteral("the agent that asked")]);
   }
-  return mine ? "Anyone else can answer it too." : "Anyone can answer it.";
+  return translateUiLiteral(mine ? "Anyone else can answer it too." : "Anyone can answer it.");
 }
 
 /**
@@ -172,7 +177,7 @@ export function attentionUnownedAudienceText(
 ) {
   const responders = attentionResponderText(item, description, userLabelMap);
   if (!responders) return description.text;
-  return description.kind === "pool" ? `No owner yet. ${responders}` : `${description.text}. ${responders}`;
+  return description.kind === "pool" ? translateUiLiteral("No owner yet. {{value1}}", [responders]) : description.text + (i18n.resolvedLanguage === "zh-CN" ? "。" : ". ") + responders;
 }
 
 /**
@@ -186,17 +191,18 @@ export function attentionAudienceLineNamesResponders(item: AttentionItem, curren
 
 /** Display name for a person on a receipt; never an ID. */
 function receiptUserLabel(userId: string | null | undefined, userLabelMap?: ReadonlyMap<string, string> | null) {
-  return (userId ? userLabelMap?.get(userId) : null) ?? "someone";
+  return (userId ? userLabelMap?.get(userId) : null) ?? translateUiLiteral("someone");
 }
 
 /**
  * The first line of a receipt (PAP-749 plan §6, Rule 12): "Answered by
  * @scott", "Withdrawn by @scott", "Transferred to @riley by @scott".
  */
-export function attentionReceiptLine(receipt: AttentionReceipt, userLabelMap?: ReadonlyMap<string, string> | null) {
-  return attentionReceiptText({
-    outcome: receipt.outcome,
-    actorLabel: receiptUserLabel(receipt.actorUserId, userLabelMap),
-    transferredToLabel: receipt.transferredToUserId ? receiptUserLabel(receipt.transferredToUserId, userLabelMap) : null,
-  });
+export function attentionReceiptLine(receipt: AttentionReceipt, userLabelMap?: ReadonlyMap<string, string> | null, mention = true) {
+  return receiptDisplay(
+    receipt.outcome,
+    receiptUserLabel(receipt.actorUserId, userLabelMap),
+    receipt.transferredToUserId ? receiptUserLabel(receipt.transferredToUserId, userLabelMap) : null,
+    mention,
+  );
 }

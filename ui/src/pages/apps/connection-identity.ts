@@ -1,3 +1,4 @@
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
 import {
   isToolConnectionAttentionHealth,
   type ConnectionGrantKind,
@@ -114,9 +115,9 @@ export function grantAccountLabel(
 ): string {
   const tenantName = grant?.providerTenant?.name?.trim();
   if (tenantName) return tenantName;
-  if (grant?.kind === "user") return options.subjectLabel?.trim() || "Connected account";
-  if (grant?.kind === "agent") return options.subjectLabel?.trim() || "Dedicated account";
-  return "Shared credential";
+  if (grant?.kind === "user") return options.subjectLabel?.trim() || translateUiLiteral("Connected account");
+  if (grant?.kind === "agent") return options.subjectLabel?.trim() || translateUiLiteral("Dedicated account");
+  return translateUiLiteral("Shared credential");
 }
 
 /**
@@ -126,8 +127,8 @@ export function grantAccountLabel(
  */
 export function audienceSummary(grant: Pick<ConnectionGrant, "members"> | null): string {
   const count = grant?.members?.length ?? 0;
-  if (count === 0) return "All organization members";
-  return `${count} selected ${count === 1 ? "member" : "members"}`;
+  if (count === 0) return translateUiLiteral("All organization members");
+  return translateUiLiteral(count === 1 ? "{{value1}} selected member" : "{{value1}} selected members", [String(count)]);
 }
 
 export function audienceUserIds(grant: Pick<ConnectionGrant, "members"> | null): Set<string> {

@@ -1,3 +1,4 @@
+import { translateUiLiteral, useUiLiteralLocale } from "@/i18n/LegacyLiteralLocalizer";
 import { QueryErrorState, useQueryView } from "@/components/QueryView";
 import { useState, type ReactNode } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
@@ -36,6 +37,7 @@ export function DecisionHistoryPanel({
   userLabelMap?: ReadonlyMap<string, string>;
   afterControls?: ReactNode;
 }) {
+  useUiLiteralLocale();
   const navigate = useNavigate();
   const [search, setSearch] = useState("");
   const [outcome, setOutcome] = useState("");
@@ -59,25 +61,27 @@ export function DecisionHistoryPanel({
   const items = history.data?.pages.flatMap((page) => page.items) ?? [];
   const groups = new Map<string, typeof items>();
   for (const item of items) {
-    const label = groupBy === "task" ? item.issueIdentifier ?? item.issueTitle ?? "No task" : groupBy === "agent" ? item.agentName ?? "Other agents" : groupBy === "project" ? item.projectName ?? "No project" : "";
-    groups.set(label, [...(groups.get(label) ?? []), item]);
+    const label = groupBy === "task" ? item.issueIdentifier ?? item.issueTitle ?? translateUiLiteral("No task") : groupBy === "agent" ? item.agentName ?? translateUiLiteral("Other agents") : groupBy === "project" ? item.projectName ?? translateUiLiteral("No project") : "";
+    const group = groups.get(label);
+    if (group) group.push(item);
+    else groups.set(label, [item]);
   }
   return <div className="space-y-5" data-decision-history>
     <div role="toolbar" aria-label="Decision history controls" className="space-y-5">
       <ToolbarSearch query={search} onQueryChange={setSearch} label="Search decision history" placeholder="Search decisions or task IDs…" />
       <div data-canonical-toolbar="history">
         <InboxFilter<DecisionHistoryScope> label="Whose decision history" heading="Whose decisions" value={scope}
-          options={DECISION_HISTORY_SCOPE_OPTIONS} onChange={setScope} />
+          options={DECISION_HISTORY_SCOPE_OPTIONS.map(option => ({ ...option, label: translateUiLiteral(option.label) }))} onChange={setScope} />
         <InboxFilter label="Filter decision outcomes" heading="Outcome" value={outcome} onChange={setOutcome}
-          options={[{ value: "", label: "All outcomes" }, ...DECISION_HISTORY_OUTCOME_OPTIONS, { value: HANDLED_FOR_ME, label: "Handled for me" }]} />
+          options={[{ value: "", label: translateUiLiteral("All outcomes") }, ...DECISION_HISTORY_OUTCOME_OPTIONS.map(option => ({ ...option, label: translateUiLiteral(option.label) })), { value: HANDLED_FOR_ME, label: translateUiLiteral("Handled for me") }]} />
         <InboxFilter<typeof sort> label="Sort decision history" heading="Sort by" value={sort} onChange={setSort}
-          options={[{ value: "newest", label: "Newest first" }, { value: "oldest", label: "Oldest first" }]} />
+          options={[{ value: "newest", label: translateUiLiteral("Newest first") }, { value: "oldest", label: translateUiLiteral("Oldest first") }]} />
         <InboxFilter label="Filter decision history by agent" heading="Agents" value={agentId} onChange={setAgentId}
-          options={[{ value: "", label: "All agents" }, ...agents.map(agent => ({ value: agent.id, label: agent.name }))]} />
+          options={[{ value: "", label: translateUiLiteral("All agents") }, ...agents.map(agent => ({ value: agent.id, label: agent.name }))]} />
         <InboxFilter label="Filter decision history by project" heading="Projects" value={projectId} onChange={setProjectId}
-          options={[{ value: "", label: "All projects" }, ...(projects.data ?? []).map(project => ({ value: project.id, label: project.name }))]} />
+          options={[{ value: "", label: translateUiLiteral("All projects") }, ...(projects.data ?? []).map(project => ({ value: project.id, label: project.name }))]} />
         <InboxFilter<Group> label="Group decision history" heading="Group by" value={groupBy} onChange={setGroupBy}
-          options={[{ value: "none", label: "No grouping" }, { value: "task", label: "By task" }, { value: "agent", label: "By agent" }, { value: "project", label: "By project" }]} />
+          options={[{ value: "none", label: translateUiLiteral("No grouping") }, { value: "task", label: translateUiLiteral("By task") }, { value: "agent", label: translateUiLiteral("By agent") }, { value: "project", label: translateUiLiteral("By project") }]} />
       </div>
     </div>
     {afterControls}

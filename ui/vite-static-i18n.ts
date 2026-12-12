@@ -1,7 +1,7 @@
 import path from "node:path";
 import { parseSync, type Plugin } from "vite";
 import { decodeJsxEntities } from "./vite-jsx-entities";
-import { displayField, isComponentDisplayDefault, isDisplayAttribute, labelMapName, staticDisplayFields, type AstNode as Node } from "./vite-ui-copy";
+import { displayField, isComponentDisplayDefault, isDisplayAttribute, labelMapName, displayReturn, staticDisplayFields, type AstNode as Node } from "./vite-ui-copy";
 
 // The static localization pass walks the ESTree/oxc AST that Vite already ships
 // (TypeScript 7 no longer exposes the JavaScript compiler API).
@@ -192,6 +192,22 @@ export function staticUiLocalization(): Plugin {
         if (isTranslationCall(node)) return;
         // Translate an option only if its exact object and field came from a
         // literal display definition. A user record with the same label stays raw.
+        // A final optional read may follow a search returning no match. Keep
+        // the receiver single-evaluation and leave computed keys and call chains alone.
+        if (node.type === "ChainExpression") {
+          const member = node.expression as Node;
+          const property = member.property as Node | undefined;
+          if (member.type === "MemberExpression" && member.optional && !member.computed &&
+              typeof property?.name === "string" && displayField.test(property.name)) {
+            const receiver = member.object as Node;
+            replacements.set(node.start, {
+              end: node.end,
+              value: `${read}((${source.slice(receiver.start, receiver.end)}) ?? {}, ${JSON.stringify(property.name)})`,
+            });
+            markComponentOwner();
+          }
+          return;
+        }
         if (node.type === "MemberExpression" && !node.optional && (node.object as Node).type !== "Super") {
           const object = node.object as Node, property = node.property as Node;
           const field = node.computed ? property.value : property.name;
@@ -238,6 +254,8 @@ export function staticUiLocalization(): Plugin {
       /** Visit display positions while leaving editor contents and provider data untouched. */
       function visit(node: Node) {
         if (isInsideSkippedElement()) return;
+        const displayed = displayReturn(node, ancestors);
+        if (displayed) collectRenderedExpression(displayed);
         if (node.type === "AssignmentPattern" && isComponentDisplayDefault(node, ancestors)) {
           collectRenderedExpression(node.right as Node);
         }

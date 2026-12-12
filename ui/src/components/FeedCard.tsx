@@ -1,3 +1,5 @@
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
+import { workText, workState } from "@/lib/work-display";
 import { AgentAvatar } from "@/components/AgentAvatar";
 import { Link } from "@/lib/router";
 import { timeAgo } from "../lib/timeAgo";
@@ -31,7 +33,7 @@ import { Card } from "@/components/ui/card";
 type VerbContext = "pinned" | "chronological";
 
 function humanize(value: unknown): string {
-  return typeof value === "string" ? value.replace(/_/g, " ") : String(value ?? "");
+  return typeof value === "string" ? workState(value) : String(value ?? "");
 }
 
 /** One verb per action. Pinned context (Tier 0) swaps a couple of verbs to
@@ -43,86 +45,86 @@ function formatVerb(
 ): string {
   switch (action) {
     case "issue.created":
-      return "opened";
+      return translateUiLiteral("opened");
     case "issue.updated": {
       const status = details?.status;
-      if (status === "in_review" && details?.externalConversationState === "waiting") return "moved to idle";
-      if (typeof status === "string") return `moved to ${humanize(status)}`;
+      if (status === "in_review" && details?.externalConversationState === "waiting") return translateUiLiteral("moved to idle");
+      if (typeof status === "string") return workText`moved to ${humanize(status)}`;
       const priority = details?.priority;
-      if (typeof priority === "string") return `set priority to ${humanize(priority)} on`;
-      return "updated";
+      if (typeof priority === "string") return workText`set priority to ${humanize(priority)} on`;
+      return translateUiLiteral("updated");
     }
     case "issue.document_created":
-      return "wrote doc on";
+      return translateUiLiteral("wrote doc on");
     case "issue.document_updated":
-      return "edited doc on";
+      return translateUiLiteral("edited doc on");
     case "issue.document_deleted":
-      return "deleted doc from";
+      return translateUiLiteral("deleted doc from");
     case "issue.work_product_created":
-      return "delivered work on";
+      return translateUiLiteral("delivered work on");
     case "issue.work_product_updated":
-      return "updated work on";
+      return translateUiLiteral("updated work on");
     case "issue.work_product_deleted":
-      return "removed work from";
+      return translateUiLiteral("removed work from");
     case "issue.checked_out":
-      return "picked up";
+      return translateUiLiteral("picked up");
     case "issue.released":
-      return "released";
+      return translateUiLiteral("released");
     case "issue.commented":
     case "issue.comment_added":
-      return "commented on";
+      return translateUiLiteral("commented on");
     case "issue.attachment_added":
-      return "attached a file to";
+      return translateUiLiteral("attached a file to");
     case "issue.attachment_removed":
-      return "removed attachment from";
+      return translateUiLiteral("removed attachment from");
     case "issue.deleted":
-      return "deleted";
+      return translateUiLiteral("deleted");
 
     case "approval.created":
-      return context === "pinned" ? "needs approval on" : "requested approval on";
+      return context === "pinned" ? translateUiLiteral("needs approval on") : translateUiLiteral("requested approval on");
     case "approval.approved":
-      return "approved";
+      return translateUiLiteral("approved");
     case "approval.rejected":
-      return "rejected";
+      return translateUiLiteral("rejected");
     case "approval.revision_requested":
-      return "requested changes on";
+      return translateUiLiteral("requested changes on");
 
     case "agent.created":
-      return context === "pinned" ? "wants to hire" : "hired";
+      return context === "pinned" ? translateUiLiteral("wants to hire") : translateUiLiteral("hired");
     case "agent.paused":
-      return "paused";
+      return translateUiLiteral("paused");
     case "agent.resumed":
-      return "resumed";
+      return translateUiLiteral("resumed");
     case "agent.updated":
-      return "updated";
+      return translateUiLiteral("updated");
     case "agent.terminated":
-      return "terminated";
+      return translateUiLiteral("terminated");
 
     case "heartbeat.invoked":
-      return "started a run on";
+      return translateUiLiteral("started a run on");
     case "heartbeat.cancelled":
-      return "cancelled a run on";
+      return translateUiLiteral("cancelled a run on");
 
     case "project.created":
-      return "created project";
+      return translateUiLiteral("created project");
     case "project.updated":
-      return "updated project";
+      return translateUiLiteral("updated project");
     case "project.deleted":
-      return "deleted project";
+      return translateUiLiteral("deleted project");
     case "goal.created":
-      return "created goal";
+      return translateUiLiteral("created goal");
     case "goal.updated":
-      return "updated goal";
+      return translateUiLiteral("updated goal");
     case "goal.deleted":
-      return "deleted goal";
+      return translateUiLiteral("deleted goal");
     case "company.created":
-      return "created organization";
+      return translateUiLiteral("created organization");
     case "company.updated":
-      return "updated organization";
+      return translateUiLiteral("updated organization");
     case "company.archived":
-      return "archived organization";
+      return translateUiLiteral("archived organization");
     case "company.budget_updated":
-      return "updated organization budget";
+      return translateUiLiteral("updated organization budget");
 
     default:
       return action.replace(/[._]/g, " ");
@@ -296,10 +298,10 @@ function resolveContent(
   const actorName =
     actor?.name ??
     (event.actorType === "system"
-      ? "System"
+      ? translateUiLiteral("System")
       : event.actorType === "user"
-        ? userLabels?.get(event.actorId) ?? "User"
-        : event.actorId || "Unknown");
+        ? userLabels?.get(event.actorId) ?? translateUiLiteral("User")
+        : event.actorId || translateUiLiteral("Unknown"));
 
   const entityTitle = entityTitleMap?.get(`${event.entityType}:${event.entityId}`) ?? null;
 
@@ -354,7 +356,7 @@ function resolveContent(
     if (approvalAgentName) {
       identifier = approvalAgentName;
     } else {
-      identifier = approvalType ? humanize(approvalType) : "approval";
+      identifier = approvalType ? humanize(approvalType) : translateUiLiteral("approval");
       identifierMono = false;
     }
     title = entityTitle;

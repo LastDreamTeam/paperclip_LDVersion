@@ -144,4 +144,23 @@ describe("staticUiLocalization", () => {
     expect(typeof result === "string" ? result : result?.code).toContain('], [2])');
   });
 
+  it("translates optional option reads and display branches, preserving identifiers and command text", async () => {
+    const transform = staticUiLocalization().transform!;
+    const handler = typeof transform === "function" ? transform : transform.handler;
+    const source = `
+      function statusLabel(value) { return value ? value.name : "Waiting"; }
+      function slashCommandLabel() { return "Waiting"; }
+      function payload() { return "Waiting"; }
+      function Header({ items, key }) {
+        return <p>{items.find(item => item.key === key)?.label ?? "No grouping"}</p>;
+      }`;
+    const result = await handler.call({} as never, source, "/repo/ui/src/Header.tsx", {} as never);
+    const code = typeof result === "string" ? result : result?.code;
+    expect(code).toContain('value.name : __paperclipTranslateUiLiteral("Waiting")');
+    expect(code).toContain('function slashCommandLabel() { return "Waiting"; }');
+    expect(code).toContain('function payload() { return "Waiting"; }');
+    expect(code).toContain('__paperclipReadDisplay((items.find(item => item.key === key)) ?? {}, "label")');
+    expect(code?.match(/items\.find/g)).toHaveLength(1);
+    expect(code).toContain('__paperclipTranslateUiLiteral("No grouping")');
+  });
 });

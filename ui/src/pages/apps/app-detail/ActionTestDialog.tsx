@@ -1,3 +1,4 @@
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -600,7 +601,7 @@ function RunningCard({
   elapsedMs: number;
   onCancel: () => void;
 }) {
-  const verb = entry.isReadOnly ? "Reading from" : entry.isWrite ? "Writing to" : "Calling";
+  const verb = translateUiLiteral(entry.isReadOnly ? "Reading from" : entry.isWrite ? "Writing to" : "Calling");
   return (
     <div className="rounded-md border border-border bg-muted/30 p-4">
       <div className="flex items-center gap-2">
@@ -643,7 +644,7 @@ function ResultPanel({
     return <AskFirstResult outcome={outcome} entry={entry} appName={appName} connectionId={connectionId} agent={agent} />;
   }
   if (result.decision === "off") {
-    const offMessage = result.error?.message ?? "This action is off and won't run."; // query-error-ok: the tool call's own result error, not a query or mutation error
+    const offMessage = result.error?.message ?? translateUiLiteral("This action is off and won't run."); // query-error-ok: the tool call's own result error, not a query or mutation error
     return (
       <div className="rounded-md border border-border bg-muted/40 p-3 text-sm text-muted-foreground">
         {offMessage}
@@ -844,11 +845,11 @@ function writeVerb(entry: ToolCatalogEntry): string | null {
 
 function successHeadline(value: unknown, entry: ToolCatalogEntry, appName: string): string {
   const verb = writeVerb(entry);
-  if (!entry.isReadOnly && verb) return `Worked. Row ${verb}.`;
+  if (!entry.isReadOnly && verb) return translateUiLiteral(verb === "added" ? "Worked. Row added." : verb === "updated" ? "Worked. Row updated." : "Worked. Row removed.");
   const rows = asRows(value);
-  if (rows) return `Worked. ${rows.length} ${rows.length === 1 ? "row" : "rows"} came back.`;
-  if (isEmptyResult(value)) return "Worked. No data to show.";
-  return `Worked. ${appName} sent back the result.`;
+  if (rows) return translateUiLiteral(rows.length === 1 ? "Worked. {{value1}} row came back." : "Worked. {{value1}} rows came back.", [String(rows.length)]);
+  if (isEmptyResult(value)) return translateUiLiteral("Worked. No data to show.");
+  return translateUiLiteral("Worked. {{value1}} sent back the result.", [String(appName)]);
 }
 
 function AllowedResult({
@@ -1365,33 +1366,33 @@ function isReconnectError(reasonCode: string | null | undefined): boolean {
 
 export function errorHints(message: string, reasonCode: string | null | undefined): string[] {
   if (reasonCode === "grant_credential_invalid") {
-    return ["Ask the connection owner to reconnect it from Connectors with a fresh key or server URL."];
+    return [translateUiLiteral("Ask the connection owner to reconnect it from Connectors with a fresh key or server URL.")];
   }
   if (reasonCode === "oauth_insufficient_scope") {
-    return ["Reconnect the app and allow the permissions required for this action."];
+    return [translateUiLiteral("Reconnect the app and allow the permissions required for this action.")];
   }
   const haystack = `${reasonCode ?? ""} ${message}`.toUpperCase();
   if (haystack.includes("NOT_FOUND")) {
     return [
-      "Double-check the ID or name you entered — pick it from a dropdown if one is offered.",
-      "Make sure this agent has access to that resource in the connected account.",
+      translateUiLiteral("Double-check the ID or name you entered — pick it from a dropdown if one is offered."),
+      translateUiLiteral("Make sure this agent has access to that resource in the connected account."),
     ];
   }
   if (haystack.includes("PERMISSION") || haystack.includes("FORBIDDEN") || haystack.includes("UNAUTHORIZED")) {
     return [
-      "The connected account may not have permission for this action.",
-      "Reconnect the app from Setup if its access was recently changed.",
+      translateUiLiteral("The connected account may not have permission for this action."),
+      translateUiLiteral("Reconnect the app from Setup if its access was recently changed."),
     ];
   }
   if (haystack.includes("INVALID_ARGUMENT") || haystack.includes("INVALID") || haystack.includes("BAD_REQUEST")) {
     return [
-      "Check the field formats above — a value may be the wrong type or shape.",
-      "Open “More options” to confirm any advanced fields are filled in correctly.",
+      translateUiLiteral("Check the field formats above — a value may be the wrong type or shape."),
+      translateUiLiteral("Open “More options” to confirm any advanced fields are filled in correctly."),
     ];
   }
   if (haystack.includes("RATE_LIMIT") || haystack.includes("RESOURCE_EXHAUSTED") || haystack.includes("429")) {
-    return ["The app is rate-limiting calls right now — wait a moment and run it again."];
+    return [translateUiLiteral("The app is rate-limiting calls right now — wait a moment and run it again.")];
   }
   // Locked generic fallback (copy-spec decision #2).
-  return ["Check the inputs above and try again."];
+  return [translateUiLiteral("Check the inputs above and try again.")];
 }

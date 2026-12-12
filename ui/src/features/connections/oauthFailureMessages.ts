@@ -1,3 +1,4 @@
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
 import { isTransientUpstreamHttpStatus } from "@paperclipai/shared";
 
 const DEFAULT_OAUTH_FAILURE_MESSAGE = "Authorization did not complete. Try again when you’re ready.";
@@ -73,7 +74,16 @@ export function readOAuthApiErrorDetails(error: unknown): OAuthApiErrorDetails {
   return { code, providerError, upstreamStatus, connectionId };
 }
 
+// Keep the allowlist and fallback comparisons on the original error codes and copy.
 export function oauthFailureMessage(
+  code: string | null,
+  providerError?: string | null,
+  upstreamStatus?: number | null,
+): string {
+  return translateUiLiteral(oauthFailureCopy(code, providerError, upstreamStatus));
+}
+
+function oauthFailureCopy(
   code: string | null,
   providerError?: string | null,
   upstreamStatus?: number | null,
@@ -125,7 +135,7 @@ export function oauthFailureMessage(
 export function oauthStartFailureMessage(error: unknown, fallback: string): string {
   const { code, providerError, upstreamStatus } = readOAuthApiErrorDetails(error);
   if (code === "invalid_grant") {
-    return "Your authorization expired or was revoked. Reconnect to continue.";
+    return translateUiLiteral("Your authorization expired or was revoked. Reconnect to continue.");
   }
   if (
     code === "oauth_dynamic_client_registration_failed"
@@ -144,15 +154,15 @@ export function oauthCallbackErrorMessage(
 ): string {
   const safeProviderError = allowlistedOAuthProviderError(providerError);
   if (code === "github_installation_required") {
-    return "GitHub access is required. Install Paperclip and grant at least one repository, then try again.";
+    return translateUiLiteral("GitHub access is required. Install Paperclip and grant at least one repository, then try again.");
   }
-  const specific = oauthFailureMessage(
+  const specific = oauthFailureCopy(
     code && code !== "oauth_authorization_denied" ? code : null,
     safeProviderError,
   );
-  if (specific !== DEFAULT_OAUTH_FAILURE_MESSAGE) return specific;
+  if (specific !== DEFAULT_OAUTH_FAILURE_MESSAGE) return translateUiLiteral(specific);
   if (outcome === "denied" || safeProviderError === "access_denied") {
-    return "Authorization was cancelled or declined. Your saved connection was not changed.";
+    return translateUiLiteral("Authorization was cancelled or declined. Your saved connection was not changed.");
   }
-  return "Authorization did not complete. Your saved connection is still here, so you can try again.";
+  return translateUiLiteral("Authorization did not complete. Your saved connection is still here, so you can try again.");
 }

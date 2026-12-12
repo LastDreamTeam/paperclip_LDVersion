@@ -1,3 +1,5 @@
+import { i18n } from "@/i18n";
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -122,7 +124,10 @@ export function buildCron(preset: SchedulePreset, hour: string, minute: string, 
 function describeSchedule(cron: string): string {
   const { preset, hour, minute, dayOfWeek, dayOfMonth } = parseCronToPreset(cron);
   const hourLabel = HOURS.find((h) => h.value === hour)?.label ?? `${hour}`;
-  const timeStr = `${hourLabel.replace(/ (AM|PM)$/, "")}:${minute.padStart(2, "0")} ${hourLabel.match(/(AM|PM)$/)?.[0] ?? ""}`;
+  const chinese = i18n.resolvedLanguage === "zh-CN";
+  const timeStr = chinese
+    ? `${hour.padStart(2, "0")}:${minute.padStart(2, "0")}`
+    : `${hourLabel.replace(/ (AM|PM)$/, "")}:${minute.padStart(2, "0")} ${hourLabel.match(/(AM|PM)$/)?.[0] ?? ""}`;
 
   switch (preset) {
     case "every_minute":
@@ -135,10 +140,10 @@ function describeSchedule(cron: string): string {
       return `Weekdays at ${timeStr}`;
     case "weekly": {
       const day = DAYS_OF_WEEK.find((d) => d.value === dayOfWeek)?.label ?? dayOfWeek;
-      return `Every ${day} at ${timeStr}`;
+      return `Every ${translateUiLiteral(day)} at ${timeStr}`;
     }
     case "monthly":
-      return `Monthly on the ${dayOfMonth}${ordinalSuffix(Number(dayOfMonth))} at ${timeStr}`;
+      return `Monthly on the ${dayOfMonth}${chinese ? "" : ordinalSuffix(Number(dayOfMonth))} at ${timeStr}`;
     case "custom":
       return cron || "No schedule set";
   }
@@ -296,7 +301,7 @@ export function ScheduleEditor({
           >
             {customValidation.message}
             {customValidation.valid && customValidation.nextFires.length > 0
-              ? ` Next: ${customValidation.nextFires.map((fire) => fire.toLocaleString()).join(", ")}.`
+              ? ` Next: ${customValidation.nextFires.map((fire) => fire.toLocaleString(i18n.resolvedLanguage)).join(", ")}.`
               : null}
           </p>
         </div>
@@ -318,7 +323,7 @@ export function ScheduleEditor({
                 <SelectContent>
                   {HOURS.map((h) => (
                     <SelectItem key={h.value} value={h.value}>
-                      {h.label}
+                      {i18n.resolvedLanguage === "zh-CN" ? h.value.padStart(2, "0") : h.label}
                     </SelectItem>
                   ))}
                 </SelectContent>

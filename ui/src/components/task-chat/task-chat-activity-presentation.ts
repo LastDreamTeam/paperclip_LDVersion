@@ -1,3 +1,4 @@
+import { workText } from "@/lib/work-display";
 import {
   AlertTriangle,
   BookOpen,
@@ -82,10 +83,10 @@ export function durationLabel(value: string | undefined): string | undefined {
   const ms = Number(value);
   if (!Number.isFinite(ms) || ms < 0) return undefined;
   const totalSeconds = Math.round(ms / 1000);
-  if (totalSeconds < 60) return `${totalSeconds}s`;
+  if (totalSeconds < 60) return workText`${totalSeconds}s`;
   const minutes = Math.floor(totalSeconds / 60);
   const seconds = totalSeconds % 60;
-  return seconds === 0 ? `${minutes}m` : `${minutes}m ${seconds}s`;
+  return seconds === 0 ? workText`${minutes}m` : workText`${minutes}m ${seconds}s`;
 }
 
 function modelRouteDetail(item: TaskChatProviderActivityItem): string | undefined {
@@ -226,10 +227,10 @@ export function providerActivityPresentation(item: TaskChatProviderActivityItem)
       const elapsed = durationLabel(providerDetail(item, "Elapsed Duration Ms"));
       return {
         icon: Clock3,
-        runningLabel: planned ? `Waiting ${planned}` : "Waiting",
-        completedLabel: elapsed ?? planned ? `Waited ${elapsed ?? planned}` : "Finished waiting",
+        runningLabel: planned ? workText`Waiting ${planned}` : "Waiting",
+        completedLabel: elapsed ?? planned ? workText`Waited ${elapsed ?? planned}` : "Finished waiting",
         failedLabel: "Wait failed",
-        interruptedLabel: elapsed ? `Stopped waiting after ${elapsed}` : "Wait stopped",
+        interruptedLabel: elapsed ? workText`Stopped waiting after ${elapsed}` : "Wait stopped",
       };
     }
     case "verification": {
@@ -250,7 +251,7 @@ export function providerActivityPresentation(item: TaskChatProviderActivityItem)
 
 function workspaceChangePresentation(item: TaskChatWorkspaceChangeItem): TaskChatActivityPresentation {
   const count = item.totals.files || item.files.length;
-  const detail = count > 0 ? `${count} ${count === 1 ? "file" : "files"}` : undefined;
+  const detail = count > 0 ? (count === 1 ? workText`${count} file` : workText`${count} files`) : undefined;
   return { icon: FilePenLine, runningLabel: "Editing files", completedLabel: "Edited files", detail };
 }
 

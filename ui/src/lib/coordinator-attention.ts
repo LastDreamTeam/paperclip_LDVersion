@@ -1,6 +1,7 @@
 import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
 import { t } from "@/i18n";
-import { attentionReceiptText, type AttentionItem, type AttentionFeedView, type AttentionPersonalView, type DecisionHistoryItem, type DecisionHistoryOutcomeFilter, type DecisionHistoryScope } from "@paperclipai/shared";
+import { attentionDetailDisplay, attentionReasonDisplay, receiptDisplay, verdictSummaryDisplay } from "./attention-display";
+import { type AttentionItem, type AttentionFeedView, type AttentionPersonalView, type DecisionHistoryItem, type DecisionHistoryOutcomeFilter, type DecisionHistoryScope } from "@paperclipai/shared";
 import { queryKeys } from "./queryKeys";
 import { isInlineResolvable } from "./attention";
 
@@ -27,7 +28,7 @@ export function coordinatorCardTitle(item: AttentionItem) {
     && (item.sourceKind === "issue_thread_interaction"
       || (item.sourceKind === "review" && item.subject.kind === "issue" && item.subject.metadata?.reviewAttentionState === "stalled"));
   if (inline && task?.title) return task.title;
-  return coordinatorCardAsk(item, task?.title ?? null) ?? item.subject.title ?? item.whyNow;
+  return coordinatorCardAsk(item, task?.title ?? null) ?? item.subject.title ?? attentionReasonDisplay(item.whyNow);
 }
 
 /**
@@ -56,7 +57,7 @@ export function coordinatorCardDetail(item: AttentionItem, detailLine: string | 
     if (count === 0) return translateUiLiteral("No one is working on it. Unblock it, reassign it, or nudge its owner.");
     return t("boardCopy.blockedTasks", { count });
   }
-  return detailLine ?? item.whyNow;
+  return detailLine ?? attentionReasonDisplay(item.whyNow);
 }
 export const coordinatorAttentionSummaryQueryKey = (companyId: string, userId: string | null) => [...queryKeys.attention(companyId), userId, "coordinator", "summary"] as const;
 export const coordinatorAttentionTasksQueryKey = (companyId: string, userId: string | null) => [...queryKeys.attention(companyId), userId, "coordinator", "tasks"] as const;
@@ -107,18 +108,22 @@ export const DEFAULT_DECISION_HISTORY_SCOPE: DecisionHistoryScope = "mine";
  * item review its verdict counts. Everything else keeps the server's label.
  */
 export function decisionHistoryHeadline(item: DecisionHistoryItem, userLabelMap?: ReadonlyMap<string, string> | null) {
-  const actorLabel = item.resolvedByUserId ? userLabelMap?.get(item.resolvedByUserId) ?? "someone" : null;
+  const actorLabel = item.resolvedByUserId ? userLabelMap?.get(item.resolvedByUserId) ?? translateUiLiteral("someone") : null;
   if (item.action && actorLabel) {
-    const line = attentionReceiptText({ outcome: item.action.outcome, actorLabel });
-    return item.action.detail ? `${line}: ${item.action.detail}` : line;
+    const line = receiptDisplay(item.action.outcome, actorLabel);
+    const detail = item.sourceKind === "issue_thread_interaction" && item.action.detail
+      ? verdictSummaryDisplay(item.action.detail) : item.action.detail;
+    return detail ? attentionDetailDisplay(line, detail) : line;
   }
-  if (item.resultOutcome === "withdrawn" && actorLabel) return `Withdrawn by @${actorLabel}`;
-  return item.label;
+  if (item.resultOutcome === "withdrawn" && actorLabel) return receiptDisplay("withdrawn", actorLabel);
+  // Decisions may carry a user's chosen option verbatim, even if it happens to be "Approved".
+  if (item.sourceKind === "decision" && item.outcome === "decided") return item.label;
+  return translateUiLiteral(item.sourceKind === "issue_thread_interaction" ? verdictSummaryDisplay(item.label) : item.label);
 }
 
 /** The task line of a history entry; an approval with no task names itself instead. */
 export function decisionHistoryContext(item: DecisionHistoryItem) {
-  if (!item.issueId) return item.sourceKind === "approval" ? `Approval · ${item.title}` : item.title;
+  if (!item.issueId) return item.sourceKind === "approval" ? translateUiLiteral("Approval · {{value1}}", [item.title]) : item.title;
   return [item.issueIdentifier, item.issueTitle].filter(Boolean).join(" · ");
 }
 

@@ -1,3 +1,5 @@
+import { i18n } from "@/i18n";
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
 import {
   AUTOMATION_TRIGGER_LABEL,
   RESPONSIBILITY_AUTOMATION_LEVELS,
@@ -25,6 +27,7 @@ import { outlineAreaGroups, type OutlineAreaGroup } from "./responsibility-views
  */
 
 function count(n: number, singular: string, plural: string): string {
+  if (i18n.resolvedLanguage === "zh-CN") return `${n} 项${singular === "automation" ? "自动化" : "手动任务"}`;
   return `${n} ${n === 1 ? singular : plural}`;
 }
 
@@ -121,6 +124,11 @@ export function remainingCandidateCount(
  */
 export function automationSentence(input: { total: number; manual: number; candidates: number }): string {
   const { total, manual, candidates } = input;
+  if (i18n.resolvedLanguage === "zh-CN") {
+    if (!total) return "你还没有负责的事项。";
+    const summary = manual ? `你负责的 ${total} 项职责中，有 ${manual} 项尚未实现自动化。` : "你负责的每项职责都已采用自动化。";
+    return candidates ? `${summary}有 ${candidates} 项手动任务可以自动执行。` : summary;
+  }
   if (total === 0) return "You do not own any responsibilities yet.";
   const tail = candidates > 0
     ? `${count(candidates, "manual task", "manual tasks")} could be automated.`
@@ -137,13 +145,16 @@ export function automationSentence(input: { total: number; manual: number; candi
 type AgentName = (id: string) => string | undefined;
 
 function agentLabel(id: string | null | undefined, agentName: AgentName, fallback = "an agent"): string {
-  return (id ? agentName(id) : undefined) ?? fallback;
+  return (id ? agentName(id) : undefined) ?? translateUiLiteral(fallback);
 }
 
 /** "3 minutes ago", "2 hours ago", else the day words ("yesterday", "4 days ago"). */
 export function describeCheckAge(at: Date | string, now: Date): string {
   const minutes = Math.floor((now.getTime() - new Date(at).getTime()) / 60_000);
   if (!Number.isFinite(minutes) || minutes < 1) return "just now";
+  if (i18n.resolvedLanguage === "zh-CN" && minutes < 1440) {
+    return minutes < 60 ? `${minutes} 分钟前` : `${Math.floor(minutes / 60)} 小时前`;
+  }
   if (minutes < 60) return `${minutes} ${minutes === 1 ? "minute" : "minutes"} ago`;
   const hours = Math.floor(minutes / 60);
   if (hours < 24) return `${hours} ${hours === 1 ? "hour" : "hours"} ago`;
@@ -153,9 +164,9 @@ export function describeCheckAge(at: Date | string, now: Date): string {
 /** How an automation starts, in words: the kind and its detail. */
 export interface AutomationStartWords {
   kind: AutomationStart["kind"];
-  /** "On a schedule", "From a webhook", "Standing check", "On request". */
+  /** "On a schedule", "From a webhook", "Standing check", translateUiLiteral("On request"). */
   label: string;
-  /** "Every Monday at 9 AM", "on each wake-up", "when someone runs it". */
+  /** "Every Monday at 9 AM", translateUiLiteral("on each wake-up"), translateUiLiteral("when someone runs it"). */
   detail: string | null;
   /** A second quiet line: the last check, the last call, the next run. Null when there is nothing to say. */
   status: string | null;
@@ -168,30 +179,30 @@ export function automationStartWords(item: Pick<ResponsibilityAutomationItem, "s
     case "schedule":
       return {
         kind: start.kind,
-        label: AUTOMATION_TRIGGER_LABEL.schedule,
+        label: translateUiLiteral(AUTOMATION_TRIGGER_LABEL.schedule),
         detail: start.cadenceLabel,
         status: null,
       };
     case "webhook":
       return {
         kind: start.kind,
-        label: AUTOMATION_TRIGGER_LABEL.webhook,
-        detail: "when another system calls it",
-        status: start.lastDeliveryAt ? `Last called ${describeCheckAge(start.lastDeliveryAt, now)}` : "Not called yet",
+        label: translateUiLiteral(AUTOMATION_TRIGGER_LABEL.webhook),
+        detail: translateUiLiteral("when another system calls it"),
+        status: start.lastDeliveryAt ? translateUiLiteral("Last called {{value1}}", [describeCheckAge(start.lastDeliveryAt, now)]) : translateUiLiteral("Not called yet"),
       };
     case "standing_check": {
       const last = start.lastResult;
       return {
         kind: start.kind,
-        label: AUTOMATION_TRIGGER_LABEL.standing_check,
-        detail: "on each wake-up",
+        label: translateUiLiteral(AUTOMATION_TRIGGER_LABEL.standing_check),
+        detail: translateUiLiteral("on each wake-up"),
         status: last
-          ? `Last checked ${describeCheckAge(last.checkedAt, now)}: ${last.outcome === "acted" ? `acted${last.note ? ` (${last.note})` : ""}` : "nothing needed"}`
-          : "Not checked yet",
+          ? `${translateUiLiteral("Last checked {{value1}}", [describeCheckAge(last.checkedAt, now)])}: ${last.outcome === "acted" ? `${translateUiLiteral("acted")}${last.note ? ` (${last.note})` : ""}` : translateUiLiteral("nothing needed")}`
+          : translateUiLiteral("Not checked yet"),
       };
     }
     case "on_request":
-      return { kind: start.kind, label: "On request", detail: "when someone runs it", status: null };
+      return { kind: start.kind, label: translateUiLiteral("On request"), detail: translateUiLiteral("when someone runs it"), status: null };
   }
 }
 
@@ -217,7 +228,7 @@ export function candidateReasonWords(candidate: AutomationCandidate, agentName: 
     case "pending_offer": {
       const offer = candidate.pendingOffer;
       if (!offer) return "An agent offered to repeat it";
-      return `${agentName(offer.agentId ?? "") ?? "Your agent"} offered: ${offer.cadenceLabel}`;
+      return `${agentName(offer.agentId ?? "") ?? translateUiLiteral("Your agent")} offered: ${offer.cadenceLabel}`;
     }
     case "hint":
       return candidate.hint?.why ?? null;

@@ -1,3 +1,5 @@
+import { translateUiLiteral, useUiLiteralLocale } from "@/i18n/LegacyLiteralLocalizer";
+import { attentionReasonDisplay } from "@/lib/attention-display";
 import { memo, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -128,6 +130,7 @@ export const AttentionQueueRow = memo(function AttentionQueueRow({
   selected = false,
   evidence,
 }: AttentionQueueRowProps) {
+  useUiLiteralLocale();
   const meta = sourceMeta(item.sourceKind);
   // Colour + glyph are borrowed wholesale from the task status system, so a
   // blocking decision reads exactly like a blocked task (DESIGN.md principle 5).
@@ -136,7 +139,7 @@ export const AttentionQueueRow = memo(function AttentionQueueRow({
   const taskRef = attentionTaskRef(item);
   const inline = isInlineResolvable(item);
   const href = item.subject.href;
-  const detailLine = attentionDetailLine(item) ?? item.whyNow;
+  const detailLine = attentionDetailLine(item) ?? attentionReasonDisplay(item.whyNow);
   const images = attentionDetailImages(item);
   const hasImages = images.length > 0;
   // The issue (or source) this row points at — used as the target for the
@@ -257,7 +260,7 @@ export const AttentionQueueRow = memo(function AttentionQueueRow({
         <div className="flex min-w-0 flex-wrap items-center gap-1">
           <span className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground">
             <StatusGlyph status={status} size="md" />
-            {meta.label}
+            {translateUiLiteral(meta.label)}
           </span>
           {taskRef && (
             <>
@@ -336,7 +339,7 @@ export const AttentionQueueRow = memo(function AttentionQueueRow({
           : {})}
       >
         <span className={cn("line-clamp-2 text-sm font-medium text-foreground", ANALYTICS_MASK_CLASS)} title={item.subject.title ?? undefined}>
-          {item.subject.title ?? meta.label}
+          {item.subject.title ?? translateUiLiteral(meta.label)}
         </span>
         <p className={cn("mt-0.5 line-clamp-2 text-xs text-muted-foreground", ANALYTICS_MASK_CLASS)}>{detailLine}</p>
       </div>
@@ -525,7 +528,7 @@ function CompactDecisionActions({
       // A policy denial is permanent, so it keeps the server's reason and names
       // the real responder instead of asking for a retry that will fail again.
       pushToast({
-        title: `Could not ${decisionLabel(action)}`,
+        title: translateUiLiteral(`Could not ${decisionLabel(action)}`),
         body: interactionResolutionErrorMessage(error, audience),
         tone: "error",
       });
@@ -554,7 +557,7 @@ function CompactDecisionActions({
           }}
         >
           {decision.isPending && decision.variables === action && <Loader2 className="h-3 w-3 animate-spin" />}
-          {label}
+          {translateUiLiteral(label)}
         </Button>
       ))}
     </div>
@@ -568,9 +571,9 @@ function decisionLabel(action: CompactDecisionAction): string {
 }
 
 function compactDecisionSuccessLabel(sourceKind: AttentionItem["sourceKind"], action: CompactDecisionAction): string {
-  if (sourceKind === "approval") return `Approval ${decisionLabel(action)}`;
-  if (sourceKind === "join_request") return `Join request ${decisionLabel(action)}`;
-  return action === "accept" ? "Confirmation accepted" : "Confirmation declined";
+  if (sourceKind === "approval") return translateUiLiteral("Approval {{value1}}", [translateUiLiteral(decisionLabel(action))]);
+  if (sourceKind === "join_request") return translateUiLiteral("Join request {{value1}}", [translateUiLiteral(decisionLabel(action))]);
+  return translateUiLiteral(action === "accept" ? "Confirmation accepted" : "Confirmation declined");
 }
 
 function decisionVerbVariant(verb: AttentionItem["decisionVerbs"][number]): "default" | "outline" | "destructive" {

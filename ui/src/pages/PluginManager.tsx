@@ -44,7 +44,7 @@ function firstNonEmptyLine(value: string | null | undefined): string | null {
 }
 
 function getPluginErrorSummary(plugin: PluginRecord): string {
-  return firstNonEmptyLine(plugin.lastError) ?? "Plugin entered an error state without a stored error message.";
+  return firstNonEmptyLine(plugin.lastError) ?? translateUiLiteral("Plugin entered an error state without a stored error message.");
 }
 
 function isExperimentalPluginIdentity(input: {
@@ -321,7 +321,7 @@ export function PluginManager() {
                             variant={installedPlugin.status === "ready" ? "default" : "secondary"}
                             className={installedPlugin.status === "ready" ? "bg-green-600 hover:bg-green-700" : ""}
                           >
-                            {installedPlugin.status}
+                            {translateUiLiteral(installedPlugin.status)}
                           </Badge>
                         ) : (
                           <Badge variant="secondary">Not installed</Badge>
@@ -479,7 +479,7 @@ export function PluginManager() {
                             plugin.status === "ready" ? "bg-green-600 hover:bg-green-700" : ""
                           )}
                         >
-                          {plugin.status}
+                          {translateUiLiteral(plugin.status)}
                         </Badge>
                         <Button
                           variant="outline"

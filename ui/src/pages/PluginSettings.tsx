@@ -1,3 +1,4 @@
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
 import { useSettingsBreadcrumbLabel } from "@/i18n/use-settings-breadcrumb-label";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -164,7 +165,7 @@ export function PluginSettings() {
     return <Navigate to="/company/settings/instance/plugins" replace />;
   }
 
-  const displayStatus = plugin.status;
+  const displayStatus = translateUiLiteral(plugin.status);
   const statusVariant =
     plugin.status === "ready"
       ? "default"
@@ -335,7 +336,7 @@ export function PluginSettings() {
                             <div className="flex justify-between">
                               <span className="text-muted-foreground">Status</span>
                               <Badge variant={dashboardData.worker.status === "running" ? "default" : "secondary"}>
-                                {dashboardData.worker.status}
+                                {translateUiLiteral(dashboardData.worker.status)}
                               </Badge>
                             </div>
                             <div className="flex justify-between">
@@ -395,7 +396,7 @@ export function PluginSettings() {
                                     {run.jobKey ?? run.jobId.slice(0, 8)}
                                   </span>
                                   <Badge variant="outline" className="px-1 py-0 text-(length:--text-nano)">
-                                    {run.trigger}
+                                    {translateUiLiteral(run.trigger)}
                                   </Badge>
                                 </div>
                                 <div className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
@@ -506,7 +507,7 @@ export function PluginSettings() {
                       <div className="flex items-center justify-between">
                         <span className="text-muted-foreground">Overall</span>
                         <Badge variant={healthData.healthy ? "default" : "destructive"}>
-                          {healthData.status}
+                          {translateUiLiteral(healthData.status)}
                         </Badge>
                       </div>
 
@@ -1201,15 +1202,15 @@ function formatRelativeTime(isoString: string): string {
   const then = new Date(isoString).getTime();
   const diffMs = now - then;
 
-  if (diffMs < 0) return "just now";
+  if (diffMs < 0) return translateUiLiteral("just now");
   const seconds = Math.floor(diffMs / 1000);
-  if (seconds < 60) return `${seconds}s ago`;
+  if (seconds < 60) return translateUiLiteral("{{value1}}s ago", [String(seconds)]);
   const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes}m ago`;
+  if (minutes < 60) return translateUiLiteral("{{value1}}m ago", [String(minutes)]);
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
+  if (hours < 24) return translateUiLiteral("{{value1}}h ago", [String(hours)]);
   const days = Math.floor(hours / 24);
-  return `${days}d ago`;
+  return translateUiLiteral("{{value1}}d ago", [String(days)]);
 }
 
 /**
@@ -1236,7 +1237,7 @@ function JobStatusDot({ status }: { status: string }) {
   return (
     <span
       className={`inline-block h-2 w-2 rounded-full shrink-0 ${colorClass}`}
-      title={status}
+      title={translateUiLiteral(status)}
     />
   );
 }
@@ -1256,7 +1257,7 @@ function DeliveryStatusDot({ status }: { status: string }) {
   return (
     <span
       className={`inline-block h-2 w-2 rounded-full shrink-0 ${colorClass}`}
-      title={status}
+      title={translateUiLiteral(status)}
     />
   );
 }

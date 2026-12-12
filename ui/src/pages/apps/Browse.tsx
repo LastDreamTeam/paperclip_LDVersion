@@ -290,20 +290,20 @@ function additionalConnectionHref(
 
 function connectionState(connection: ToolConnection): ConnectionState {
   if (isRetiredComposioConnection(connection)) {
-    return { kind: "attention", label: "Retired", message: RETIRED_COMPOSIO_MESSAGE };
+    return { kind: "attention", label: "Retired", message: translateUiLiteral(RETIRED_COMPOSIO_MESSAGE) };
   }
   if (connection.status === "draft") {
     return {
       kind: "draft",
       label: "Setup incomplete",
-      message: "Finish setup before agents can use this account.",
+      message: translateUiLiteral("Finish setup before agents can use this account."),
     };
   }
   if (connection.enabled === false || connection.status === "disabled") {
     return {
       kind: "paused",
       label: "Paused",
-      message: "Agents can’t use this account right now.",
+      message: translateUiLiteral("Agents can’t use this account right now."),
     };
   }
   if ((connection.connectionPurpose === "ai" && (connection.healthStatus !== "ok" || aiSubscriptionNeedsIsolatedLogin(connection.config))) || isToolConnectionAttentionHealth(connection.healthStatus)) {
@@ -314,8 +314,8 @@ function connectionState(connection: ToolConnection): ConnectionState {
         connection.healthMessage ??
         connection.lastError ??
         (connection.authKind === "oauth"
-          ? "Sign in again to restore access."
-          : "Replace the credential to restore access."),
+          ? translateUiLiteral("Sign in again to restore access.")
+          : translateUiLiteral("Replace the credential to restore access.")),
     };
   }
   return { kind: "connected", label: "Connected", message: null };
@@ -332,11 +332,11 @@ function upstreamAccountState(connection: ToolConnection, snapshot: UpstreamAppS
   const gatewayState = connectionState(connection);
   return gatewayState.kind !== "connected" ? gatewayState
     : snapshot.freshness === "stale" || snapshot.errorAt || Date.now() - new Date(snapshot.checkedAt).getTime() > 5 * 60_000
-      ? { kind: "attention", label: "Not verified", message: "Last known account · Refresh to verify" }
-    : account.status === "UNVERIFIED" ? { kind: "attention", label: "Not verified", message: "Account found upstream · Authorization not verified" }
+      ? { kind: "attention", label: "Not verified", message: translateUiLiteral("Last known account · Refresh to verify") }
+    : account.status === "UNVERIFIED" ? { kind: "attention", label: "Not verified", message: translateUiLiteral("Account found upstream · Authorization not verified") }
     : account.status === "ACTIVE" ? { kind: "connected", label: "Connected", message: null }
-    : account.status === "INITIATED" ? { kind: "draft", label: "Waiting for sign-in", message: "Finish connecting this account." }
-    : { kind: "attention", label: "Needs sign-in", message: "Sign in again to restore access." };
+    : account.status === "INITIATED" ? { kind: "draft", label: "Waiting for sign-in", message: translateUiLiteral("Finish connecting this account.") }
+    : { kind: "attention", label: "Needs sign-in", message: translateUiLiteral("Sign in again to restore access.") };
 }
 
 export function pendingFirstSignInOnlyApplicationIds(
@@ -1817,18 +1817,18 @@ function ConnectionStatusIcon({ state }: { state: ConnectionState }) {
     return (
       <span
         className="mt-0.5 text-emerald-600 dark:text-emerald-400"
-        title={state.label}
+        title={translateUiLiteral(state.label)}
       >
         <Check className="h-4 w-4" aria-hidden="true" />
-        <span className="sr-only">{state.label}</span>
+        <span className="sr-only">{translateUiLiteral(state.label)}</span>
       </span>
     );
   }
   if (state.kind === "attention") {
     return (
-      <span className="mt-0.5 text-destructive" title={state.label}>
+      <span className="mt-0.5 text-destructive" title={translateUiLiteral(state.label)}>
         <AlertTriangle className="h-4 w-4" aria-hidden="true" />
-        <span className="sr-only">{state.label}</span>
+        <span className="sr-only">{translateUiLiteral(state.label)}</span>
       </span>
     );
   }
@@ -1836,17 +1836,17 @@ function ConnectionStatusIcon({ state }: { state: ConnectionState }) {
     return (
       <span
         className="mt-0.5 text-amber-600 dark:text-amber-400"
-        title={state.label}
+        title={translateUiLiteral(state.label)}
       >
         <Clock3 className="h-4 w-4" aria-hidden="true" />
-        <span className="sr-only">{state.label}</span>
+        <span className="sr-only">{translateUiLiteral(state.label)}</span>
       </span>
     );
   }
   return (
-    <span className="mt-0.5 text-muted-foreground" title={state.label}>
+    <span className="mt-0.5 text-muted-foreground" title={translateUiLiteral(state.label)}>
       <PauseCircle className="h-4 w-4" aria-hidden="true" />
-      <span className="sr-only">{state.label}</span>
+      <span className="sr-only">{translateUiLiteral(state.label)}</span>
     </span>
   );
 }

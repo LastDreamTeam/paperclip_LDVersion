@@ -1,3 +1,5 @@
+import { useTranslation } from "@/i18n";
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
 import { connectionRemovalToast, GOOGLE_CONTENT_DELETION_NOTICE } from "@/features/connections/googleAccessRemoval";
 import { useAuthorizationWindow } from "@/hooks/useAuthorizationWindow";
 import { isGoogleWorkspaceConnectionConfig, isRetiredComposioConnection, RETIRED_COMPOSIO_MESSAGE } from "@paperclipai/shared";
@@ -127,6 +129,7 @@ export function Connections() {
   const { pushToast } = useToast();
   const { selectedCompany, selectedCompanyId } = useCompany();
   const { setBreadcrumbs } = useBreadcrumbs();
+  const { i18n } = useTranslation();
   const reviewCount = useReviewCount();
   const [filter, setFilter] = useState<StatusFilter>("all");
   const [connectionToDelete, setConnectionToDelete] = useState<{
@@ -138,11 +141,11 @@ export function Connections() {
 
   useEffect(() => {
     setBreadcrumbs([
-      { label: "Plugins", href: "/apps" },
-      { label: "Connections" },
+      { label: translateUiLiteral("Plugins"), href: "/apps" },
+      { label: translateUiLiteral("Connections") },
     ]);
     return () => setBreadcrumbs([]);
-  }, [setBreadcrumbs]);
+  }, [setBreadcrumbs, i18n.resolvedLanguage]);
 
   const galleryQuery = useQuery({
     queryKey: queryKeys.apps.gallery(selectedCompanyId ?? "__none__"),
@@ -429,15 +432,15 @@ export function Connections() {
                   const { application, connection, status } = row;
                   const attention = rowNeedsAttention(row);
                   const hint =
-                    connection && isRetiredComposioConnection(connection) ? RETIRED_COMPOSIO_MESSAGE :
+                    connection && isRetiredComposioConnection(connection) ? translateUiLiteral(RETIRED_COMPOSIO_MESSAGE) :
                     status.tone === "attention"
                       ? connection?.authKind === "oauth"
-                        ? "Reconnect required — sign in again to restore access."
-                        : "The key stopped working — reconnect to fix."
+                        ? translateUiLiteral("Reconnect required — sign in again to restore access.")
+                        : translateUiLiteral("The key stopped working — reconnect to fix.")
                       : status.tone === "paused"
-                        ? "Paused — agents can’t use it right now."
+                        ? translateUiLiteral("Paused — agents can’t use it right now.")
                         : status.tone === "not_connected"
-                          ? "Connect it so agents can use it."
+                          ? translateUiLiteral("Connect it so agents can use it.")
                           : row.displayName !== application.name
                             ? application.name
                             : null;
@@ -481,7 +484,7 @@ export function Connections() {
                       </td>
                       <td className="px-4 py-3">
                         <span className="text-xs font-medium text-foreground">
-                          {connection ? connectionTypeLabel(connection.credentialPolicy) : "—"}
+                          {connection ? translateUiLiteral(connectionTypeLabel(connection.credentialPolicy)) : "—"}
                         </span>
                       </td>
                       <td className="px-4 py-3">
@@ -494,7 +497,7 @@ export function Connections() {
                             STATUS_CLASS[status.tone],
                           )}
                         >
-                          {status.label}
+                          {translateUiLiteral(status.label)}
                         </span>
                       </td>
                       <td className="px-4 py-3">
@@ -515,7 +518,7 @@ export function Connections() {
                               navigate(appHref);
                             }}
                           >
-                            {actionLabel}
+                            {translateUiLiteral(actionLabel)}
                           </Button>
                           {connection && (
                             <Button

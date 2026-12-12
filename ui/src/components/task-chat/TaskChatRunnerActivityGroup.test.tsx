@@ -3,6 +3,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
+import { setLocale } from "@/i18n";
 import { TaskChatRunnerActivityGroup } from "./TaskChatRunnerActivityGroup";
 import type { TaskChatActivityPhaseItem, TaskChatToolItem } from "./task-chat-model";
 
@@ -45,6 +46,28 @@ function renderGroup(item: TaskChatActivityPhaseItem, defaultExpanded = false) {
 }
 
 describe("TaskChatRunnerActivityGroup disclosure carets", () => {
+  it("translates expanded activity and elapsed time, preserving the raw command", async () => {
+    await setLocale("zh-CN");
+    try {
+      const el = renderGroup({
+        id: "phase-localized",
+        kind: "activity_phase",
+        active: false,
+        summary: "",
+        items: [
+          { ...toolItem("cmd", "Bash", "echo 'Read files'"), durationMs: 62_000 },
+          toolItem("grep", "Grep", "Open"),
+        ],
+      }, true);
+      expect(el.textContent).toContain("已运行命令");
+      expect(el.textContent).toContain("已搜索文件");
+      expect(el.textContent).toContain("echo 'Read files'");
+      expect(el.textContent).toContain("1 分 02 秒");
+    } finally {
+      await setLocale("en");
+    }
+  });
+
   it("fades out the completed status summary caret unless hovered, focused, or expanded", () => {
     const phase: TaskChatActivityPhaseItem = {
       id: "phase-completed",

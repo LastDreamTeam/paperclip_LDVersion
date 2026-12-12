@@ -1,3 +1,6 @@
+import { useMemo } from "react";
+import { useTranslation } from "@/i18n";
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
 import { EmptyState } from "@/components/EmptyState";
 import { Button } from "@/components/ui/button";
 import { useInfiniteQuery } from "@tanstack/react-query";
@@ -8,9 +11,10 @@ import { QueryErrorState, useQueryView } from "@/components/QueryView";
 import { HorizontalScrollViewport } from "@/components/HorizontalScrollViewport";
 import { FileText } from "lucide-react";
 
-const recordedTime = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
-
 export function InboxRunHistory({ companyId, userId }: { companyId: string; userId: string | null }) {
+  const { i18n } = useTranslation();
+  const locale = i18n.resolvedLanguage === "zh-CN" ? "zh-CN" : undefined;
+  const recordedTime = useMemo(() => new Intl.DateTimeFormat(locale, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }), [locale]);
   const query = useInfiniteQuery({ queryKey: [...queryKeys.attention(companyId), userId, "run-history"],
     initialPageParam: undefined as { at: string; id: string } | undefined,
     queryFn: ({ pageParam }) => attentionApi.runHistory(companyId, pageParam),
@@ -26,17 +30,17 @@ export function InboxRunHistory({ companyId, userId }: { companyId: string; user
     {view.kind !== "error" && runs?.length === 0 && <EmptyState placement="upper" message="No failed runs on visible tasks." />}
     {runs && runs.length > 0 && <HorizontalScrollViewport label="Run history columns">
       <table className="inbox-run-table" aria-labelledby="recent-run-history">
-        <thead><tr>{["Task", "Task ID", "Outcome", "Run log", "Recorded"].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
+        <thead><tr>{["Task", "Task ID", "Outcome", "Run log", "Recorded"].map(label => <th key={label} scope="col">{translateUiLiteral(label)}</th>)}</tr></thead>
         <tbody>{runs.map(run => {
           const recordedAt = new Date(run.recordedAt);
           return <tr key={run.runId}>
             <td><Link to={`/issues/${run.identifier ?? run.taskId}`} className="block max-w-xs truncate hover:underline" title={run.taskTitle}>{run.taskTitle}</Link></td>
             <td className="font-mono text-muted-foreground">{run.identifier ?? "—"}</td>
-            <td><div>{run.outcome}</div><div className="text-xs text-muted-foreground">{run.reason}</div></td>
-            <td><Link to={`/agents/${run.agentId}/runs/${run.runId}`} className="inline-flex items-center gap-1.5 hover:underline" aria-label={`${run.agentName} run log for ${run.identifier ?? run.taskTitle}`}>
+            <td><div>{translateUiLiteral(run.outcome)}</div><div className="text-xs text-muted-foreground">{translateUiLiteral(run.reason)}</div></td>
+            <td><Link to={`/agents/${run.agentId}/runs/${run.runId}`} className="inline-flex items-center gap-1.5 hover:underline" aria-label={translateUiLiteral("{{value1}} run log for {{value2}}", [run.agentName, run.identifier ?? run.taskTitle])}>
               <FileText aria-hidden className="size-3.5 shrink-0 text-muted-foreground" /><span className="max-w-40 truncate">{run.agentName}</span>
             </Link></td>
-            <td><time className="tabular-nums text-muted-foreground" dateTime={run.recordedAt} title={recordedAt.toLocaleString()}>{recordedTime.format(recordedAt)}</time></td>
+            <td><time className="tabular-nums text-muted-foreground" dateTime={run.recordedAt} title={recordedAt.toLocaleString(locale)}>{recordedTime.format(recordedAt)}</time></td>
           </tr>;
         })}</tbody>
       </table>

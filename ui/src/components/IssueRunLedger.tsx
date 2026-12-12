@@ -1,3 +1,5 @@
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
+import { workText, durationWords, workState } from "@/lib/work-display";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { AgentQueueWait } from "./AgentQueueWait";
 import { agentQueueWaitOf, isWaitingToStart } from "../lib/agent-queue-wait";
@@ -207,14 +209,14 @@ function formatDuration(
   const endMs = end ? new Date(end).getTime() : Date.now();
   if (!Number.isFinite(startMs) || !Number.isFinite(endMs)) return null;
   const totalSeconds = Math.max(0, Math.round((endMs - startMs) / 1000));
-  if (totalSeconds < 60) return `${totalSeconds}s`;
+  if (totalSeconds < 60) return workText`${totalSeconds}s`;
   const minutes = Math.floor(totalSeconds / 60);
   const seconds = totalSeconds % 60;
   if (minutes < 60)
-    return seconds > 0 ? `${minutes}m ${seconds}s` : `${minutes}m`;
+    return seconds > 0 ? workText`${minutes}m ${seconds}s` : workText`${minutes}m`;
   const hours = Math.floor(minutes / 60);
   const remainingMinutes = minutes % 60;
-  return remainingMinutes > 0 ? `${hours}h ${remainingMinutes}m` : `${hours}h`;
+  return remainingMinutes > 0 ? workText`${hours}h ${remainingMinutes}m` : workText`${hours}h`;
 }
 
 function toIsoString(value: string | Date | null | undefined) {
@@ -286,7 +288,7 @@ function mergeRuns(
 }
 
 function statusLabel(status: string) {
-  return status.replace(/_/g, " ");
+  return workState(status);
 }
 
 function isActiveRun(run: Pick<LedgerRun, "status" | "isLive">) {
@@ -298,11 +300,11 @@ function runSummary(
   agentMap: ReadonlyMap<string, Pick<Agent, "name">>,
 ) {
   const agentName = compactAgentName(run, agentMap);
-  if (run.status === "running") return `Running now by ${agentName}`;
-  if (run.status === "queued") return `Queued for ${agentName}`;
+  if (run.status === "running") return workText`Running now by ${agentName}`;
+  if (run.status === "queued") return workText`Queued for ${agentName}`;
   if (run.status === "scheduled_retry")
-    return `Automatic retry scheduled for ${agentName}`;
-  return `${statusLabel(run.status)} by ${agentName}`;
+    return workText`Automatic retry scheduled for ${agentName}`;
+  return workText`${statusLabel(run.status)} by ${agentName}`;
 }
 
 function livenessCopyForRun(run: LedgerRun) {
@@ -318,60 +320,60 @@ function stopReasonLabel(run: RunForIssue) {
   const effectiveTimeoutSec = readNumber(result?.effectiveTimeoutSec);
   const timeoutText =
     effectiveTimeoutSec && effectiveTimeoutSec > 0
-      ? `${effectiveTimeoutSec}s timeout`
+      ? workText`${effectiveTimeoutSec}s timeout`
       : null;
 
   if (timeoutFired || stopReason === "timeout") {
-    return timeoutText ? `timeout (${timeoutText})` : "timeout";
+    return timeoutText ? workText`timeout (${timeoutText})` : translateUiLiteral("timeout");
   }
   if (
     stopReason === "max_turns_exhausted" ||
     stopReason === "turn_limit_exhausted"
   )
-    return "max turns exhausted";
-  if (stopReason === "budget_paused") return "budget paused";
-  if (stopReason === "cancelled") return "cancelled";
-  if (stopReason === "paused") return "paused by a user";
-  if (stopReason === "process_lost") return "process lost";
+    return translateUiLiteral("max turns exhausted");
+  if (stopReason === "budget_paused") return translateUiLiteral("budget paused");
+  if (stopReason === "cancelled") return translateUiLiteral("cancelled");
+  if (stopReason === "paused") return translateUiLiteral("paused by a user");
+  if (stopReason === "process_lost") return translateUiLiteral("process lost");
   if (stopReason === "unmanaged_background_task_stopped")
-    return "unmanaged background task stopped";
+    return translateUiLiteral("unmanaged background task stopped");
   if (stopReason === "adapter_failed") {
     // Older runs have no recorded cause and keep the plain label.
     const failureCause = normalizeRunFailureCause(run.failureCause);
-    return failureCause ? `adapter failed (${failureCause})` : "adapter failed";
+    return failureCause ? workText`adapter failed (${failureCause})` : translateUiLiteral("adapter failed");
   }
   if (stopReason === "completed")
-    return timeoutText ? `completed (${timeoutText})` : "completed";
+    return timeoutText ? workText`completed (${timeoutText})` : translateUiLiteral("completed");
   return timeoutText;
 }
 
 function stopStatusLabel(run: LedgerRun, stopReason: string | null) {
   if (stopReason) return stopReason;
-  if (run.status === "scheduled_retry") return "Retry pending";
-  if (run.status === "queued") return "Waiting to start";
-  if (run.status === "running") return "Still running";
-  if (!run.livenessState) return "Unavailable";
-  return "No stop reason";
+  if (run.status === "scheduled_retry") return translateUiLiteral("Retry pending");
+  if (run.status === "queued") return translateUiLiteral("Waiting to start");
+  if (run.status === "running") return translateUiLiteral("Still running");
+  if (!run.livenessState) return translateUiLiteral("Unavailable");
+  return translateUiLiteral("No stop reason");
 }
 
 function lastUsefulActionLabel(run: LedgerRun) {
-  if (run.status === "scheduled_retry") return "Waiting for next attempt";
+  if (run.status === "scheduled_retry") return translateUiLiteral("Waiting for next attempt");
   if (run.lastUsefulActionAt) return relativeTime(run.lastUsefulActionAt);
-  if (isActiveRun(run)) return "No action recorded yet";
+  if (isActiveRun(run)) return translateUiLiteral("No action recorded yet");
   if (
     run.livenessState === "plan_only" ||
     run.livenessState === "needs_followup"
   ) {
-    return "No concrete action";
+    return translateUiLiteral("No concrete action");
   }
-  if (run.livenessState === "empty_response") return "No useful output";
-  if (!run.livenessState) return "Unavailable";
-  return "None recorded";
+  if (run.livenessState === "empty_response") return translateUiLiteral("No useful output");
+  if (!run.livenessState) return translateUiLiteral("Unavailable");
+  return translateUiLiteral("None recorded");
 }
 
 function continuationLabel(run: LedgerRun) {
   if (!run.continuationAttempt || run.continuationAttempt <= 0) return null;
-  return `Continuation attempt ${run.continuationAttempt}`;
+  return workText`Continuation attempt ${run.continuationAttempt}`;
 }
 
 function hasExhaustedContinuation(run: RunForIssue) {
@@ -401,13 +403,13 @@ function compactAgentName(
 function formatSilenceAge(ms: number | null | undefined) {
   if (!ms || ms <= 0) return null;
   const totalMinutes = Math.floor(ms / 60_000);
-  if (totalMinutes < 1) return "under 1 minute";
+  if (totalMinutes < 1) return translateUiLiteral("under 1 minute");
   if (totalMinutes < 60)
-    return `${totalMinutes} minute${totalMinutes === 1 ? "" : "s"}`;
+    return durationWords(totalMinutes * 60);
   const hours = Math.floor(totalMinutes / 60);
   const minutes = totalMinutes % 60;
-  if (minutes === 0) return `${hours} hour${hours === 1 ? "" : "s"}`;
-  return `${hours}h ${minutes}m`;
+  if (minutes === 0) return durationWords(hours * 3600);
+  return workText`${hours}h ${minutes}m`;
 }
 
 function canBoardRecordWatchdogDecision(
@@ -911,9 +913,9 @@ export function IssueRunLedgerContent({
                       "rounded-md border px-1.5 py-0.5 text-(length:--text-micro) font-medium",
                       liveness.tone,
                     )}
-                    title={liveness.description}
+                    title={translateUiLiteral(liveness.description)}
                   >
-                    {liveness.label}
+                    {translateUiLiteral(liveness.label)}
                   </span>
                   {exhausted ? (
                     <span className="rounded-md border border-red-500/30 bg-red-500/10 px-1.5 py-0.5 text-(length:--text-micro) font-medium text-red-700 dark:text-red-300">
@@ -943,7 +945,7 @@ export function IssueRunLedgerContent({
                         RUN_OUTPUT_SILENCE_COPY[run.outputSilence.level]?.tone,
                       )}
                     >
-                      {RUN_OUTPUT_SILENCE_COPY[run.outputSilence.level]?.label}
+                      {translateUiLiteral(RUN_OUTPUT_SILENCE_COPY[run.outputSilence.level]?.label ?? "")}
                     </span>
                   ) : null}
                   {sourceResolvedFold ? <SourceResolvedFoldBadge /> : null}

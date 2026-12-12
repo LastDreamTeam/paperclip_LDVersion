@@ -1,3 +1,4 @@
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
 import { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { IssueComment } from "@paperclipai/shared";
@@ -57,7 +58,7 @@ const WAITING_MESSAGES = [
 function getCyclingMessage(messages: string[], elapsed: number, agentName: string): string {
   // Cycle through messages every 5 seconds
   const idx = Math.floor(elapsed / 5) % messages.length;
-  return `${agentName} · ${messages[idx]}`;
+  return `${agentName} · ${translateUiLiteral(messages[idx])}`;
 }
 
 function getRunStatusMessage(status: string, agentName: string, elapsed: number): string {
@@ -67,15 +68,15 @@ function getRunStatusMessage(status: string, agentName: string, elapsed: number)
     case "running":
       return getCyclingMessage(RUNNING_MESSAGES, elapsed, agentName);
     case "succeeded":
-      return `${agentName} finished`;
+      return translateUiLiteral("{{value1}} finished", [String(agentName)]);
     case "failed":
-      return `${agentName} encountered an error`;
+      return translateUiLiteral("{{value1}} encountered an error", [String(agentName)]);
     case "cancelled":
-      return `${agentName}'s run was cancelled`;
+      return translateUiLiteral("{{value1}}'s run was cancelled", [String(agentName)]);
     case "timed_out":
-      return `${agentName}'s run timed out`;
+      return translateUiLiteral("{{value1}}'s run timed out", [String(agentName)]);
     default:
-      return `${agentName} is thinking...`;
+      return translateUiLiteral("{{value1}} is thinking...", [String(agentName)]);
   }
 }
 

@@ -265,7 +265,7 @@ export function formatJoinRequestInboxLabel(
   },
 ) {
   if (joinRequest.requestType !== "human") {
-    return `Agent join request${joinRequest.agentName ? `: ${joinRequest.agentName}` : ""}`;
+    return joinRequest.agentName ? translateUiLiteral("Agent join request: {{value1}}", [joinRequest.agentName]) : translateUiLiteral("Agent join request");
   }
 
   const requesterName = nonEmptyLabel(joinRequest.requesterUser?.name);
@@ -278,7 +278,7 @@ export function formatJoinRequestInboxLabel(
   if (requesterEmail) return requesterEmail;
   if (requesterName) return requesterName;
   if (requesterId) return requesterId;
-  return "Human join request";
+  return translateUiLiteral("Human join request");
 }
 
 
