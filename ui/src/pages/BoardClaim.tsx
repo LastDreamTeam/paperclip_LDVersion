@@ -45,7 +45,7 @@ export function BoardClaimPage() {
   });
 
   if (!token || !code) {
-    return <div className="mx-auto max-w-xl py-10 text-sm text-destructive">{t("pages.boardClaim.invalidBoardClaimUrl", { defaultValue: "Invalid board claim URL." })}</div>;
+    return <div className="mx-auto max-w-xl py-10 text-sm text-destructive">{t("pages.boardClaim.invalidBoardClaimUrl", { defaultValue: "Invalid ownership claim URL." })}</div>;
   }
 
   if (statusQuery.isLoading || sessionQuery.isLoading) {
@@ -59,7 +59,7 @@ export function BoardClaimPage() {
           <QueryErrorState
             size="panel"
             error={statusView.error}
-            action="load the board claim challenge"
+            action="load the instance ownership claim"
             onRetry={statusView.retry}
             retrying={statusView.isFetching}
           />
@@ -77,12 +77,12 @@ export function BoardClaimPage() {
     return (
       <div className="mx-auto max-w-xl py-10">
         <Card className="block p-6">
-          <h1 className="text-lg font-semibold">{t("pages.boardClaim.ownershipClaimed", { defaultValue: "Board ownership claimed" })}</h1>
+          <h1 className="text-lg font-semibold">{t("pages.boardClaim.ownershipClaimed", { defaultValue: "Instance ownership claimed" })}</h1>
           <p className="mt-2 text-sm text-muted-foreground">
             {t("pages.boardClaim.ownershipClaimedBody", { defaultValue: "This instance is now linked to your authenticated user." })}
           </p>
           <Button asChild className="mt-4">
-            <Link to="/">{t("pages.boardClaim.openBoard", { defaultValue: "Open board" })}</Link>
+            <Link to="/">{t("pages.boardClaim.openBoard", { defaultValue: "Open Paperclip" })}</Link>
           </Button>
         </Card>
       </div>
@@ -95,7 +95,7 @@ export function BoardClaimPage() {
         <Card className="block p-6">
           <h1 className="text-lg font-semibold">{t("pages.boardClaim.signInRequired", { defaultValue: "Sign in required" })}</h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            {t("pages.boardClaim.signInRequiredBody", { defaultValue: "Sign in or create an account, then return to this page to claim Board ownership." })}
+            {t("pages.boardClaim.signInRequiredBody", { defaultValue: "Sign in or create an account, then return to this page to claim Instance ownership." })}
           </p>
           <Button asChild className="mt-4">
             <Link to={`/auth?next=${encodeURIComponent(currentPath)}`}>{t("pages.boardClaim.signInCreateAccount", { defaultValue: "Sign in / Create account" })}</Link>
@@ -108,7 +108,7 @@ export function BoardClaimPage() {
   return (
     <div className="mx-auto max-w-xl py-10">
       <Card className="block p-6">
-        <h1 className="text-xl font-semibold">{t("pages.boardClaim.claimBoardOwnership", { defaultValue: "Claim Board ownership" })}</h1>
+        <h1 className="text-xl font-semibold">{t("pages.boardClaim.claimBoardOwnership", { defaultValue: "Claim Instance ownership" })}</h1>
         <p className="mt-2 text-sm text-muted-foreground">
           {t("pages.boardClaim.claimBoardOwnershipBody", { defaultValue: "This will promote your user to instance admin and migrate organization ownership access from local trusted mode." })}
         </p>

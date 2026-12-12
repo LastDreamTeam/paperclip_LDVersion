@@ -1,10 +1,13 @@
-import { supportsLocalAiLogin } from "../services/local-ai-login-policy.js";
+import { markCloudBootstrapReady, measureCloudBootstrapPhase, observeCloudBootstrapHealth } from "../services/cloud-bootstrap-diagnostics.js";
+import { supportsHostedGoogleAiLogin, supportsLocalAiLogin } from "../services/local-ai-login-policy.js";
 import { randomUUID, timingSafeEqual } from "node:crypto";
 import { Router } from "express";
+import { onboardingModels } from "../services/onboarding-models.js";
 import type { Db } from "@paperclipai/db";
 import { and, count, eq, gt, inArray, isNull, sql } from "drizzle-orm";
 import { heartbeatRuns, instanceUserRoles, invites } from "@paperclipai/db";
 import type { DeploymentExposure, DeploymentMode } from "@paperclipai/shared";
+import { checkBranchUpdate, deploymentBranch, installedBranchSha, usesBranchUpdates } from "@paperclipai/shared/branch-update";
 import {
   readPersistedDevServerStatus,
   removeDevServerRestartRequest,
@@ -20,6 +23,8 @@ import {
 } from "../services/cloud-instance.js";
 import { getCloudRuntimeIdentity } from "../services/cloud-runtime-identity.js";
 import { getHiddenSettings } from "../services/settings-visibility.js";
+import { getAvailableHarnesses } from "../services/harness-availability.js";
+import { getNativeConnectorYieldOverrides } from "../services/connection-native-yield.js";
 import {
   inspectDatabaseBackupHealth,
   type DatabaseBackupHealthStatus,
@@ -102,12 +107,16 @@ function getCloudHealthStatus(env: CloudInstanceEnv) {
   const context = getCloudStackContext(env);
   if (!context) return undefined;
   const runtimeIdentity = env === process.env ? getCloudRuntimeIdentity() : null;
+  const availableHarnesses = getAvailableHarnesses(env);
+  const nativeConnectorYieldOverrides = getNativeConnectorYieldOverrides(env);
 
   return {
     managed: true as const,
     managedBy: "paperclip-cloud" as const,
     stackSlug: context.stackSlug,
     cloudBaseUrl: context.cloudOrigin,
+    ...(availableHarnesses !== undefined ? { availableHarnesses } : {}),
+    ...(nativeConnectorYieldOverrides !== undefined ? { nativeConnectorYieldOverrides } : {}),
     ...(runtimeIdentity ? {
       runtimeIdentity: {
         canonicalOrigin: runtimeIdentity.canonicalOrigin,
@@ -136,6 +145,39 @@ export function healthRoutes(
   },
 ) {
   const router = Router();
+  const env = opts.runtimeEnv ?? process.env;
+  const root = new URL("../../../", import.meta.url);
+  const branchChecks = usesBranchUpdates(root, env) && env.PAPERCLIP_UPDATE_CHECK !== "0";
+  let cached: Awaited<ReturnType<typeof checkBranchUpdate>> | undefined;
+  let pending: ReturnType<typeof checkBranchUpdate> | undefined;
+
+  // Share one bounded lookup across tabs. Board health polls never wait for GitHub.
+  function checkDeployment(manual: boolean) {
+    if (pending) return pending;
+    const ttl = manual || cached?.status === "unknown" ? 120_000 : 30 * 60_000;
+    if (cached && Date.now() - Date.parse(cached.checkedAt) < ttl) return Promise.resolve(cached);
+    const sha = installedBranchSha(root, env, () => {
+      const { git } = opts.serverInfo ?? getServerInfoSnapshot();
+      return git.available ? git.fullSha : null;
+    });
+    pending = checkBranchUpdate(sha)
+      .then((result) => (cached = result))
+      .finally(() => { pending = undefined; });
+    return pending;
+  }
+
+  router.get("/update-check", async (req, res) => {
+    if (opts.deploymentMode === "authenticated" && req.actor?.type !== "board") {
+      res.status(403).json({ error: "board_access_required" });
+      return;
+    }
+    if (!branchChecks) {
+      res.status(404).json({ error: "branch_check_disabled" });
+      return;
+    }
+    const result = await checkDeployment(true);
+    res.set("Cache-Control", "no-store").status(result.status === "unknown" ? 503 : 200).json(result);
+  });
 
   router.post("/dev-server/restart", async (req, res) => {
     const actorType = "actor" in req ? req.actor?.type : null;
@@ -230,7 +272,7 @@ export function healthRoutes(
     });
   });
 
-  router.get("/", async (req, res) => {
+  router.get("/", observeCloudBootstrapHealth(async (req, res) => {
     const actorType = "actor" in req ? req.actor?.type : null;
     const exposeFullDetails = shouldExposeFullHealthDetails(
       actorType,
@@ -241,6 +283,7 @@ export function healthRoutes(
     const healthStatus =
       startupRecovery.phase === "ready" ? "ok" : "starting";
     const cloud = getCloudHealthStatus(runtimeEnv);
+    const preferredOnboardingModels = onboardingModels(runtimeEnv);
     // Operator-hidden settings ride every response (like `cloud`): the list
     // holds UI surface names only, and the settings nav needs it before any
     // fuller-detail fetch. Omitted entirely when nothing is hidden, so
@@ -257,6 +300,9 @@ export function healthRoutes(
     // one, unlike the fuller `serverInfo` block. Deploy tooling (and anyone)
     // can read which commit this server is running without authenticating.
     const commit = serverInfo.git.available ? serverInfo.git.fullSha : null;
+    const checkForBoard = branchChecks && actorType === "board" && !opts.isWarmStandby?.();
+    if (checkForBoard) void checkDeployment(false);
+    const update = checkForBoard ? { update: cached ?? { channel: deploymentBranch, status: "checking" } } : {};
     const exposeDevServerDetails =
       exposeFullDetails || hasDevServerStatusToken(req.get("x-paperclip-dev-server-status-token"));
     // Workspace readiness names the instance and execution workspace that
@@ -280,6 +326,8 @@ export function healthRoutes(
               serverVersion: serverVersion,
               commit,
               serverInfo,
+              ...update,
+              ...(Object.keys(preferredOnboardingModels).length ? { onboardingModels: preferredOnboardingModels } : {}),
               ...(cloud ? { cloud } : {}),
               ...(hiddenSettings.length ? { hiddenSettings } : {}),
             }
@@ -312,14 +360,14 @@ export function healthRoutes(
     }
 
     try {
-      await db.execute(sql`SELECT 1`);
+      await measureCloudBootstrapPhase("health.database_probe", () => db.execute(sql`SELECT 1`));
     } catch (error) {
       logger.warn({ err: error }, "Health check database probe failed");
       // Carry readiness on the unhealthy response too: the seed phase recorded on
       // disk is exactly what tells an operator whether this is a half-finished
       // restore or a database that died after being verified.
       const workspace = exposeWorkspaceReadiness
-        ? await resolveWorkspaceReadiness({ db, handoffSubject }).catch(() => null)
+        ? await measureCloudBootstrapPhase("health.details", () => resolveWorkspaceReadiness({ db, handoffSubject })).catch(() => null)
         : null;
       res.status(503).json({
         status: "unhealthy",
@@ -372,7 +420,7 @@ export function healthRoutes(
     let devServer: ReturnType<typeof toDevServerHealthStatus> | undefined;
     if (exposeDevServerDetails && persistedDevServerStatus && typeof (db as { select?: unknown }).select === "function") {
       const instanceSettings = instanceSettingsService(db);
-      const experimentalSettings = await instanceSettings.getExperimental();
+      const experimentalSettings = await measureCloudBootstrapPhase("health.details", () => instanceSettings.getExperimental());
       const activeRunCount = await db
         .select({ count: count() })
         .from(heartbeatRuns)
@@ -386,23 +434,24 @@ export function healthRoutes(
     }
 
     const workspaceReadiness = exposeWorkspaceReadiness
-      ? await resolveWorkspaceReadiness({ db, handoffSubject }).catch((error) => {
+      ? await measureCloudBootstrapPhase("health.details", () => resolveWorkspaceReadiness({ db, handoffSubject })).catch((error) => {
           logger.warn({ err: error }, "workspace readiness probe failed");
           return null;
         })
       : null;
 
     const databaseBackup = opts.databaseBackupHealth
-      ? inspectDatabaseBackupHealth(opts.databaseBackupHealth)
+      ? await measureCloudBootstrapPhase("health.details", () => inspectDatabaseBackupHealth(opts.databaseBackupHealth!))
       : undefined;
     const warnings = databaseBackup?.warnings.length ? databaseBackup.warnings : undefined;
     const nativeRecovery = exposeFullDetails
-      ? await nativeRestartRecoverySummary(db).catch((error) => {
+      ? await measureCloudBootstrapPhase("health.details", () => nativeRestartRecoverySummary(db)).catch((error) => {
           logger.warn({ err: error }, "native recovery health summary failed");
           return {};
         })
       : undefined;
 
+    markCloudBootstrapReady(healthStatus === "ok" && bootstrapStatus === "ready");
     if (!exposeFullDetails) {
       const redactedDatabaseBackup = databaseBackup ? redactedDatabaseBackupHealth(databaseBackup) : undefined;
       const redactedWarnings = redactedDatabaseBackup?.warnings.length ? redactedDatabaseBackup.warnings : undefined;
@@ -411,6 +460,7 @@ export function healthRoutes(
         deploymentMode: opts.deploymentMode,
         deploymentExposure: opts.deploymentExposure,
         localAiLoginSupported: supportsLocalAiLogin(opts),
+        hostedGoogleAiLoginSupported: supportsHostedGoogleAiLogin(opts),
         commit,
         bootstrapStatus,
         bootstrapInviteActive,
@@ -430,11 +480,14 @@ export function healthRoutes(
     res.json({
       status: healthStatus,
       version: serverVersion,
+      ...(Object.keys(preferredOnboardingModels).length ? { onboardingModels: preferredOnboardingModels } : {}),
       serverVersion,
       commit,
+      ...update,
       deploymentMode: opts.deploymentMode,
       deploymentExposure: opts.deploymentExposure,
-        localAiLoginSupported: supportsLocalAiLogin(opts),
+      localAiLoginSupported: supportsLocalAiLogin(opts),
+      hostedGoogleAiLoginSupported: supportsHostedGoogleAiLogin(opts),
       authReady: opts.authReady,
       bootstrapStatus,
       bootstrapInviteActive,
@@ -451,7 +504,7 @@ export function healthRoutes(
       ...(cloud ? { cloud } : {}),
       ...(hiddenSettings.length ? { hiddenSettings } : {}),
     });
-  });
+  }));
 
   return router;
 }

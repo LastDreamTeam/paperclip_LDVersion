@@ -2,6 +2,9 @@ import { and, eq, ne } from "drizzle-orm";
 import { heartbeatRuns, issues, issueWorkProducts, nativeRunFinalizations, nativeRunResults, type Db } from "@paperclipai/db";
 import { isConversation } from "../agent-conversations.js";
 import { createPullRequestMergeStateResolver, extractGitHubPullRequestReferences } from "../github-pull-request-merge.js";
+import { GIT_CREDENTIAL_TOKEN_ENV_KEY, resolveGitHubApiCredential, type GitHubApiCredential } from "../git-credentials.js";
+import { resolveGitHubCompletionCredentials } from "../github-operation-credentials.js";
+import { parseWorkProductReference } from "../work-product-references.js";
 import { getNativeReviewAssignment, readNativeReviewAssignmentContext } from "./native-review-participant.js";
 
 export class NativePullRequestCompletionError extends Error {}
@@ -24,28 +27,45 @@ export async function nativePullRequestCompletionReferences(db: Db, binding: Bin
   if (readNativeReviewAssignmentContext(source.context) && await getNativeReviewAssignment(db, {
     ...binding, agentId: source.agentId, contextSnapshot: source.context, allowResolvedByRunId: binding.runId,
   })) return [];
-  const query = db.select({ url: issueWorkProducts.url, metadata: issueWorkProducts.metadata }).from(issueWorkProducts)
+  const query = db.select({ id: issueWorkProducts.id, url: issueWorkProducts.url, metadata: issueWorkProducts.metadata }).from(issueWorkProducts)
     .where(and(eq(issueWorkProducts.companyId, binding.companyId), eq(issueWorkProducts.issueId, binding.issueId),
       eq(issueWorkProducts.type, "pull_request"), ne(issueWorkProducts.status, "archived"))).limit(21);
   const products = await (binding.lockSources ? query.for("share", { noWait: true }) : query);
   if (products.length > 20) throw new NativePullRequestCompletionError("Too many pull request deliverables to verify. Keep the task active and verify a bounded delivery scope.");
+  const sourcesById = new Map(products.map(product => {
+    const metadata = record(product.metadata);
+    const repo = metadata.repo ?? metadata.repository;
+    const values = [product.url, metadata.url, typeof repo === "string" && typeof metadata.number === "number"
+      ? `${repo}#${metadata.number}` : null];
+    return [product.id, values] as const;
+  }));
   const artifacts = record(result).artifacts;
   const references = extractGitHubPullRequestReferences([
     ...(Array.isArray(artifacts) ? artifacts.flatMap(value => {
       const artifact = record(value);
       const ref = typeof value === "string" ? value : artifact.ref;
-      if (artifact.kind === "pull_request" && extractGitHubPullRequestReferences([ref]).length !== 1) {
-        throw new NativePullRequestCompletionError("A declared PR artifact has no verifiable GitHub identity. Register its canonical PR URL before completing the task.");
+      if (artifact.kind === "pull_request") {
+        const productId = typeof ref === "string" ? parseWorkProductReference(ref.trim()) : undefined;
+        if (productId !== undefined) {
+          const sources = sourcesById.get(productId.trim().toLowerCase());
+          if (!sources) throw new NativePullRequestCompletionError(
+            "A declared PR artifact work product is unavailable. Cite a registered PR on this task or its canonical GitHub URL.",
+          );
+          const identities = extractGitHubPullRequestReferences(sources);
+          if (identities.length > 1) throw new NativePullRequestCompletionError(
+            "A declared PR artifact work product has conflicting GitHub identities. Correct the registered URL and metadata so they identify the same PR.",
+          );
+          if (identities.length === 1) return [];
+        } else if (extractGitHubPullRequestReferences([ref]).length === 1) {
+          return [ref];
+        }
+        throw new NativePullRequestCompletionError("A declared PR artifact has no verifiable GitHub identity. Cite its canonical GitHub URL or a registered PR on this task with a single GitHub identity.");
       }
-      if (artifact.kind !== "pull_request" && (artifact.kind === "review_comment" ||
-          (typeof ref === "string" && /\/pull\/[1-9][0-9]*(?:[/?][^#\s]*)?#[^\s]+/u.test(ref)))) return [];
+      if (artifact.kind === "review_comment" ||
+          (typeof ref === "string" && /\/pull\/[1-9][0-9]*(?:[/?][^#\s]*)?#[^\s]+/u.test(ref))) return [];
       return [ref];
     }) : []),
-    ...products.flatMap(product => {
-      const metadata = record(product.metadata);
-      const repo = metadata.repo ?? metadata.repository;
-      const values = [product.url, metadata.url, typeof repo === "string" && typeof metadata.number === "number"
-        ? `${repo}#${metadata.number}` : null];
+    ...Array.from(sourcesById.values()).flatMap(values => {
       if (extractGitHubPullRequestReferences(values).length === 0) throw new NativePullRequestCompletionError(
         "A task pull request deliverable has no verifiable GitHub identity. Register its canonical PR URL before completing the task.",
       );
@@ -58,6 +78,18 @@ export async function nativePullRequestCompletionReferences(db: Db, binding: Bin
 
 export function nativePullRequestCompletionKey(reference: { owner: string; repo: string; number: number }) {
   return `${reference.owner.toLowerCase()}/${reference.repo.toLowerCase()}#${reference.number}`;
+}
+
+async function resolveCompletionCredential(db: Db, binding: Binding): Promise<GitHubApiCredential | null> {
+  const credential = await resolveGitHubCompletionCredentials(db, binding);
+  if (credential.status !== "absent") {
+    const token = credential.env[GIT_CREDENTIAL_TOKEN_ENV_KEY]?.trim();
+    if (credential.status !== "available" || !token) {
+      throw new NativePullRequestCompletionError("The run's GitHub connection is unavailable.");
+    }
+    return { token, source: "managed_connection", secretName: null };
+  }
+  return resolveGitHubApiCredential(db, binding.companyId);
 }
 
 export async function verifyNativePullRequestCompletion(db: Db, binding: Binding, result?: unknown): Promise<ReadonlySet<string>> {
@@ -73,7 +105,10 @@ export async function verifyNativePullRequestCompletion(db: Db, binding: Binding
   }
   const references = await nativePullRequestCompletionReferences(db, binding, result);
   if (references.length === 0) return new Set();
-  const resolve = createPullRequestMergeStateResolver(db);
+  let credential: Promise<GitHubApiCredential | null> | undefined;
+  const resolve = createPullRequestMergeStateResolver(db, {
+    credentialProvider: () => credential ??= resolveCompletionCredential(db, binding),
+  });
   const signal = AbortSignal.timeout(10_000);
   const states = await Promise.all(references.map(async reference => {
     try { return await resolve(binding.companyId, reference, signal); } catch { return "unknown"; }

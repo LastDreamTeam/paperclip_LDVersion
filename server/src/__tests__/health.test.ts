@@ -63,7 +63,16 @@ function createApp(
 }
 
 describe("GET /health", () => {
+  it("exposes only valid deployment model preferences to the onboarding client", async () => {
+    const app = createApp(undefined, testServerInfo, undefined, {
+      PAPERCLIP_ONBOARDING_MODELS: '{"example_local":["preferred","compatible"]}',
+    });
+    const res = await request(app).get("/health");
+    expect(res.body.onboardingModels).toEqual({ example_local: ["preferred", "compatible"] });
+  });
+
   beforeEach(() => {
+    vi.stubEnv("PAPERCLIP_UPDATE_CHANNEL", "");
     vi.clearAllMocks();
     mockReadPersistedDevServerStatus.mockReturnValue(undefined);
   });
@@ -72,6 +81,52 @@ describe("GET /health", () => {
     vi.restoreAllMocks();
     vi.unstubAllEnvs();
   });
+
+  it("checks the running commit on the board without delaying health or exposing it to agent checks", async () => {
+    const app = express();
+    const lookup = Promise.withResolvers<Response>();
+    const requestGitHub = vi.spyOn(globalThis, "fetch").mockReturnValue(lookup.promise);
+    const currentSha = "a".repeat(40);
+    app.use((req, _res, next) => {
+      Object.assign(req, { actor: { type: req.get("x-test-actor") ?? "none" } });
+      next();
+    });
+    app.use("/health", healthRoutes(undefined, {
+      deploymentMode: "authenticated", deploymentExposure: "private",
+      authReady: true, companyDeletionEnabled: true, serverInfo: testServerInfo,
+      runtimeEnv: { PAPERCLIP_UPDATE_CHANNEL: "main_ld", PAPERCLIP_BUILD_COMMIT: currentSha },
+    }));
+    await request(app).get("/health/update-check").expect(403);
+    await request(app).get("/health/update-check").set("x-test-actor", "agent").expect(403);
+    expect(requestGitHub).not.toHaveBeenCalled();
+    const initial = await request(app).get("/health").set("x-test-actor", "board");
+    expect(initial.body.update).toEqual({ channel: "main_ld", status: "checking" });
+    await request(app).get("/health").set("x-test-actor", "board").expect(200);
+    lookup.resolve(Response.json({ ref: "refs/heads/main_ld", object: { type: "commit", sha: currentSha } }));
+    const response = await request(app).get("/health/update-check").set("x-test-actor", "board").expect(200);
+    expect(response.body).toMatchObject({ currentSha, targetSha: currentSha, status: "current", updateAvailable: false });
+    expect(requestGitHub).toHaveBeenCalledOnce();
+  });
+
+  it.each([["behind", "local_ahead"], ["diverged", "diverged"]])(
+    "does not mistake a %s branch for a new release",
+    async (comparison, expected) => {
+      const app = createApp(undefined, testServerInfo, undefined, { PAPERCLIP_UPDATE_CHANNEL: "main_ld" });
+      vi.spyOn(globalThis, "fetch")
+        .mockResolvedValueOnce(Response.json({ ref: "refs/heads/main_ld", object: { type: "commit", sha: "b".repeat(40) } }))
+        .mockResolvedValueOnce(Response.json({ status: comparison }));
+      const res = await request(app).get("/health/update-check").expect(200);
+      expect(res.body).toMatchObject({ status: expected, updateAvailable: false });
+    },
+  );
+
+  it("never reports current when GitHub is unavailable", async () => {
+    const app = createApp(undefined, testServerInfo, undefined, { PAPERCLIP_UPDATE_CHANNEL: "main_ld" });
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(new Response(null, { status: 429 }));
+    const res = await request(app).get("/health/update-check").expect(503);
+    expect(res.body).toMatchObject({ status: "unknown", error: "github_http_429", updateAvailable: null });
+  });
+
   it("returns 200 with status ok", async () => {
     const app = createApp();
     const res = await request(app).get("/health");
@@ -114,6 +169,37 @@ describe("GET /health", () => {
       stackSlug: "acme",
       cloudBaseUrl: "https://app.paperclip.app",
     });
+  });
+
+  it("publishes deployment harness policy and reflects configuration updates", async () => {
+    const env = {
+      PAPERCLIP_CLOUD_TENANT_SERVER_TOKEN: "tenant-token",
+      PAPERCLIP_PRIMARY_HOST: "example.paperclip.app",
+      PAPERCLIP_AVAILABLE_HARNESSES: '["gemini_local","plugin:example"]',
+    };
+    const app = createApp(undefined, testServerInfo, undefined, env);
+    expect((await request(app).get("/health")).body.cloud.availableHarnesses).toEqual(["gemini_local", "plugin:example"]);
+    env.PAPERCLIP_AVAILABLE_HARNESSES = "[]";
+    expect((await request(app).get("/health")).body.cloud.availableHarnesses).toEqual([]);
+    env.PAPERCLIP_AVAILABLE_HARNESSES = "invalid";
+    expect((await request(app).get("/health")).body.cloud.availableHarnesses).toEqual([]);
+  });
+
+  it("publishes deployment native connector yield overrides when configured", async () => {
+    const env: Record<string, string | undefined> = {
+      PAPERCLIP_CLOUD_TENANT_SERVER_TOKEN: "tenant-token",
+      PAPERCLIP_PRIMARY_HOST: "example.paperclip.app",
+      PAPERCLIP_NATIVE_CONNECTOR_YIELD_OVERRIDES: '{"box":"native","slack":"yield"}',
+    };
+    const app = createApp(undefined, testServerInfo, undefined, env);
+    expect((await request(app).get("/health")).body.cloud.nativeConnectorYieldOverrides).toEqual({
+      box: "native",
+      slack: "yield",
+    });
+    delete env.PAPERCLIP_NATIVE_CONNECTOR_YIELD_OVERRIDES;
+    expect((await request(app).get("/health")).body.cloud.nativeConnectorYieldOverrides).toBeUndefined();
+    env.PAPERCLIP_NATIVE_CONNECTOR_YIELD_OVERRIDES = "invalid";
+    expect((await request(app).get("/health")).body.cloud.nativeConnectorYieldOverrides).toBeUndefined();
   });
 
   it("lists operator-hidden settings and drops unknown keys", async () => {
@@ -383,6 +469,7 @@ describe("GET /health", () => {
       deploymentMode: "authenticated",
       deploymentExposure: "public",
       localAiLoginSupported: false,
+      hostedGoogleAiLoginSupported: true,
       commit: testServerInfo.git.fullSha,
       bootstrapStatus: "ready",
       bootstrapInviteActive: false,
@@ -441,6 +528,7 @@ describe("GET /health", () => {
       deploymentMode: "authenticated",
       deploymentExposure: "public",
       localAiLoginSupported: false,
+      hostedGoogleAiLoginSupported: true,
       commit: testServerInfo.git.fullSha,
       bootstrapStatus: "ready",
       bootstrapInviteActive: false,
@@ -480,6 +568,7 @@ describe("GET /health", () => {
       deploymentMode: "authenticated",
       deploymentExposure: "public",
       localAiLoginSupported: false,
+      hostedGoogleAiLoginSupported: true,
       commit: testServerInfo.git.fullSha,
       bootstrapStatus: "ready",
       bootstrapInviteActive: false,

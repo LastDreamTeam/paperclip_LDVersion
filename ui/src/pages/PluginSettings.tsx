@@ -131,7 +131,7 @@ export function PluginSettings() {
     setBreadcrumbs([
       { label: selectedCompany?.name ?? settingsLabel("organization"), href: "/dashboard" },
       { label: settingsLabel("settings"), href: "/company/settings" },
-      { label: settingsLabel("plugins"), href: "/company/settings/instance/plugins" },
+      { label: settingsLabel("systemPlugins"), href: "/company/settings/instance/plugins" },
       { label: plugin?.manifestJson?.displayName ?? plugin?.packageName ?? "Plugin Details" },
     ]);
   }, [selectedCompany?.name, setBreadcrumbs, companyPrefix, plugin, settingsLabel]);

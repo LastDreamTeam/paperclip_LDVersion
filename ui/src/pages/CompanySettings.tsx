@@ -313,7 +313,7 @@ export function CompanySettings() {
           {t("pages.companySettings.appearance", { defaultValue: "Appearance" })}
         </div>
         <div className="space-y-3">
-          <div className="flex items-start gap-4">
+          <div className="flex flex-wrap items-start gap-4">
             <div className="shrink-0">
               <CompanyPatternIcon
                 companyName={companyName || selectedCompany.name}
@@ -321,7 +321,7 @@ export function CompanySettings() {
                 className="rounded-(--rad-14)"
               />
             </div>
-            <div className="flex-1 space-y-3">
+            <div className="min-w-0 flex-1 space-y-3">
               <Field
                 label={t("pages.companySettings.logo", { defaultValue: "Logo" })}
                 hint={t("pages.companySettings.logoHint", { defaultValue: "Upload a PNG, JPEG, WEBP, GIF, or SVG logo image." })}
@@ -393,8 +393,8 @@ export function CompanySettings() {
         </div>
         <div>
           <ToggleField
-            label={t("pages.companySettings.requireBoardApproval", { defaultValue: "Require board approval for new hires" })}
-            hint={t("pages.companySettings.requireBoardApprovalHint", { defaultValue: "New agent hires stay pending until approved by board." })}
+            label={t("pages.companySettings.requireBoardApproval", { defaultValue: "Require approval for new hires" })}
+            hint={t("pages.companySettings.requireBoardApprovalHint", { defaultValue: "An authorized user must approve each hire before the agent can run." })}
             checked={!!selectedCompany.requireBoardApprovalForNewAgents}
             onChange={(v) => settingsMutation.mutate(v)}
             toggleTestId="company-settings-team-approval-toggle"

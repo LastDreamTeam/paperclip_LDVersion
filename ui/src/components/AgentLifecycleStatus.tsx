@@ -1,20 +1,21 @@
 import { translateUiLiteral, useUiLiteralLocale } from "@/i18n/LegacyLiteralLocalizer";
+import { useLayoutEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { agentsApi } from "../api/agents";
 import { queryKeys } from "../lib/queryKeys";
 import type { Agent, AgentLifecycleState } from "@paperclipai/shared";
-import { Loader2 } from "lucide-react";
+import { Loader2, Pause } from "lucide-react";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
 
 const phases = {
   preparing: ["Preparing agent", "Required resources are being prepared. Work stays queued."],
   verifying: ["Verifying agent", "The saved execution configuration is being checked. Work stays queued."],
-  pausing: ["Pausing agent", "Waiting for execution and required resources to stop."],
-  resuming: ["Resuming agent", "Required resources are being started. Work stays queued."],
+  pausing: ["Pausing agent"],
+  resuming: ["Resuming agent"],
   terminating: ["Terminating agent", "Stopping execution before resource cleanup."],
   cleaning_up: ["Cleaning up agent", "Required resources are being removed. Termination is not complete."],
-} satisfies Partial<Record<AgentLifecycleState, [string, string]>>;
+} satisfies Partial<Record<AgentLifecycleState, [string, string?]>>;
 
 const failedPhases = {
   preparing: "Agent preparation failed", verifying: "Agent verification failed",
@@ -74,6 +75,10 @@ function pendingPhase(state?: AgentLifecycleState) {
   return state && state in phases ? phases[state as keyof typeof phases] : undefined;
 }
 
+export function agentSetupInProgress(state?: AgentLifecycleState) {
+  return state === "preparing" || state === "pausing" || state === "resuming";
+}
+
 export function agentLifecycleRefetchInterval(state?: AgentLifecycleState) {
   return pendingPhase(state) ? 2_000 : 30_000;
 }
@@ -90,6 +95,42 @@ export function useAgentLifecycleStatus(agent?: Agent) {
   });
 }
 
+type PauseState = "pausing" | "paused" | "resuming";
+
+export function AgentPausePill({ state }: { state?: PauseState }) {
+  useUiLiteralLocale();
+  const shell = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const element = shell.current;
+    const label = element?.querySelector<HTMLElement>('[data-active="true"]');
+    if (!element || !label) return;
+    const measure = () => element.style.setProperty("--pause-label-width", `${label.getBoundingClientRect().width}px`);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(label);
+    return () => observer.disconnect();
+  }, [state]);
+
+  return (
+    <span role="status" aria-live="polite" className="relative inline-flex shrink-0 items-center">
+      <span className="sr-only">{state && translateUiLiteral(state === "paused" ? "Paused" : phases[state][0])}</span>
+      <span ref={shell} aria-hidden="true" data-visible={Boolean(state)}
+        className="agent-pause-status relative inline-flex h-6 min-w-6 items-center overflow-hidden rounded-full bg-secondary px-2 text-xs font-medium whitespace-nowrap text-secondary-foreground">
+        {(["pausing", "paused", "resuming"] as const).map((phase) => {
+          const label = translateUiLiteral(phase === "paused" ? "Paused" : phases[phase][0]);
+          const Icon = phase === "paused" ? Pause : Loader2;
+          return (
+            <span key={phase} data-active={phase === state} className="agent-pause-label absolute inset-y-0 left-2 flex w-max items-center gap-1">
+              <Icon className={phase !== "paused" && phase === state ? "size-3 motion-safe:animate-spin" : "size-3"} />
+              {label}
+            </span>
+          );
+        })}
+      </span>
+    </span>
+  );
+}
+
 export function AgentLifecycleStatus({ agent, onRetry, retryPending, refreshError = false }: {
   agent: Pick<Agent, "lifecycleState" | "lifecycleError">;
   onRetry: () => void;
@@ -97,7 +138,8 @@ export function AgentLifecycleStatus({ agent, onRetry, retryPending, refreshErro
   refreshError?: boolean;
 }) {
   useUiLiteralLocale();
-  const phase = pendingPhase(agent.lifecycleState);
+  const inline = !agent.lifecycleError && (agent.lifecycleState === "pausing" || agent.lifecycleState === "resuming");
+  const phase = inline ? undefined : pendingPhase(agent.lifecycleState);
   if (!phase && !refreshError) return null;
   return <div role="status" aria-live="polite" className="space-y-2 text-sm">
     {refreshError && <p className="text-destructive">Could not refresh agent lifecycle status.</p>}
@@ -106,7 +148,7 @@ export function AgentLifecycleStatus({ agent, onRetry, retryPending, refreshErro
         {!agent.lifecycleError && <Loader2 aria-hidden="true" className="mr-1 size-3 animate-spin motion-reduce:animate-none" />}
         {translateUiLiteral(agent.lifecycleError ? failedPhases[agent.lifecycleState as keyof typeof failedPhases] : phase[0])}
       </Badge>
-      {!agent.lifecycleError && <span className="text-muted-foreground">{translateUiLiteral(phase[1])}</span>}
+      {!agent.lifecycleError && phase[1] && <span className="text-muted-foreground">{translateUiLiteral(phase[1])}</span>}
     </div>}
     {phase && agent.lifecycleError && <div className="flex flex-wrap items-center gap-2 text-destructive">
       <span>{lifecycleErrorDisplay(agent.lifecycleError)}</span>

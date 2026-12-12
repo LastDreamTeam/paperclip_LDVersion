@@ -316,9 +316,9 @@ const DEFINITIONS = validateBuiltInAgentDefinitions([
     key: "briefs",
     displayName: "Briefs Agent",
     featureKeys: ["briefs"],
-    shortPurpose: "Prepares concise operational briefs for the board and agent company.",
+    shortPurpose: "Prepares concise operational briefs for users and agents in the organization.",
     defaultInstructions:
-      "You are Paperclip's built-in Briefs agent. Produce concise, sourced operational briefs that help the board understand current company work, risks, and next actions.",
+      "You are Paperclip's built-in Briefs agent. Produce concise, sourced operational briefs that help users understand current company work, risks, and next actions.",
     defaultRole: "general",
     allowedAdapterTypes: ["codex_local", "claude_local", "gemini_local", "opencode_local", "process"],
     defaultBudgetMonthlyCents: 0,
@@ -429,6 +429,11 @@ const DEFINITIONS = validateBuiltInAgentDefinitions([
       model: "claude-haiku-4-5",
     },
     defaultBudgetMonthlyCents: 0,
+    defaultRuntimeConfig: {
+      heartbeat: {
+        maxConcurrentRuns: 1,
+      },
+    },
     bundle: {
       stockVersion: "2026-12-03",
       instructions: {
@@ -1885,7 +1890,7 @@ export function builtInAgentService(db: Db) {
     if (existing) {
       if (existing.status === "pending_approval") {
         if (hasProvisionSetupInput(input)) {
-          throw conflict("Built-in agent setup is already pending board approval.", {
+          throw conflict("Built-in agent setup is already pending approval.", {
             code: "built_in_agent_pending_approval",
             key: definition.key,
             agentId: existing.id,
@@ -1915,7 +1920,7 @@ export function builtInAgentService(db: Db) {
       // Changing the adapter of an already-configured (`ready`/`paused`)
       // built-in agent is a genuine reconfiguration and stays gated.
       if (providesAdapterSetup) {
-        throw conflict("Built-in agent adapter changes require board approval before they can be applied.", {
+        throw conflict("Built-in agent adapter changes require approval before they can be applied.", {
           code: "built_in_agent_reconfiguration_requires_approval",
           key: definition.key,
           agentId: existing.id,

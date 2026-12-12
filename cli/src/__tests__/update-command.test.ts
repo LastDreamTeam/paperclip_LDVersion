@@ -10,7 +10,7 @@ let root: string;
 let previousHome: string | undefined;
 let previousPaperclipHome: string | undefined;
 
-function record(payloadPath: string, version: string, channel: "latest" | "canary" | "pinned" = "latest"): InstallRecord {
+function record(payloadPath: string, version: string, channel: "latest" | "beta" | "nightly" | "canary" | "pinned" = "latest"): InstallRecord {
   return { source: "npm", version, channel, payloadPath, installedAt: `2026-07-22T00:00:0${version}.000Z` };
 }
 function createPayload(payloadPath: string, version: string): string {
@@ -20,6 +20,7 @@ function createPayload(payloadPath: string, version: string): string {
   return entrypoint;
 }
 beforeEach(() => {
+  vi.stubEnv("PAPERCLIP_UPDATE_CHANNEL", "");
   root = fs.mkdtempSync(path.join(os.tmpdir(), "paperclip-update-"));
   previousHome = process.env.HOME;
   previousPaperclipHome = process.env.PAPERCLIP_HOME;
@@ -36,6 +37,29 @@ afterEach(() => {
 });
 
 describe("update command", () => {
+  it("checks the deployed fork SHA, not an npm channel, without changing the installation", async () => {
+    const currentSha = "a".repeat(40);
+    const targetSha = "b".repeat(40);
+    vi.stubEnv("PAPERCLIP_UPDATE_CHANNEL", "main_ld");
+    vi.stubEnv("PAPERCLIP_BUILD_COMMIT", currentSha);
+    const lookup = vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(Response.json({ ref: "refs/heads/main_ld", object: { type: "commit", sha: targetSha } }))
+      .mockResolvedValueOnce(Response.json({ status: "ahead" }));
+    const output = vi.spyOn(console, "log").mockImplementation(() => {});
+    const runCommand = vi.fn();
+    await updateCommand({ check: true, json: true }, { runCommand });
+    expect(lookup.mock.calls.map(([url]) => url)).toEqual([
+      "https://api.github.com/repos/LastDreamTeam/paperclip_LDVersion/git/ref/heads/main_ld",
+      `https://api.github.com/repos/LastDreamTeam/paperclip_LDVersion/compare/${currentSha}...${targetSha}?per_page=1`,
+    ]);
+    expect(JSON.parse(output.mock.calls[0]![0])).toMatchObject({
+      action: "check", channel: "main_ld", currentSha, targetSha, updateAvailable: true,
+    });
+    expect(process.exitCode).toBe(10);
+    await expect(updateCommand({ latest: true }, { runCommand })).rejects.toThrow("main_ld");
+    expect(runCommand).not.toHaveBeenCalled();
+  });
+
   it.each(["npm", "git", "global-npm"] as const)("rejects %s updates on unsupported Node before any update work", async (source) => {
     const paths = resolveInstallStorePaths(); initializeInstallStore(paths);
     const payload = payloadPathFor(paths, "npm", "1.0.0");
@@ -104,11 +128,16 @@ describe("update command", () => {
     expect(detectInstallMode(path.join(source, "cli", "src", "index.ts"), paths)).toBe("source");
   });
 
-  it("resolves channels and keeps pinned installs pinned by default", () => {
+  it("resolves every channel and preserves the recorded channel by default", () => {
     const manifest = { channel: "pinned", version: "1.2.3" } as InstallManifest;
     expect(resolveUpdateRequest(manifest, {})).toEqual({ spec: "1.2.3", channel: "pinned", explicit: false });
     expect(resolveUpdateRequest(manifest, { latest: true })).toEqual({ spec: "latest", channel: "latest", explicit: true });
-    expect(() => resolveUpdateRequest(manifest, { latest: true, canary: true })).toThrow("only one");
+    expect(resolveUpdateRequest(manifest, { beta: true })).toEqual({ spec: "beta", channel: "beta", explicit: true });
+    expect(resolveUpdateRequest(manifest, { nightly: true })).toEqual({ spec: "nightly", channel: "nightly", explicit: true });
+    expect(resolveUpdateRequest(manifest, { canary: true })).toEqual({ spec: "canary", channel: "canary", explicit: true });
+    expect(resolveUpdateRequest({ ...manifest, channel: "beta" }, {})).toEqual({ spec: "beta", channel: "beta", explicit: false });
+    expect(resolveUpdateRequest({ ...manifest, channel: "nightly" }, {})).toEqual({ spec: "nightly", channel: "nightly", explicit: false });
+    expect(() => resolveUpdateRequest(manifest, { latest: true, beta: true })).toThrow("only one");
   });
 
   it("re-resolves a moving git branch and activates the new SHA payload", async () => {

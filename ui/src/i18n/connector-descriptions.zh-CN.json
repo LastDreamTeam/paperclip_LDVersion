@@ -111,5 +111,16 @@
   "Use Claude through Amazon Bedrock with a Bedrock API key and AWS region.": "使用 Bedrock API 密钥和 AWS 区域，通过 Amazon Bedrock 调用 Claude。",
   "Use a local model server in the agent’s execution environment.": "在智能体的执行环境中使用本地模型服务。",
   "Use the tools exposed by your Arcade MCP connection.": "使用 Arcade MCP 连接提供的工具。",
-  "Use the tools exposed by your Executor MCP connection.": "使用 Executor MCP 连接提供的工具。"
+  "Use the tools exposed by your Executor MCP connection.": "使用 Executor MCP 连接提供的工具。",
+  "Connect Antigravity accounts or Gemini API keys for your agents.": "连接 Antigravity 账号或 Gemini API 密钥，供智能体使用。",
+  "Connect to Claude with Anthropic.": "通过 Anthropic 连接 Claude。",
+  "Give agents access to Slack channels, messages, and files.": "允许智能体访问 Slack 频道、消息和文件。",
+  "Inspect connected social channels, draft and schedule posts, capture ideas, manage post templates, and review post performance in Buffer.": "在 Buffer 中查看已连接的社交渠道、起草并定时发布帖子、记录灵感、管理帖子模板和查看发帖效果。",
+  "Let people start and continue Paperclip work with an agent from Slack.": "让用户在 Slack 中与智能体一起发起和继续 Paperclip 工作。",
+  "Run SEO and AI visibility audits, find Reddit threads, and draft marketing posts and campaigns with Okara AI CMO.": "使用 Okara AI CMO 审核 SEO 与 AI 可见性、查找 Reddit 讨论并起草营销帖子和活动方案。",
+  "Search UI components, retrieve code, and generate designs with 21st Dev.": "使用 21st Dev 搜索界面组件、获取代码并生成设计。",
+  "Talk with a Paperclip agent through a hosted voice and phone connection.": "通过托管的语音和电话连接与 Paperclip 智能体交谈。",
+  "Track AI search visibility across ChatGPT, Gemini, and Perplexity, inspect prompts and citations, and run AEO actions in Jam.": "在 Jam 中跟踪 ChatGPT、Gemini 和 Perplexity 的 AI 搜索可见性，查看提示词与引用，并执行答案引擎优化操作。",
+  "Verify your LinkedIn profile and publish or delete personal LinkedIn posts with explicit governance.": "验证你的 LinkedIn 个人资料，并在明确的管控规则下发布或删除 LinkedIn 个人帖子。",
+  "Write SEO articles in your site's voice, publish them to your site, and ask about your Google Search Console data.": "按你的网站风格撰写 SEO 文章并发布到网站，还可以查询 Google Search Console 数据。"
 }

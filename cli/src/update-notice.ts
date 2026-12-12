@@ -1,5 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
+import { checkBranchUpdate, deploymentBranch, deploymentRepository } from "@paperclipai/shared/branch-update";
+import { installedCliSha, isBranchDeployment } from "./branch-update.js";
 import { packageVersion } from "./version.js";
 import { compareVersions } from "./commands/update.js";
 import { readInstallManifest, resolveInstallStorePaths } from "./install-store.js";
@@ -12,8 +14,34 @@ export function isUpdateNoticeEnabled(configPath?: string): boolean {
 export async function checkForUpdateNotice(options: { configPath?: string; now?: number; fetchImpl?: typeof fetch; cachePath?: string } = {}): Promise<string | null> {
   if (!isUpdateNoticeEnabled(options.configPath)) return null;
   const paths = resolveInstallStorePaths(); const cachePath = options.cachePath ?? path.join(paths.cliRoot, "update-check.json"); const now = options.now ?? Date.now();
-  try { const cache = JSON.parse(fs.readFileSync(cachePath, "utf8")) as { checkedAt?: number; latest?: string }; if (cache.checkedAt && now - cache.checkedAt < NOTICE_INTERVAL_MS) return cache.latest && compareVersions(cache.latest, packageVersion) > 0 ? cache.latest : null; } catch {}
-  const tag = readInstallManifest(paths)?.channel === "canary" ? "canary" : "latest";
-  try { const response = await (options.fetchImpl ?? fetch)("https://registry.npmjs.org/paperclipai", { signal: AbortSignal.timeout(2500) }); if (!response.ok) return null; const body = await response.json() as { ["dist-tags"]?: Record<string, string> }; const latest = body["dist-tags"]?.[tag]; fs.mkdirSync(path.dirname(cachePath), { recursive: true, mode: 0o700 }); fs.writeFileSync(cachePath, JSON.stringify({ checkedAt: now, latest: latest ?? null }) + "\n", { mode: 0o600 }); return latest && compareVersions(latest, packageVersion) > 0 ? latest : null; } catch { return null; }
+  if (isBranchDeployment()) {
+    const sha = installedCliSha();
+    if (!sha) return null;
+    const tag = `${deploymentRepository}@${deploymentBranch}:${sha}`;
+    try {
+      const cache = JSON.parse(fs.readFileSync(cachePath, "utf8"));
+      if (cache.tag === tag && cache.checkedAt && now - cache.checkedAt < NOTICE_INTERVAL_MS) {
+        return typeof cache.latest === "string" && /^[a-f0-9]{40}$/.test(cache.latest) ? cache.latest : null;
+      }
+    } catch { /* First check for this build. */ }
+    const result = await checkBranchUpdate(sha, options.fetchImpl);
+    if (result.status === "unknown") return null;
+    const latest = result.updateAvailable ? result.targetSha : null;
+    try {
+      fs.mkdirSync(path.dirname(cachePath), { recursive: true, mode: 0o700 });
+      fs.writeFileSync(cachePath, JSON.stringify({ checkedAt: now, latest, tag }) + "\n", { mode: 0o600 });
+    } catch { /* Read-only deployment. */ }
+    return latest;
+  }
+  const manifestChannel = readInstallManifest(paths)?.channel;
+  const tag = manifestChannel && manifestChannel !== "pinned" ? manifestChannel : "latest";
+  try { const cache = JSON.parse(fs.readFileSync(cachePath, "utf8")) as { checkedAt?: number; latest?: string; tag?: string }; if ((cache.tag ?? "latest") === tag && cache.checkedAt && now - cache.checkedAt < NOTICE_INTERVAL_MS) return cache.latest && compareVersions(cache.latest, packageVersion) > 0 ? cache.latest : null; } catch {}
+  try { const response = await (options.fetchImpl ?? fetch)("https://registry.npmjs.org/paperclipai", { signal: AbortSignal.timeout(2500) }); if (!response.ok) return null; const body = await response.json() as { ["dist-tags"]?: Record<string, string> }; const latest = body["dist-tags"]?.[tag]; fs.mkdirSync(path.dirname(cachePath), { recursive: true, mode: 0o700 }); fs.writeFileSync(cachePath, JSON.stringify({ checkedAt: now, latest: latest ?? null, tag }) + "\n", { mode: 0o600 }); return latest && compareVersions(latest, packageVersion) > 0 ? latest : null; } catch { return null; }
 }
-export async function printUpdateNotice(configPath?: string): Promise<void> { const latest = await checkForUpdateNotice({ configPath }); if (latest) console.log(`Update available: ${latest} — run \`paperclipai update\``); }
+export async function printUpdateNotice(configPath?: string): Promise<void> {
+  const latest = await checkForUpdateNotice({ configPath });
+  if (!latest) return;
+  console.log(isBranchDeployment()
+    ? `Update available: ${deploymentRepository}@${deploymentBranch} ${latest.slice(0, 12)} — use the deployment process.`
+    : `Update available: ${latest} — run \`paperclipai update\``);
+}

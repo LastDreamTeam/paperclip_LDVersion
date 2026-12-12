@@ -138,9 +138,9 @@ export function InstanceGeneralSettings({ embedded = false }: { embedded?: boole
           </div>
           <div className="text-sm text-muted-foreground">
             {healthQuery.data?.deploymentMode === "local_trusted"
-              ? t("pages.instanceGeneralSettings.localTrustedModeDescription", { defaultValue: "Local trusted mode is optimized for a local operator. Browser requests run as local board context and no sign-in is required." })
+              ? t("pages.instanceGeneralSettings.localTrustedModeDescription", { defaultValue: "Local trusted mode is optimized for a local operator. Browser requests run as the local user and no sign-in is required." })
               : healthQuery.data?.deploymentExposure === "public"
-                ? t("pages.instanceGeneralSettings.publicModeDescription", { defaultValue: "Authenticated public mode requires sign-in for board access and is intended for public URLs." })
+                ? t("pages.instanceGeneralSettings.publicModeDescription", { defaultValue: "Authenticated public mode requires sign-in for user access and is intended for public URLs." })
                 : t("pages.instanceGeneralSettings.privateModeDescription", { defaultValue: "Authenticated private mode requires sign-in and is intended for LAN, VPN, or other private-network deployments." })}
           </div>
           <div className="grid gap-3 md:grid-cols-3">

@@ -5,6 +5,8 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import * as p from "@clack/prompts";
 import pc from "picocolors";
+import { checkBranchUpdate, deploymentBranch } from "@paperclipai/shared/branch-update";
+import { installedCliSha, isBranchDeployment } from "../branch-update.js";
 import { assertManagedShimWritable, writeManagedShim, buildNextManifest, flipCurrentAtomic, isManagedExecutable, pruneInstallPayloads, readInstallManifest, resolveInstallStorePaths, withInstallStoreLock, writeInstallManifestAtomic, type InstallChannel, type InstallManifest, type InstallRecord, type InstallStorePaths } from "../install-store.js";
 import { dbBackupCommand } from "./db-backup.js";
 import { assertSupportedNodeVersion, installGitPayload, installNpmPayload, PUBLIC_NPM_REGISTRY, resolveGitHubRef, resolvePublishedVersion, type CommandRunner } from "./install.js";
@@ -16,7 +18,7 @@ import { packageVersion } from "../version.js";
 
 const execFileAsync = promisify(execFile);
 export type InstallMode = "managed" | "global-npm" | "npx" | "source" | "unknown";
-export type UpdateOptions = { canary?: boolean; latest?: boolean; version?: string; rollback?: boolean; check?: boolean; dryRun?: boolean; json?: boolean; yes?: boolean; backup?: boolean };
+export type UpdateOptions = { latest?: boolean; beta?: boolean; nightly?: boolean; canary?: boolean; version?: string; rollback?: boolean; check?: boolean; dryRun?: boolean; json?: boolean; yes?: boolean; backup?: boolean };
 type Dependencies = { executablePath: string; runCommand: CommandRunner; backup: () => Promise<void>; confirm: (message: string) => Promise<boolean>; now: () => Date; paths: InstallStorePaths; restartActiveService: (expectedVersion: string) => Promise<boolean>; hasInstanceData: () => boolean };
 
 const DATABASE_UNREACHABLE_CODES = new Set(["ECONNREFUSED", "EHOSTUNREACH", "ENETUNREACH", "ETIMEDOUT"]);
@@ -114,14 +116,16 @@ export function compareVersions(left: string, right: string): number {
   return 0;
 }
 
-export function resolveUpdateRequest(manifest: InstallManifest | null, options: Pick<UpdateOptions, "canary" | "latest" | "version">): { spec: string; channel: InstallChannel; explicit: boolean } {
-  const selected = Number(Boolean(options.canary)) + Number(Boolean(options.latest)) + Number(Boolean(options.version));
-  if (selected > 1) throw new Error("Choose only one of --latest, --canary, or --version.");
+export function resolveUpdateRequest(manifest: InstallManifest | null, options: Pick<UpdateOptions, "latest" | "beta" | "nightly" | "canary" | "version">): { spec: string; channel: InstallChannel; explicit: boolean } {
+  const selected = Number(Boolean(options.latest)) + Number(Boolean(options.beta)) + Number(Boolean(options.nightly)) + Number(Boolean(options.canary)) + Number(Boolean(options.version));
+  if (selected > 1) throw new Error("Choose only one of --latest, --beta, --nightly, --canary, or --version.");
   if (options.version) return { spec: options.version.trim(), channel: "pinned", explicit: true };
-  if (options.canary) return { spec: "canary", channel: "canary", explicit: true };
   if (options.latest) return { spec: "latest", channel: "latest", explicit: true };
+  if (options.beta) return { spec: "beta", channel: "beta", explicit: true };
+  if (options.nightly) return { spec: "nightly", channel: "nightly", explicit: true };
+  if (options.canary) return { spec: "canary", channel: "canary", explicit: true };
   if (manifest?.channel === "pinned") return { spec: manifest.version, channel: "pinned", explicit: false };
-  const channel = manifest?.channel === "canary" ? "canary" : "latest";
+  const channel = manifest?.channel ?? "latest";
   return { spec: channel, channel, explicit: false };
 }
 
@@ -165,6 +169,19 @@ async function rollbackAfterServiceValidationFailure(
 }
 
 export async function updateCommand(options: UpdateOptions, overrides: Partial<Dependencies> = {}): Promise<void> {
+  if (isBranchDeployment()) {
+    if (options.rollback || options.latest || options.beta || options.nightly || options.canary || options.version) {
+      throw new Error(`This deployment tracks ${deploymentBranch}. Use the deployment process to switch or roll back builds.`);
+    }
+    const result = await checkBranchUpdate(installedCliSha());
+    const comparison = [result.currentSha, result.targetSha].map((sha) => sha?.slice(0, 12) ?? "unknown").join(" → ");
+    const detail = result.error ?? result.status;
+    emit(options, { mode: "source", action: "check", ...result },
+      `${result.repository}@${result.channel} (${comparison}): ${detail}. Install via the deployment process only.`);
+    if (result.status === "unknown" || result.status === "diverged") process.exitCode = 1;
+    else if (options.check && result.updateAvailable) process.exitCode = 10;
+    return;
+  }
   const paths = overrides.paths ?? resolveInstallStorePaths();
   const executablePath = overrides.executablePath ?? process.argv[1] ?? "";
   const runCommand = overrides.runCommand ?? execFileAsync;

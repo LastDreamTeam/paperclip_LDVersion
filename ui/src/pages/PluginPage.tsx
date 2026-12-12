@@ -121,7 +121,7 @@ export function PluginPage() {
       return;
     }
     setBreadcrumbs([
-      { label: settingsLabel("plugins"), href: "/company/settings/instance/plugins" },
+      { label: settingsLabel("systemPlugins"), href: "/company/settings/instance/plugins" },
       { label: pageSlot.pluginDisplayName },
     ]);
   }, [pageSlot, pluginRouteSplat, setBreadcrumbs, routeSidebarActive, settingsLabel]);
