@@ -43,6 +43,8 @@ describe("static UI literal localization", () => {
   it("localizes built-in feedback without translating names or diagnostics supplied as values", async () => {
     const message = "This record was updated by another user or agent. Reload the latest version before editing again.";
     await setLocale("zh-CN");
+    const providers = ["Composio", "Arcade"].join(translateUiLiteral(" or "));
+    expect(translateUiLiteral("Connect through {{value1}}.", [providers])).toBe("通过 Composio 或 Arcade 连接。");
     expect(translateUiLiteral(message)).toMatch(/[\u4e00-\u9fff]/);
     expect(translateUiLiteral("Project: {{value1}}", ["History"])).toContain("History");
     expect(translateUiLiteral("Assignee: {{value1}}", ["Waiting"])).toContain("Waiting");

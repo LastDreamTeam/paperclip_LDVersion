@@ -196,6 +196,12 @@ function connectorDisplayName(row: ConnectorRowModel) {
 }
 
 function connectorDescription(row: ConnectorRowModel) {
+  // Only the built-in aggregator rows have a generated list of providers.
+  // Keep custom app descriptions, provider names and search data untouched.
+  if (row.aggregatorApp && row.key.startsWith("aggregator:")) {
+    const names = row.aggregatorApp.routes.map(route => AGGREGATOR_NAMES[route.provider]);
+    return translateUiLiteral("Connect through {{value1}}.", [names.join(translateUiLiteral(" or "))]);
+  }
   if (row.entry && Object.hasOwn(connectorDescriptions, row.description) &&
       getConnectableAppDefinition(row.slug)?.description === row.description) {
     return translateUiLiteral(row.description);
@@ -1274,7 +1280,7 @@ export function Browse({ renderAccountDetails = (connection) => connection.conne
         )
       )}
 
-      {accountLoadErrors.length ? <p role="alert" className="text-sm text-destructive">Couldn’t load {Array.from(new Set(accountLoadErrors)).join(" or ")} accounts. Use Refresh in the connection’s menu to try again.</p> : null}
+      {accountLoadErrors.length ? <p role="alert" className="text-sm text-destructive">Couldn’t load {Array.from(new Set(accountLoadErrors)).join(translateUiLiteral(" or "))} accounts. Use Refresh in the connection’s menu to try again.</p> : null}
 
       {!loading && !pluginKey && !marketplace && catalogRows.length > 0 ? <nav aria-label="Connector catalog pages" className="flex flex-wrap items-center justify-between gap-3 text-sm">
         <p className="text-muted-foreground" role="status">{pageStart + 1}–{Math.min(pageStart + CATALOG_PAGE_SIZE, catalogRows.length)} of {catalogRows.length.toLocaleString()} connectors</p>
