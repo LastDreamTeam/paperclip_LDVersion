@@ -1,3 +1,4 @@
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
 import { describeError } from "../api/errors";
 import { useEffect, useState } from "react";
 import { useNavigate, useLocation } from "@/lib/router";
@@ -118,7 +119,7 @@ export function Approvals() {
                   {pendingCount}
                 </Badge>
               )}</> },
-              { value: "all", label: "All" },
+              { value: "all", label: translateUiLiteral("All") },
             ]}
           />
         </Tabs>

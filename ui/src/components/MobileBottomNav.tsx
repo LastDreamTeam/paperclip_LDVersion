@@ -1,3 +1,4 @@
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
 import { useCoordinatorWorkspaceEnabled } from "@/hooks/useCoordinatorWorkspaceEnabled";
 import { useMemo } from "react";
 import { useCoordinatorAttentionCount } from "@/hooks/useCoordinatorAttentionCount";
@@ -48,7 +49,10 @@ type MobileNavItem = MobileNavLinkItem | MobileNavActionItem;
 function chatTab(unread: number): MobileNavLinkItem {
   return {
     type: "link", to: "/chats", label: "Chat", icon: MessageCircle, badge: unread,
-    ariaLabel: unread > 0 ? `Chat, ${unread} unread conversation${unread === 1 ? "" : "s"}` : undefined,
+    ariaLabel: unread > 0 ? translateUiLiteral(
+      unread === 1 ? "Chat, {{value1}} unread conversation" : "Chat, {{value1}} unread conversations",
+      [String(unread)],
+    ) : undefined,
   };
 }
 
@@ -110,7 +114,7 @@ export function MobileBottomNav({ visible }: MobileBottomNavProps) {
         ? [{ type: "link", to: "/inbox", label: "Inbox", icon: Inbox, badge: inboxBadge.inbox } as MobileNavItem]
         : []),
     ],
-    [unreadChats, openNewIssue, inboxBadge.inbox, agentChatEnabled, combinedInboxTasksEnabled, coordinatorWorkspaceEnabled, attentionCount, homePath, responsibilitiesHome],
+    [t, unreadChats, openNewIssue, inboxBadge.inbox, agentChatEnabled, combinedInboxTasksEnabled, coordinatorWorkspaceEnabled, attentionCount, homePath, responsibilitiesHome],
   );
 
   return (
@@ -143,7 +147,7 @@ export function MobileBottomNav({ visible }: MobileBottomNavProps) {
                 )}
               >
                 <Icon className="h-(--sz-18px) w-(--sz-18px)" />
-                <span className="truncate">{item.label}</span>
+                <span className="truncate">{translateUiLiteral(item.label)}</span>
               </button>
             );
           }
@@ -178,7 +182,7 @@ export function MobileBottomNav({ visible }: MobileBottomNavProps) {
                       </Badge>
                     )}
                   </span>
-                  <span className="truncate">{item.label}</span>
+                  <span className="truncate">{translateUiLiteral(item.label)}</span>
                 </>
               )}
             </NavLink>

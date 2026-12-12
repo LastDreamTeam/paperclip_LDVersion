@@ -316,5 +316,18 @@
   "Wrap lines": "自动换行",
   "You’re offline. Reconnecting when your network is back…": "你已离线，网络恢复后将自动重连…",
   "Your default for {{value1}}": "你的 {{value1}} 默认连接",
-  "Your first agent": "你的第一个智能体"
+  "Your first agent": "你的第一个智能体",
+  "A gateway is one safe MCP endpoint that exposes only the apps you assign. Hand it to a client like Cursor or Claude Desktop.": "网关是一个安全的 MCP 端点，只提供你指定的应用。可将它接入 Cursor 或 Claude Desktop 等客户端。",
+  "Access profiles": "访问配置",
+  "Back to profiles": "返回访问配置列表",
+  "Chat, {{value1}} unread conversation": "聊天，{{value1}} 个会话有未读消息",
+  "Chat, {{value1}} unread conversations": "聊天，{{value1}} 个会话有未读消息",
+  "Choose a profile": "选择访问配置",
+  "Edit profile": "编辑访问配置",
+  "Group your connected apps into one safe endpoint you can hand to a client, then revoke it in one move.": "将已连接的应用集中到一个安全端点供客户端使用，之后可以一键撤销访问权限。",
+  "Loading profiles...": "正在加载访问配置…",
+  "Loading profiles…": "正在加载访问配置…",
+  "New access profile": "新建访问配置",
+  "New profile": "新建访问配置",
+  "Page section": "页面分区"
 }

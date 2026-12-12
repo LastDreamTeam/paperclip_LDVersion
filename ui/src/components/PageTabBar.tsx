@@ -1,3 +1,4 @@
+import { readUiDisplay, translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
 import { isValidElement, type ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
 import { TabBar, type TabSize } from "./TabBar";
@@ -52,7 +53,7 @@ export function PageTabBar({
   onValueChange,
   align = "center",
   size = "standard",
-  ariaLabel = "Page section",
+  ariaLabel = translateUiLiteral("Page section"),
 }: PageTabBarProps) {
   const { isMobile } = useSidebar();
 
@@ -67,7 +68,7 @@ export function PageTabBar({
         >
           {items.map((item) => (
             <option key={item.value} value={item.value}>
-              {extractTabOptionText(item.label, item.value)}
+              {extractTabOptionText(readUiDisplay(item, "label"), item.value)}
             </option>
           ))}
         </select>

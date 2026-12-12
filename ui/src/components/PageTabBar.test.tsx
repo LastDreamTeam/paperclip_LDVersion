@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 
+import { i18n } from "@/i18n";
+import { registerUiDisplay } from "@/i18n/LegacyLiteralLocalizer";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -19,6 +21,21 @@ describe("PageTabBar mobile select", () => {
     container = document.createElement("div");
     document.body.appendChild(container);
     mockUseSidebar.mockReturnValue({ isMobile: true });
+  });
+
+  it("localizes registered tabs without rewriting plugin labels or route values", async () => {
+    const language = i18n.language;
+    try {
+      await i18n.changeLanguage("zh-CN");
+      const builtIn = registerUiDisplay({ value: "all", label: "All" }, ["label"]);
+      const plugin = { value: "plugin:user", label: "All" };
+      root = createRoot(container);
+      flushSync(() => root!.render(<PageTabBar value="all" onValueChange={() => {}} items={[builtIn, plugin]} />));
+      expect(Array.from(container.querySelectorAll("option"), item => [item.value, item.textContent]))
+        .toEqual([["all", "全部"], ["plugin:user", "All"]]);
+    } finally {
+      await i18n.changeLanguage(language);
+    }
   });
 
   afterEach(() => {

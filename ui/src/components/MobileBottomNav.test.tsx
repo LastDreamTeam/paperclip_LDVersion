@@ -2,6 +2,7 @@
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { queryKeys } from "@/lib/queryKeys";
+import { i18n } from "@/i18n";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter } from "react-router-dom";
@@ -57,6 +58,25 @@ describe("MobileBottomNav", () => {
     flags.coordinator = true;
     container = document.createElement("div");
     document.body.appendChild(container);
+  });
+
+  it.each(["coordinator", "classic"])("localizes the %s mobile actions without changing their routes", async (workspace) => {
+    const language = i18n.language;
+    try {
+      await i18n.changeLanguage("zh-CN");
+      flags.coordinator = workspace === "coordinator";
+      flags.agentChat = !flags.coordinator;
+      client.setQueryData(queryKeys.auth.session, { user: { id: "viewer" } });
+      client.setQueryData(queryKeys.agentChats.list("company-1", "viewer"), [{ isUnreadForMe: true }]);
+      renderNav();
+      const chat = container.querySelector('a[href$="/chats"]')!;
+      expect(chat.textContent).toContain("聊天");
+      expect(chat.getAttribute("aria-label")).toBe("聊天，1 个会话有未读消息");
+      const path = flags.coordinator ? "/decisions" : "/inbox";
+      expect(container.querySelector(`a[href$="${path}"]`)?.textContent).toContain("收件箱");
+    } finally {
+      await i18n.changeLanguage(language);
+    }
   });
 
   afterEach(() => {

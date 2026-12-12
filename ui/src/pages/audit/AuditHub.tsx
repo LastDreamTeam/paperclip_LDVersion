@@ -123,7 +123,12 @@ export function AuditHub({ section }: { section: AuditSection }) {
         value={section}
         onValueChange={handleSectionChange}
       >
-        <PageTabBar items={AUDIT_SECTIONS} value={section} onValueChange={handleSectionChange} align="start" />
+        <PageTabBar
+          items={AUDIT_SECTIONS.map(item => ({ value: item.value, label: translateUiLiteral(item.label) }))}
+          value={section}
+          onValueChange={handleSectionChange}
+          align="start"
+        />
       </Tabs>
 
       {section === "commentary" ? (
