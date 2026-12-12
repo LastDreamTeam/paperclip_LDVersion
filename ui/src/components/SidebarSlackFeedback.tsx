@@ -1,15 +1,17 @@
+import { translateUiLiteral, useUiLiteralLocale } from "@/i18n/LegacyLiteralLocalizer";
 import type { CloudStackPortfolio } from "@/api/cloud";
 import { cn } from "@/lib/utils";
 import { Button } from "./ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "./ui/dialog";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 
-const label = "Slack the Paperclip team";
 
 export function SidebarSlackFeedback({ feedback, className }: {
   feedback: NonNullable<CloudStackPortfolio["slackFeedback"]>;
   className: string;
 }) {
+  useUiLiteralLocale();
+  const label = translateUiLiteral("Slack the Paperclip team");
   const triggerClass = cn("group flex size-8 shrink-0 items-center justify-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", className);
   const logo = <img src="/brands/apps/slack.svg" alt="" className="size-4 grayscale group-hover:grayscale-0 group-focus-visible:grayscale-0" />;
   return (

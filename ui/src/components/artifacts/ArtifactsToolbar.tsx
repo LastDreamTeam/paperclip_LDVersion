@@ -43,10 +43,11 @@ const LAYOUTS: { value: ArtifactsLayout; label: string; icon: LucideIcon }[] = [
 ];
 
 export function ArtifactLayoutToggle({ layout, onLayoutChange }: { layout: ArtifactsLayout; onLayoutChange: (layout: ArtifactsLayout) => void }) {
+  useUiLiteralLocale();
   return (
     <div className="design-view-toggle" role="group" aria-label="Artifact layout" data-testid="artifact-layout-toggle">
       {LAYOUTS.map(({ value, label, icon: Icon }) => (
-          <Button key={value} type="button" size="icon-sm" variant={layout === value ? "secondary" : "ghost"} className="design-toolbar-icon" onClick={() => onLayoutChange(value)} title={label} aria-label={label} aria-pressed={layout === value} data-testid={`artifact-layout-${value}`}>
+          <Button key={value} type="button" size="icon-sm" variant={layout === value ? "secondary" : "ghost"} className="design-toolbar-icon" onClick={() => onLayoutChange(value)} title={translateUiLiteral(label)} aria-label={translateUiLiteral(label)} aria-pressed={layout === value} data-testid={`artifact-layout-${value}`}>
             <Icon aria-hidden />
           </Button>
       ))}

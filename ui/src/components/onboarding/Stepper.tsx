@@ -1,3 +1,4 @@
+import { translateUiLiteral, useUiLiteralLocale } from "@/i18n/LegacyLiteralLocalizer";
 import { cn } from "../../lib/utils";
 
 /**
@@ -107,6 +108,7 @@ export function Stepper({
   canJumpToStep?: (target: number) => boolean;
   onJumpToStep?: (target: number) => void;
 }) {
+  useUiLiteralLocale();
   return (
     <div className="mb-11 flex items-center justify-center">
       {Array.from({ length: total }, (_, index) => index + 1).map((segment) => {
@@ -115,7 +117,7 @@ export function Stepper({
           <button
             key={segment}
             type="button"
-            aria-label={labels[segment - 1] ?? `Step ${segment}`}
+            aria-label={labels[segment - 1] != null ? translateUiLiteral(labels[segment - 1]!) : translateUiLiteral("Step {{value1}}", [String(segment)])}
             aria-current={segment === step ? "step" : undefined}
             disabled={!jumpable}
             onClick={() => jumpable && onJumpToStep?.(segment)}
@@ -136,7 +138,7 @@ export function Stepper({
       })}
       {/* Out of flow, so it neither takes a row nor picks up the gap. */}
       <span className="sr-only">
-        Step {step} of {total}
+        {translateUiLiteral("Step {{value1}} of {{value2}}", [String(step), String(total)])}
       </span>
     </div>
   );

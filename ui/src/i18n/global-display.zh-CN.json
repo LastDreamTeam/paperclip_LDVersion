@@ -317,5 +317,9 @@
   "{{value1}}m left": "剩余 {{value1}} 分钟",
   "{{value1}}m {{value2}}s left": "剩余 {{value1}} 分 {{value2}} 秒",
   "{{value1}}mo": "{{value1}} 个月",
-  "{{value1}}s left": "剩余 {{value1}} 秒"
+  "{{value1}}s left": "剩余 {{value1}} 秒",
+  "Toggle side panel": "展开或收起侧栏",
+  "Slack the Paperclip team": "通过 Slack 联系 Paperclip 团队",
+  "Step {{value1}} of {{value2}}": "第 {{value1}} 步，共 {{value2}} 步",
+  "Create your first agent": "创建你的第一个智能体"
 }

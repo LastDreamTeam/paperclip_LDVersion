@@ -194,6 +194,11 @@ describe("Artifacts page", () => {
         expect(labels()).toEqual(v1 ? ["任务", "全部文件", "图片", "视频", "文档", "文本", "其他文件"] : ["全部", "图片", "视频", "文档", "文本", "文件"]);
         expect(container.querySelector<HTMLInputElement>("input")?.value).toBe("Documents");
         expect(container.textContent).toContain("Images");
+        if (v1) {
+          const layouts = container.querySelectorAll<HTMLButtonElement>('[data-testid="artifact-layout-toggle"] button');
+          expect([...layouts].map(button => button.getAttribute("aria-label"))).toEqual(["网格视图", "紧凑网格视图", "列表视图"]);
+          expect([...layouts].every(button => button.title === button.getAttribute("aria-label"))).toBe(true);
+        }
         expect(artifactsApiMock.list).toHaveBeenCalledWith("company-1", expect.objectContaining({ kind: "all", q: "Documents", groupBy: "task" }));
       });
       await i18n.changeLanguage("en");
