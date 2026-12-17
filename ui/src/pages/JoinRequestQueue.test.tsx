@@ -5,6 +5,7 @@ import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/api/client";
+import { i18n } from "@/i18n";
 import { queryKeys } from "@/lib/queryKeys";
 import { JoinRequestQueue } from "./JoinRequestQueue";
 
@@ -59,6 +60,8 @@ const pendingRequest = {
 };
 
 const pendingQueueKey = queryKeys.access.joinRequests("company-1", "pending_approval:all");
+const originalCeoError = "Join request cannot be approved because this company has no active CEO";
+const pendingAgentRequest = { ...pendingRequest, requestType: "agent", agentName: "Applying Agent", adapterType: "hermes_gateway" };
 
 describe("JoinRequestQueue", () => {
   let container: HTMLDivElement;
@@ -149,5 +152,91 @@ describe("JoinRequestQueue", () => {
     expect(container.querySelector('[data-query-view="error"]')).toBeNull();
 
     await act(async () => root.unmount());
+  });
+
+  it.each([
+    {
+      locale: "zh-CN",
+      buttonLabel: "批准",
+      request: pendingAgentRequest,
+      requester: "Applying Agent",
+      mutation: approveJoinRequestMock,
+      error: new ApiError(originalCeoError, 409, {
+        error: originalCeoError,
+        details: { code: "join_request_active_ceo_required" },
+      }),
+      reason: "请先为公司设置一名 CEO 智能体，再批准此申请。",
+    },
+    {
+      locale: "en",
+      buttonLabel: "Approve",
+      request: pendingAgentRequest,
+      requester: "Applying Agent",
+      mutation: approveJoinRequestMock,
+      error: new ApiError(originalCeoError, 409, { error: originalCeoError }),
+      reason: originalCeoError,
+    },
+    {
+      locale: "en",
+      buttonLabel: "Reject",
+      request: pendingRequest,
+      requester: "Board User",
+      mutation: rejectJoinRequestMock,
+      error: new ApiError("This request has already been decided.", 409, { error: "This request has already been decided." }),
+      reason: "This request has already been decided.",
+    },
+  ])("shows the reason when $buttonLabel fails and refreshes the queue after a successful retry", async ({
+    locale, buttonLabel, request, requester, mutation, error, reason,
+  }) => {
+    const previousLanguage = i18n.language;
+    await i18n.changeLanguage(locale);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    listJoinRequestsMock.mockResolvedValue([request]);
+    mutation.mockRejectedValueOnce(error);
+    const root = await renderPage(client);
+    try {
+      const decision = Array.from(container.querySelectorAll("button")).find((button) => button.textContent === buttonLabel)!;
+      await act(async () => decision.click());
+      await flushReact();
+      expect(container.querySelector('[role="alert"]')?.textContent).toContain(reason);
+      expect(container.textContent).toContain(requester);
+      expect(decision.disabled).toBe(false);
+
+      listJoinRequestsMock.mockResolvedValue([]);
+      await act(async () => decision.click());
+      await flushReact();
+      expect(mutation).toHaveBeenCalledTimes(2);
+      expect(mutation).toHaveBeenLastCalledWith("company-1", "join-1");
+      expect(listJoinRequestsMock).toHaveBeenCalledTimes(2);
+      expect(container.textContent).not.toContain(requester);
+      expect(container.querySelector('[role="alert"]')).toBeNull();
+    } finally {
+      await act(async () => root.unmount());
+      await i18n.changeLanguage(previousLanguage);
+    }
+  });
+
+  it("prevents a second decision while the first is pending", async () => {
+    let finishApproval!: (value: object) => void;
+    approveJoinRequestMock.mockReturnValueOnce(new Promise<object>((resolve) => { finishApproval = resolve; }));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const root = await renderPage(client);
+    try {
+      const approve = Array.from(container.querySelectorAll("button")).find((button) => button.textContent === "Approve")!;
+      const reject = Array.from(container.querySelectorAll("button")).find((button) => button.textContent === "Reject")!;
+      await act(async () => approve.click());
+      await flushReact();
+      expect(approve.disabled).toBe(true);
+      expect(reject.disabled).toBe(true);
+      await act(async () => {
+        approve.click();
+        reject.click();
+      });
+      expect(approveJoinRequestMock).toHaveBeenCalledTimes(1);
+      expect(rejectJoinRequestMock).not.toHaveBeenCalled();
+    } finally {
+      await act(async () => finishApproval({}));
+      await act(async () => root.unmount());
+    }
   });
 });

@@ -17,6 +17,7 @@ vi.mock("../services/index.js", () => ({
   accessService: () => accessServiceMock,
   agentService: () => ({
     getById: vi.fn(),
+    list: vi.fn().mockResolvedValue([]),
   }),
   boardAuthService: () => ({
     createChallenge: vi.fn(),
@@ -323,6 +324,35 @@ function createAcceptedHumanInviteReplayDbStub() {
 
   return { db, updateValues };
 }
+
+it("keeps an agent join request pending when the company has no active CEO", async () => {
+  const pending = {
+    id: "join-1",
+    inviteId: "invite-1",
+    companyId: "company-1",
+    requestType: "agent",
+    status: "pending_approval",
+    adapterType: "hermes_gateway",
+  };
+  const db = {
+    select: vi.fn()
+      .mockReturnValueOnce(createQuery([pending]))
+      .mockReturnValueOnce(createQuery([{ id: pending.inviteId }])),
+    insert: vi.fn(),
+    update: vi.fn(),
+  };
+  accessServiceMock.canUser.mockResolvedValueOnce(true);
+
+  const res = await request(createApp(db)).post("/api/companies/company-1/join-requests/join-1/approve");
+
+  expect(res.status).toBe(409);
+  expect(res.body).toMatchObject({
+    error: "Join request cannot be approved because this company has no active CEO",
+    details: { code: "join_request_active_ceo_required" },
+  });
+  expect(db.insert).not.toHaveBeenCalled();
+  expect(db.update).not.toHaveBeenCalled();
+});
 
 describe("POST /invites/:token/accept", () => {
   beforeEach(() => {
