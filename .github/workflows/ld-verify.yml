@@ -75,7 +75,8 @@ jobs:
           pnpm exec vitest run --maxWorkers 2 --testTimeout 120000 \
             server/src/services/local-ai-browser-login.test.ts server/src/__tests__/local-ai-{credential-file,credentials,login-policy}.test.ts \
             ui/src/components/new-agent/AgentProviderConnection.test.tsx ui/src/components/OnboardingWizard.model-sources.test.tsx \
-            cli/src/__tests__/{agent-update-auth,board-auth,headless-board-cli}.test.ts packages/adapter-utils/src/agent-observability.test.ts
+            cli/src/__tests__/{agent-update-auth,board-auth,headless-board-cli}.test.ts packages/adapter-utils/src/agent-observability.test.ts \
+            packages/adapters/codex-local/src/server/{device-login-parse,device-login-runner,device-login-export,quota-spawn-error,acp.quota}.test.ts
           pnpm exec vitest run server/src/__tests__/ai-connections.test.ts --testTimeout 120000 \
             -t 'on a public deployment|on a public host|hosted Google Antigravity|only their own isolated'
           PAPERCLIP_HOSTED_CODEX_LOGIN=true pnpm exec vitest run server/src/__tests__/tool-gateway.test.ts \
