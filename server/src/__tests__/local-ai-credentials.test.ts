@@ -50,7 +50,7 @@ describe("explicit local subscription import", () => {
     const result = JSON.parse(await readVerifiedLocalAiCredential("openai", "/isolated/login"));
     expect(result.tokens).toEqual({ access_token: "access", refresh_token: "refresh", id_token: "identity", account_id: "account" });
     expect(mocks.codexQuota).toHaveBeenCalledWith("access", "account");
-    expect(mocks.codex).toHaveBeenCalledWith("/isolated/login");
+    expect(mocks.codex).toHaveBeenCalledWith("/isolated/login", mocks.credentialFile);
   });
   it("verifies a Grok subscription against a fixed endpoint before saving", async () => {
     const credential = JSON.stringify({ "https://issuer.x.ai::11111111-1111-4111-8111-111111111111": { key: "fixture-key", refresh_token: "fixture-refresh" } });

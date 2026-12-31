@@ -114,11 +114,14 @@ function parsePlanAndEmailFromToken(idToken: string | null, accessToken: string 
   return { email: null, planType: null };
 }
 
-export async function readCodexAuthInfo(codexHome?: string): Promise<CodexAuthInfo | null> {
+export async function readCodexAuthInfo(
+  codexHome?: string,
+  readCredential?: (filename: string) => Promise<string>,
+): Promise<CodexAuthInfo | null> {
   const authPath = path.join(codexHome ?? codexHomeDir(), "auth.json");
   let raw: string;
   try {
-    raw = await fs.readFile(authPath, "utf8");
+    raw = readCredential ? await readCredential(authPath) : await fs.readFile(authPath, "utf8");
   } catch {
     return null;
   }

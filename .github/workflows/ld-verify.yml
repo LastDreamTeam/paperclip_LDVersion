@@ -73,7 +73,7 @@ jobs:
       - name: Test authenticated subscription sign-in and CLI approval
         run: |
           pnpm exec vitest run --maxWorkers 2 --testTimeout 120000 \
-            server/src/services/local-ai-browser-login.test.ts server/src/__tests__/local-ai-login-policy.test.ts \
+            server/src/services/local-ai-browser-login.test.ts server/src/__tests__/local-ai-{credential-file,credentials,login-policy}.test.ts \
             ui/src/components/new-agent/AgentProviderConnection.test.tsx ui/src/components/OnboardingWizard.model-sources.test.tsx \
             cli/src/__tests__/{agent-update-auth,board-auth,headless-board-cli}.test.ts packages/adapter-utils/src/agent-observability.test.ts
           pnpm exec vitest run server/src/__tests__/ai-connections.test.ts --testTimeout 120000 \

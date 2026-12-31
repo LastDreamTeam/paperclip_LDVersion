@@ -1,5 +1,6 @@
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
-import { open } from "node:fs/promises";
+import { open, readFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
 import { constants } from "node:fs";
 import path from "node:path";
 import { runSetupTokenLogin } from "@paperclipai/adapter-claude-local/server";
@@ -55,6 +56,22 @@ _, status = os.waitpid(pid, 0)
 sys.exit(os.waitstatus_to_exitcode(status))
 `;
 
+// The legacy resolver may use a host CLI or Node's global lookup paths. For
+// public logins accept only a reviewed release installed alongside the server.
+async function hostedCodexEntry() {
+  const entry = resolveCodexCommand(undefined, {});
+  let dir = path.dirname(fileURLToPath(import.meta.url));
+  while (dir !== path.dirname(dir) && !entry.startsWith(path.join(dir, "node_modules") + path.sep)) {
+    dir = path.dirname(dir);
+  }
+  if (dir === path.dirname(dir) || !entry.endsWith("/@openai/codex/bin/codex.js")) {
+    throw new Error("Expected a local Codex dependency");
+  }
+  const manifest = JSON.parse(await readFile(path.resolve(path.dirname(entry), "../package.json"), "utf8"));
+  if (manifest.name !== "@openai/codex" || manifest.version !== "0.177.4") throw new Error("Unexpected Codex release");
+  return entry;
+}
+
 /** Run the same browser-code login used by sandbox connections on the local host. */
 export function startLocalBrowserLogin(
   provider: "anthropic" | "openai" | "google" | "xai",
@@ -103,12 +120,8 @@ export function startLocalBrowserLogin(
           && (process.arch === "x64" || process.arch === "arm64"));
         try {
           if (hostedCodex) {
-            // An empty search environment disables the resolver's PATH fallback.
-            // Only execute the package entry point with this server's Node.
-            const entry = resolveCodexCommand(undefined, {});
-            if (legacyPlatform || !entry.endsWith("/bin/codex.js")) throw new Error("Unsupported Codex package");
             executable = process.execPath;
-            args.unshift("--no-global-search-paths", entry);
+            args.unshift("--no-global-search-paths", await hostedCodexEntry());
           } else if (legacyPlatform) {
             await ensureCommandResolvable("codex", home, process.env);
             executable = path.resolve(home, await resolveCommandForLogs("codex", home, process.env));
@@ -138,7 +151,8 @@ export function startLocalBrowserLogin(
         BROWSER: "true",
       };
       return new Promise((resolve, reject) => {
-        const bridge = ["-u", "-c", PYTHON_PTY_BRIDGE, executable, ...args];
+        const script = provider === "openai" ? "import os; os.umask(0o077)\n" + PYTHON_PTY_BRIDGE : PYTHON_PTY_BRIDGE;
+        const bridge = ["-u", "-c", script, executable, ...args];
         child = spawn(hostedCodex ? "/usr/bin/python3" : "python3", hostedCodex ? ["-I", "-S", ...bridge] : bridge, {
           env, cwd: hostedCodex ? home : undefined, stdio: ["pipe", "pipe", "pipe"],
         });

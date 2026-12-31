@@ -76,10 +76,15 @@ describe("Windows browser subscription login", () => {
 
 describe.runIf(process.platform === "linux")("hosted Codex device sign-in", () => {
   it("uses only the bundled entry on a PTY with a private cwd, HOME and allowlisted environment", async () => {
+    root = await mkdtemp(path.resolve("node_modules", "ld-device-test-"));
     const home = await fakeCli("codex", "exit 19");
-    const entry = path.join(root!, "bin", "codex.js");
+    const pkg = path.join(root, "node_modules/@openai/codex");
+    await mkdir(path.join(pkg, "bin"), { recursive: true });
+    await writeFile(path.join(pkg, "package.json"), JSON.stringify({ name: "@openai/codex", version: "0.177.4" }));
+    const entry = path.join(pkg, "bin/codex.js");
     await writeFile(entry, [
       'if (!process.stdout.isTTY || process.argv.slice(2).join(" ") !== "login --device-auth") process.exit(10);',
+      'if (process.umask() !== 0o077) process.exit(13);',
       'const env = process.env;',
       'if (process.cwd() !== env.HOME || env.HOME !== env.CODEX_HOME || env.TMPDIR !== env.HOME) process.exit(11);',
       'if (env.PATH !== "/usr/bin:/bin" || env.OPENAI_API_KEY || env.DATABASE_URL || env.PYTHONPATH || env.NODE_OPTIONS) process.exit(12);',
@@ -94,6 +99,20 @@ describe.runIf(process.platform === "linux")("hosted Codex device sign-in", () =
     expect(login.outcome).toBe("success");
     expect(login.code).toBe("ABCD-EFGHJ");
     expect(login.authorizationUrl).toBe("https://auth.openai.com/codex/device");
+  });
+
+  it.each(["global", "old"])("rejects a %s Codex package for public login", async source => {
+    root = await mkdtemp(path.join(source === "old" ? path.resolve("node_modules") : os.tmpdir(), "ld-device-test-"));
+    const home = await fakeCli("codex", "exit 19");
+    const pkg = path.join(root, "node_modules/@openai/codex");
+    await mkdir(path.join(pkg, "bin"), { recursive: true });
+    await writeFile(path.join(pkg, "package.json"), JSON.stringify({ name: "@openai/codex", version: source === "old" ? "0.156.1" : "0.177.4" }));
+    const entry = path.join(pkg, "bin/codex.js");
+    await writeFile(entry, "process.exit(0);");
+    vi.mocked(resolveCodexCommand).mockReturnValueOnce(entry);
+    const login = startLocalBrowserLogin("openai", home, { hostedCodex: true });
+    await vi.waitFor(() => expect(login.outcome).toBe("failure"));
+    expect(login.error).toContain("bundled Codex package");
   });
 
   it("fails closed when the package is missing even if PATH offers codex", async () => {

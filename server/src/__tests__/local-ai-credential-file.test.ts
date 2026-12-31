@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { chmod, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { readCodexAuthInfo } from "@paperclipai/adapter-codex-local/server";
 import { readLocalAiCredentialFile } from "../services/local-ai-credential-file.js";
 let home: string;
 beforeEach(async () => { home = await realpath(await mkdtemp(path.join(os.tmpdir(), "ai-auth-read-"))); });
@@ -17,6 +18,16 @@ describe("isolated credential file safety", () => {
     await writeFile(filename, Buffer.alloc(64 * 1024 + 1));
     await expect(readLocalAiCredentialFile(filename)).rejects.toThrow();
     await expect(readLocalAiCredentialFile(home)).rejects.toThrow();
+  });
+  it("reads a Codex login only through the confined reader without retrying rejected files", async () => {
+    const filename = path.join(home, "auth.json");
+    await writeFile(filename, JSON.stringify({ tokens: { access_token: "fixture" } }), { mode: 0o600 });
+    await expect(readCodexAuthInfo(home, readLocalAiCredentialFile)).resolves.toMatchObject({ accessToken: "fixture" });
+    await chmod(filename, 0o644);
+    await expect(readCodexAuthInfo(home, readLocalAiCredentialFile)).resolves.toBeNull();
+    await chmod(filename, 0o600);
+    await symlink(home, path.join(home, "alias"));
+    await expect(readCodexAuthInfo(path.join(home, "alias"), readLocalAiCredentialFile)).resolves.toBeNull();
   });
   it("rejects file and ancestor symlinks", async () => {
     const filename = path.join(home, "credentials.json");

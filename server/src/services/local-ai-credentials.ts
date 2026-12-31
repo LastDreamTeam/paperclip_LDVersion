@@ -50,7 +50,7 @@ export async function readVerifiedLocalAiCredential(provider: AiProvider, loginH
       return token;
     }
     if (provider === "openai") {
-      const auth = await readCodexAuthInfo(loginHome);
+      const auth = await readCodexAuthInfo(loginHome, readLocalAiCredentialFile);
       if (!auth?.accessToken || !auth.refreshToken || !auth.idToken) throw new Error("Missing login");
       await fetchCodexQuota(auth.accessToken, auth.accountId);
       return JSON.stringify({ tokens: { access_token: auth.accessToken, refresh_token: auth.refreshToken, id_token: auth.idToken, account_id: auth.accountId }, last_refresh: auth.lastRefresh });
