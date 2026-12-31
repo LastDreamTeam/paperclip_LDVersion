@@ -5,10 +5,10 @@ import { access, readFile, stat } from "node:fs/promises";
 import { basename, dirname, isAbsolute, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-// Native Debian 12 x86-64 release from the upstream 0a12c492d Runner
+// Native Debian 12 x86-64 release from the upstream v2026.1221.0 Runner
 // sources, Cargo.lock and protocol. Re-qualify the executable on upgrades.
 // The historical LD7 image downloader targets a different protocol revision.
-export const BOOKWORM_RUNNER_SHA256 = "f3613e790381c57ad81dee54f5f341d6a31f43c04035ee7637ba3949cd47ac71";
+export const BOOKWORM_RUNNER_SHA256 = "1ee32c167d256ac7ab9b448d6edd0852a8a638d90ef5e7066133607e994163cf";
 
 type RunnerPlatform = { platform?: string; architecture?: string; libc?: string; glibcVersion?: string };
 type FileIdentity = { dev: bigint; ino: bigint; size: bigint; mtimeNs: bigint; ctimeNs: bigint; mode: bigint };

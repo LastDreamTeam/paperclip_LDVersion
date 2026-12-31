@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { link, lstat, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { link, lstat, mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { installPrivateHelper, prepareLdCodexHelper, resolvePinnedHelper } from "./prepare-ld-codex-helper.mjs";
@@ -9,16 +9,24 @@ test("unmarked builds do not need an LD platform package", async () => {
   await prepareLdCodexHelper("/not-a-release", { PAPERCLIP_UPDATE_CHANNEL: "upstream" });
 });
 
-test("missing or corrupted platform resources cannot be staged", async (t) => {
-  const base = await mkdtemp(join(tmpdir(), "ld-pin-"));
+test("staging checks the Runner's pinned platform package and rejects corrupted resources", async (t) => {
+  const base = await realpath(await mkdtemp(join(tmpdir(), "ld-pin-")));
   t.after(() => rm(base, { recursive: true, force: true }));
   await assert.rejects(resolvePinnedHelper(base), /缺少/);
-  const dir = join(base, "node_modules/@openai/codex-linux-x64");
-  const vendor = join(dir, "vendor/x86_64-unknown-linux-musl/codex-resources");
-  await mkdir(vendor, { recursive: true });
-  await writeFile(join(dir, "package.json"), JSON.stringify({ name: "@openai/codex", version: "0.170.0-linux-x64" }));
-  await writeFile(join(vendor, "bwrap"), "not a helper");
-  await assert.rejects(resolvePinnedHelper(base), /校验失败/);
+  const runner = JSON.parse(await readFile(new URL("../../packages/paperclip-runner/package.json", import.meta.url), "utf8"));
+  const version = `${runner.dependencies["@openai/codex"]}-linux-x64`;
+  for (const [layout, location] of [
+    ["npm", "node_modules/@openai/codex-linux-x64"],
+    ["pnpm", `node_modules/.pnpm/@openai+codex@${version}/node_modules/@openai/codex`],
+  ]) {
+    const release = join(base, layout);
+    const dir = join(release, location);
+    const vendor = join(dir, "vendor/x86_64-unknown-linux-musl/codex-resources");
+    await mkdir(vendor, { recursive: true });
+    await writeFile(join(dir, "package.json"), JSON.stringify({ name: "@openai/codex", version }));
+    await writeFile(join(vendor, "bwrap"), "not a helper");
+    await assert.rejects(resolvePinnedHelper(release), /校验失败/);
+  }
 });
 
 test("private copy never shares the package inode or overwrites another release", { skip: process.platform !== "linux" }, async (t) => {

@@ -6,17 +6,19 @@ import { basename, delimiter, dirname, isAbsolute, join, relative, sep } from "n
 import { promisify } from "node:util";
 import { codexExecutableReadOnlyRoots } from "../drivers/codex/codex-security-config.js";
 
-// Official Linux x86_64 platform and JS packages, versions exercised with
-// this helper. Unknown or explicitly customized providers keep their launch.
+// Official Linux x86_64 platform and JS package pairs. Unknown or explicitly
+// customized providers keep their launch.
 const supported = [
   { binarySize: 298309560, binary: "880819aab735adcf16f36cd628940b9f1e652a36c01d10a5d32f83cc84902971",
     jsSize: 9154, js: "e14fc83739c13c1074b12bd1acce4010c893c7f6fbfc1593b4a31d74cabb57af" },
   { binarySize: 302638264, binary: "fd23df981d9e8453e0ce40dd40017ea0d171bc46d78e47dde3ce793ee31d9d63",
     jsSize: 8925, js: "0e0c66f50074965a40cbd12f625b0a35963baf41bbd8c201a93e32fddbe2e073" },
+  { binarySize: 300694200, binary: "3a06dba71debee8e224a2456767df20081b94478eae5341af05a8ba5f132885f",
+    jsSize: 9290, js: "f9b71b1aa583ce0044f5b064997068db96696706e1922eff0dd071e25d9e6004" },
 ];
 
-// From the server's signed @openai/codex@0.170.0-linux-x64 optional dependency.
-const bwrap = { size: 507960, sha256: "15fd5f2673d2e1c2f80e34e5108462fd014f5e8bbc7b0731f1ab23d1ff1ac140" };
+// From the Runner's lockfile-verified @openai/codex@0.177.4-linux-x64 package.
+const bwrap = { size: 492984, sha256: "512b7d47b27de10e13e86525a03d43c1a85422021b013bb15dc6384ae51f6425" };
 const trustedExecutables = new Map<string, string>();
 const identity = (s: BigIntStats) => [s.dev, s.ino, s.size, s.ctimeNs, s.mtimeNs].join(":");
 

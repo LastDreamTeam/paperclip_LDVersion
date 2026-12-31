@@ -218,6 +218,7 @@
     "packages/shared/src/attention-audience.ts": "4a580bde5e4193fb351dacd6a2e5677c318fbf72",
     "packages/shared/src/attention-card-type.test.ts": "3703168f58df3c9d28a43e5b594555f6c4bb83f0",
     "packages/shared/src/board-bootstrap.ts": "e500b7f8680b616875a72e0e645ef10fd63d3457",
+    "packages/shared/src/branch-update.ts": "b98743a17bbc573cf6dfdf37774413e3e6fc0bdd",
     "packages/shared/src/bridge-call-pairing.ts": "e6fc4bbbcbeec619c51fea5c78d23b9facbb239d",
     "packages/shared/src/browser-use.ts": "9b02bc40c340eca46453ea9e92074e53a492c91f",
     "packages/shared/src/buffer-connectors.ts": "4db694fb81624e5bf84243daf6eabec7ec5c5773",

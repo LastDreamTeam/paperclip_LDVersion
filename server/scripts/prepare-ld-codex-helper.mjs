@@ -4,11 +4,11 @@ import { chmod, copyFile, lstat, mkdir, readFile, realpath } from "node:fs/promi
 import { join, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 
-// Keep this in sync with scripts/zh-native/manage.py. The managed npm installer
-// already handles that layout. Source bundles also need a private, single-link
-// copy in the *final* release, even when the rest was staged with --link-dest.
-const version = "0.170.0-linux-x64";
-const digest = "15fd5f2673d2e1c2f80e34e5108462fd014f5e8bbc7b0731f1ab23d1ff1ac140";
+// Pin the source bundle to the Runner's platform package and runtime verifier.
+// The historical managed npm overlay has its own independent release pins.
+// Use a private, single-link copy even when staging with --link-dest.
+const version = "0.177.4-linux-x64";
+const digest = "512b7d47b27de10e13e86525a03d43c1a85422021b013bb15dc6384ae51f6425";
 
 async function optional(path, operation) {
   try { return await operation(path); }
