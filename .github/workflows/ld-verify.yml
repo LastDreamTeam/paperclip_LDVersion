@@ -1,0 +1,67 @@
+name: LD release checks
+
+on:
+  push:
+    branches: ["codex/ld-sync-*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      NODE_OPTIONS: --max-old-space-size=8192
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86
+        with:
+          version: 9.15.4
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - name: Prepare the workspace
+        run: |
+          pnpm install --frozen-lockfile
+          node scripts/ensure-plugin-build-deps.mjs
+          pnpm --filter @paperclipai/paperclip-runner run build:typescript
+      - name: Check LD copy and build the board
+        run: |
+          node scripts/audit-ui-i18n.mjs --check
+          pnpm --filter @paperclipai/ui typecheck
+          pnpm --filter @paperclipai/ui build --outDir ../server/ui-dist --emptyOutDir
+      - name: Exercise Chinese folders against a disposable database in Chrome
+        env:
+          PAPERCLIP_PLAYWRIGHT_CHANNEL: chrome
+          PAPERCLIP_E2E_SKIP_UI_BUILD: "1"
+        run: pnpm exec playwright test --config tests/e2e/playwright.config.ts tests/e2e/chinese-routine-folders.spec.ts
+      - name: Retain browser failure evidence
+        if: failure()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: folder-test-failure
+          path: tests/e2e/test-results
+          if-no-files-found: ignore
+      - name: Check the Codex helper and recovery contracts
+        if: ${{ !cancelled() }}
+        run: |
+          node --test server/scripts/prepare-ld-codex-helper.test.mjs
+          pnpm --filter @paperclipai/paperclip-runner exec vitest run src/live/codex-sandbox-helper.test.ts src/drivers/codex/codex-security-config.test.ts
+          pnpm --filter @paperclipai/paperclip-runner exec vitest run src/live/runnerd-codex-transport.test.ts -t 'rotation|pinned grants|cross-run context'
+      - name: Test LD updates, folders, summaries and platform detection
+        if: ${{ !cancelled() }}
+        run: |
+          pnpm exec vitest run --maxWorkers 2 --testTimeout 120000 \
+            cli/src/__tests__/{channels,install-command,update-command,update-notice}.test.ts \
+            packages/adapters/codex-local/src/server/acp.cli-{selection,version}.test.ts \
+            server/src/__tests__/{folders-service,folders-routes,health,local-bookworm-runner,summary-slots,summary-slot-routes,status-card-compile-prompt}.test.ts
+      - name: Check server types
+        if: ${{ !cancelled() }}
+        run: node scripts/typecheck-layers.mjs
+        working-directory: server
