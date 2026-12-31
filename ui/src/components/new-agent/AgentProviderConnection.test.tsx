@@ -103,6 +103,24 @@ function renderConnection(adapterType: "antigravity_runtime" | "claude_local" | 
 
 describe("Connect account dialog", () => {
   it.each([
+    ["codex_local", true, true],
+    ["codex_local", false, false],
+    ["claude_local", true, false],
+  ] as const)("scopes the hosted Codex opt-in to the local Codex panel (%s, local=%s)", async (adapter, local, enabled) => {
+    mocks.healthGet.mockResolvedValue({ deploymentMode: "authenticated", deploymentExposure: "public",
+      localAiLoginSupported: false, hostedCodexAiLoginSupported: true });
+    mocks.checkLocalLogin.mockResolvedValue({ status: "sign_in_required", authorizationUrl: "https://auth.openai.com/codex/device", code: "ABCD-EFGHJ" });
+    renderConnection(adapter, local, true);
+    if (enabled) {
+      await vi.waitFor(() => expect(host.textContent).toContain("ABCD-EFGHJ"));
+      expect(mocks.startLocalLogin).toHaveBeenCalledOnce();
+    } else {
+      await vi.waitFor(() => expect(host.textContent).toContain("does not support browser sign-in"));
+      expect(mocks.startLocalLogin).not.toHaveBeenCalled();
+    }
+  });
+
+  it.each([
     ["claude_local", "Waiting for code…", true],
     ["codex_local", "Waiting…", true],
     ["codex_local", "Waiting…", "other-models"],

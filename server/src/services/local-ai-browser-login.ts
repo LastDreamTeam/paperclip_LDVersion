@@ -56,7 +56,12 @@ sys.exit(os.waitstatus_to_exitcode(status))
 `;
 
 /** Run the same browser-code login used by sandbox connections on the local host. */
-export function startLocalBrowserLogin(provider: "anthropic" | "openai" | "google" | "xai", home: string): LocalBrowserLoginState {
+export function startLocalBrowserLogin(
+  provider: "anthropic" | "openai" | "google" | "xai",
+  home: string,
+  options: { hostedCodex?: boolean } = {},
+): LocalBrowserLoginState {
+  const hostedCodex = provider === "openai" && options.hostedCodex === true;
   if (provider === "google") {
     return startAntigravityBrowserLogin(home, {
       onFailure: (reason) => {
@@ -97,21 +102,34 @@ export function startLocalBrowserLogin(provider: "anthropic" | "openai" | "googl
         const legacyPlatform = !((process.platform === "linux" || process.platform === "darwin")
           && (process.arch === "x64" || process.arch === "arm64"));
         try {
-          if (legacyPlatform) {
+          if (hostedCodex) {
+            // An empty search environment disables the resolver's PATH fallback.
+            // Only execute the package entry point with this server's Node.
+            const entry = resolveCodexCommand(undefined, {});
+            if (legacyPlatform || !entry.endsWith("/bin/codex.js")) throw new Error("Unsupported Codex package");
+            executable = process.execPath;
+            args.unshift("--no-global-search-paths", entry);
+          } else if (legacyPlatform) {
             await ensureCommandResolvable("codex", home, process.env);
             executable = path.resolve(home, await resolveCommandForLogs("codex", home, process.env));
           } else {
             executable = resolveCodexCommand();
           }
         } catch {
-          state.error = legacyPlatform
+          state.error = hostedCodex
+            ? "Codex device sign-in requires Paperclip's bundled Codex package. Restore the locked runtime dependencies and retry."
+            : legacyPlatform
             ? "Codex browser sign-in requires the Codex CLI on this platform. Install Codex on this execution host and ensure codex is on Paperclip's PATH, then start sign-in again."
             : "Codex browser sign-in requires an installed Codex CLI. Install Codex on this execution host or restore Paperclip's runtime dependencies, then start sign-in again.";
           throw new Error("Browser login runtime unavailable");
         }
       }
       if (controller.signal.aborted) throw new Error("Local sign-in cancelled before launch");
-      const env = { ...process.env,
+      // Public sign-in must not inherit the operator's CLI settings, secrets,
+      // executable search paths, Python modules, or project working directory.
+      const env = hostedCodex ? {
+        PATH: "/usr/bin:/bin", HOME: home, CODEX_HOME: home, TMPDIR: home, LANG: "C.UTF-8",
+      } : { ...process.env,
         ANTHROPIC_API_KEY: "", ANTHROPIC_AUTH_TOKEN: "", CLAUDE_CODE_OAUTH_TOKEN: "",
         OPENAI_API_KEY: "", CODEX_API_KEY: "", XAI_API_KEY: "",
         CLAUDE_CONFIG_DIR: provider === "anthropic" ? home : process.env.CLAUDE_CONFIG_DIR,
@@ -120,7 +138,10 @@ export function startLocalBrowserLogin(provider: "anthropic" | "openai" | "googl
         BROWSER: "true",
       };
       return new Promise((resolve, reject) => {
-        child = spawn("python3", ["-u", "-c", PYTHON_PTY_BRIDGE, executable, ...args], { env, stdio: ["pipe", "pipe", "pipe"] });
+        const bridge = ["-u", "-c", PYTHON_PTY_BRIDGE, executable, ...args];
+        child = spawn(hostedCodex ? "/usr/bin/python3" : "python3", hostedCodex ? ["-I", "-S", ...bridge] : bridge, {
+          env, cwd: hostedCodex ? home : undefined, stdio: ["pipe", "pipe", "pipe"],
+        });
         const running = child;
         exited = new Promise<void>((settled) => { running.once("close", () => settled()); });
         child.stdout.on("data", (bytes: Buffer) => onData(bytes.toString("utf8")));

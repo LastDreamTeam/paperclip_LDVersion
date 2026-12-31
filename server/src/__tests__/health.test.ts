@@ -82,6 +82,36 @@ describe("GET /health", () => {
     vi.unstubAllEnvs();
   });
 
+  it("exposes the Linux Codex opt-in independently of general host access", async () => {
+    const app = express();
+    app.use((req, _res, next) => {
+      Object.assign(req, { actor: { type: req.get("x-test-actor") ?? "none" } });
+      next();
+    });
+    const db = {
+      ...createHealthyDb(),
+      select: () => ({ from: () => ({
+        where: () => Object.assign(Promise.resolve([{ count: 1, experimental: {} }]), { groupBy: async () => [] }),
+      }) }),
+    } as unknown as Db;
+    vi.stubEnv("PAPERCLIP_TRUSTED_MCP_RUNTIME_HOST", "");
+    app.use("/health", healthRoutes(db, {
+      deploymentMode: "authenticated", deploymentExposure: "public",
+      authReady: true, companyDeletionEnabled: false, serverInfo: testServerInfo,
+    }));
+    for (const setting of ["", "false", "true"]) {
+      vi.stubEnv("PAPERCLIP_HOSTED_CODEX_LOGIN", setting);
+      for (const actor of ["none", "board"]) {
+        const res = await request(app).get("/health").set("x-test-actor", actor);
+        expect(res.status).toBe(200);
+        expect(res.body.localAiLoginSupported).toBe(false);
+        expect(Boolean(res.body.hostedCodexAiLoginSupported)).toBe(
+          setting === "true" && process.platform === "linux" && ["x64", "arm64"].includes(process.arch),
+        );
+      }
+    }
+  });
+
   it("checks the running commit on the board without delaying health or exposing it to agent checks", async () => {
     const app = express();
     const lookup = Promise.withResolvers<Response>();

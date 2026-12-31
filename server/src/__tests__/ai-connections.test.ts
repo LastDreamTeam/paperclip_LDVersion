@@ -2769,6 +2769,55 @@ console.log(JSON.stringify({ type: "result", subtype: "success", result: "hello"
     } finally { reader.mockRestore(); }
   });
 
+  it.runIf(process.platform === "linux")("allows only opted-in Codex sign-in on a public host and requires the owning user's completed process", async () => {
+    const owner = "hosted-codex";
+    await db.insert(companyMemberships).values({ companyId, principalId: owner, principalType: "user", status: "active", membershipRole: "member" });
+    const app = express();
+    app.use(express.json());
+    app.use((req, _res, next) => {
+      req.actor = { type: "board", source: "session", userId: req.get("x-test-user") ?? owner, companyIds: [companyId],
+        memberships: [{ companyId, status: "active", membershipRole: req.get("x-viewer") ? "viewer" : "member" }] };
+      next();
+    });
+    const previous = process.env.PAPERCLIP_HOSTED_CODEX_LOGIN;
+    try {
+      process.env.PAPERCLIP_HOSTED_CODEX_LOGIN = "true";
+      app.use("/api", aiConnectionRoutes(db, { deploymentMode: "authenticated", deploymentExposure: "public", trustedLocalStdioRuntimeHost: "" }));
+    } finally {
+      if (previous === undefined) delete process.env.PAPERCLIP_HOSTED_CODEX_LOGIN;
+      else process.env.PAPERCLIP_HOSTED_CODEX_LOGIN = previous;
+    }
+    app.use((error: { status?: number }, _req: express.Request, res: express.Response, _next: express.NextFunction) => { res.sendStatus(error.status ?? 500); });
+    const base = '/api/companies/' + companyId + '/ai-connections/local';
+    const intent = { provider: "openai", method: "subscription", ownership: "personal", name: "Hosted Codex", allAgents: false, agentIds: [] };
+    const login = { authorizationUrl: "https://auth.openai.com/codex/device", code: "ABCD-EFGHJ", abort: vi.fn(), outcome: undefined as "success" | undefined };
+    for (const provider of ["anthropic", "xai"]) {
+      expect((await request(app).post(base + "/attempts").send({ ...intent, provider })).status).toBe(422);
+    }
+    expect((await request(app).post(base + "/attempts").set("x-viewer", "yes").send(intent)).status).toBe(403);
+    browserLoginMock.startLocalBrowserLogin.mockReturnValueOnce(login);
+    const started = await request(app).post(base + "/attempts").send(intent);
+    expect(started.status).toBe(201);
+    expect(started.headers["cache-control"]).toBe("no-store");
+    expect(browserLoginMock.startLocalBrowserLogin).toHaveBeenLastCalledWith("openai", expect.any(String), { hostedCodex: true });
+    const input = { ...intent, localSessionId: started.body.sessionId };
+    const reader = vi.spyOn(localCredentials, "readVerifiedLocalAiCredentialDetails").mockResolvedValue({ credential: "private-fixture", accountLabel: undefined });
+    try {
+      expect((await request(app).post(base + "/check").set("x-test-user", "bob").send(input)).status).toBe(404);
+      const pending = await request(app).post(base + "/check").send(input);
+      expect(pending.body).toMatchObject({ status: "sign_in_required", code: login.code, authorizationUrl: login.authorizationUrl });
+      expect((await request(app).post(base).send(input)).status).toBe(422);
+      expect(reader).not.toHaveBeenCalled();
+      login.outcome = "success";
+      expect((await request(app).post(base + "/check").send(input)).body.status).toBe("ready");
+      const saved = await request(app).post(base).send(input);
+      expect(saved.status).toBe(201);
+      expect(JSON.stringify(saved.body)).not.toContain("private-fixture");
+      expect(login.abort).toHaveBeenCalledOnce();
+      expect((await request(app).post(base).send(input)).body).toEqual(saved.body);
+    } finally { reader.mockRestore(); }
+  });
+
   it("allows hosted Google Antigravity sign-in on an authenticated public deployment with full ownership, redaction, and single-use checks", async () => {
     const { errorHandler } = await import("../middleware/error-handler.js");
     const { createHttpLogger } = await import("../middleware/logger.js");

@@ -2,7 +2,7 @@ import { connectionManagementGuard, connectionRequestActor, connectionRequestCon
 import { connectionManagementService } from "../services/connection-management.js";
 import { validateAiApiKey } from "../services/ai-api-key-test.js";
 export { validateAiApiKey } from "../services/ai-api-key-test.js";
-import { supportsHostedGoogleAiLogin, supportsLocalAiLogin } from "../services/local-ai-login-policy.js";
+import { supportsHostedCodexAiLogin, supportsHostedGoogleAiLogin, supportsLocalAiLogin } from "../services/local-ai-login-policy.js";
 import { localAiLoginService } from "../services/local-ai-login.js";
 import { z } from "zod";
 import { Router, type Request } from "express";
@@ -154,14 +154,19 @@ export async function canInstallSharedAiConnectionForNewAgent(
 export function aiConnectionRoutes(db: Db, options: Parameters<typeof supportsLocalAiLogin>[0] & { pluginWorkerManager?: PluginWorkerManager } = {}) {
   const localLoginAvailable = () => supportsLocalAiLogin(options);
   const hostedGoogleLoginAvailable = () => supportsHostedGoogleAiLogin(options);
-  function assertLocalLoginAvailable(provider?: AiConnectionLoginIntent["provider"]) {
-    if (provider === "google" ? (hostedGoogleLoginAvailable() || localLoginAvailable()) : localLoginAvailable()) return;
+  const hostedCodex = supportsHostedCodexAiLogin(options);
+  function assertLocalLoginAvailable(req: Request, provider: AiConnectionLoginIntent["provider"]) {
+    if (localLoginAvailable() || (provider === "google" && hostedGoogleLoginAvailable())) return;
+    if (provider === "openai" && hostedCodex) {
+      assertBoard(req);
+      return;
+    }
     throw unprocessable("Server-host subscription sign-in is unavailable on this hosted instance. Choose a supported sign-in environment or use an API key.");
   }
   const router = Router();
   const managementGuard = connectionManagementGuard(db, "ai");
   const service = aiConnectionService(db);
-  const localLogin = localAiLoginService(db);
+  const localLogin = localAiLoginService(db, { hostedCodex });
   const pools = aiConnectionRouterService(db);
   router.get("/companies/:companyId/ai-connection-pools", managementGuard("connections:read", "GET /companies/:companyId/ai-connection-pools", { personal: true }), async (req, res) => {
     const companyId = req.params.companyId as string;
@@ -195,7 +200,7 @@ export function aiConnectionRoutes(db: Db, options: Parameters<typeof supportsLo
   router.post("/companies/:companyId/ai-connections/local/attempts", managementGuard("connections:configure", "POST /companies/:companyId/ai-connections/local/attempts", { personal: true }), validate(localAiLoginStartSchema), async (req, res) => {
     const companyId = req.params.companyId as string;
     const { restart, ...intent } = localAiLoginStartSchema.parse(req.body);
-    assertLocalLoginAvailable(intent.provider);
+    assertLocalLoginAvailable(req, intent.provider);
     const userId = await assertAiConnectionCreateAccess(db, req, companyId, intent);
     res.setHeader("Cache-Control", "no-store");
     const attempt = await localLogin.start(companyId, userId, intent, restart, connectionRequestContext(req));
@@ -204,7 +209,7 @@ export function aiConnectionRoutes(db: Db, options: Parameters<typeof supportsLo
   router.post("/companies/:companyId/ai-connections/local/check", managementGuard("connections:configure", "POST /companies/:companyId/ai-connections/local/check", { personal: true }), validate(localAiConnectionSchema), async (req, res) => {
     const companyId = req.params.companyId as string;
     const { localSessionId, ...intent } = localAiConnectionSchema.parse(req.body);
-    assertLocalLoginAvailable(intent.provider);
+    assertLocalLoginAvailable(req, intent.provider);
     const userId = await assertAiConnectionCreateAccess(db, req, companyId, intent);
     res.setHeader("Cache-Control", "no-store");
     res.json(await localLogin.check(companyId, userId, intent, localSessionId));
@@ -378,7 +383,7 @@ export function aiConnectionRoutes(db: Db, options: Parameters<typeof supportsLo
     async (req, res) => {
       const companyId = req.params.companyId as string;
       const { localSessionId, ...input } = localAiConnectionSchema.parse(req.body);
-      assertLocalLoginAvailable(input.provider);
+      assertLocalLoginAvailable(req, input.provider);
       const userId = await assertAiConnectionCreateAccess(db, req, companyId, input);
       res.setHeader("Cache-Control", "no-store");
       if (!localSessionId) throw unprocessable(input.provider === "xai"

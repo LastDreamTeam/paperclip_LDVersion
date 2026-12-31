@@ -1311,7 +1311,8 @@ function OnboardingWizardInner({
   const canUseLocalLogin = Boolean(managedSubscriptionProvider) && (
     managedSubscriptionProvider === "google"
       ? (hostedGoogleAiLoginSupported || (resolvedLoginEnvironment?.driver === "local" && localAiLoginSupported))
-      : (resolvedLoginEnvironment?.driver === "local" && localAiLoginSupported)
+      : resolvedLoginEnvironment?.driver === "local" && (localAiLoginSupported ||
+          (managedSubscriptionProvider === "openai" && localLoginHealth.data?.hostedCodexAiLoginSupported === true))
   );
   const googleHostedRedirect: boolean | "optional" = managedSubscriptionProvider === "google" && hostedGoogleAiLoginSupported
     ? (localAiLoginSupported ? "optional" : true)

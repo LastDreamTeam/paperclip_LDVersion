@@ -59,7 +59,7 @@ registerIdleLocalWorkProbe(() => browserRetirements.size || deferredRetirements.
 
 /** Local sign-ins share the durable attempt/credential lifecycle, but never seed
  * their home from the operator's rotating CLI credential. */
-export function localAiLoginService(db: Db) {
+export function localAiLoginService(db: Db, { hostedCodex = false } = {}) {
   const scope = databaseWorkScopeKey(db);
   function retirementReady(id: string) {
     const retained = deferredRetirements.get(id);
@@ -144,7 +144,10 @@ export function localAiLoginService(db: Db) {
   }
   function ensureBrowserLogin(id: string, provider: string) {
     if (browserLogins.has(id)) return;
-    browserLogins.set(id, startLocalBrowserLogin(provider as "anthropic" | "openai" | "google" | "xai", loginHome(id)));
+    const home = loginHome(id);
+    browserLogins.set(id, hostedCodex && provider === "openai"
+      ? startLocalBrowserLogin("openai", home, { hostedCodex: true })
+      : startLocalBrowserLogin(provider as "anthropic" | "openai" | "google" | "xai", home));
   }
   async function reapExpired() {
     // Waiting native owners have a completion wake, not a retry deadline. The
@@ -305,7 +308,8 @@ export function localAiLoginService(db: Db) {
       directory = loginHome(id);
     }
     try {
-      if (intent.provider === "google" && browserLogins.get(id!)?.outcome !== "success") throw new Error("Google sign-in is incomplete");
+      if ((intent.provider === "google" || (hostedCodex && intent.provider === "openai")) &&
+          browserLogins.get(id!)?.outcome !== "success") throw new Error("Browser sign-in is incomplete");
       const verified = await readVerifiedLocalAiCredentialDetails(intent.provider, directory);
       return { status: "ready", ...(verified.accountLabel ? { accountLabel: verified.accountLabel } : {}) };
     } catch {
@@ -408,6 +412,8 @@ export function localAiLoginService(db: Db) {
         throw unprocessable("This sign-in attempt has expired or was cancelled. Start sign-in again.");
       if (intent.provider === "google" && browserLogins.get(id)?.outcome !== "success")
         throw unprocessable("Finish Google browser sign-in before connecting. If the server restarted, start sign-in again.");
+      if (hostedCodex && intent.provider === "openai" && browserLogins.get(id)?.outcome !== "success")
+        throw unprocessable("Finish Codex device sign-in before connecting. If the server restarted, start sign-in again.");
       const verified = await readVerifiedLocalAiCredentialDetails(intent.provider, loginHome(id));
       await tx.update(adapterAuthSessions).set({ status: "promoting", updatedAt: new Date() })
         .where(eq(adapterAuthSessions.id, id));

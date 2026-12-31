@@ -109,7 +109,7 @@ export function AgentProviderConnection({
   const hostedGoogleAiLoginSupported = Boolean(health.data?.hostedGoogleAiLoginSupported);
   const canUseLocalLogin = adapterType === "antigravity_runtime"
     ? (hostedGoogleAiLoginSupported || (localEnvironment && localAiLoginSupported))
-    : (localEnvironment && localAiLoginSupported);
+    : localEnvironment && (localAiLoginSupported || (adapterType === "codex_local" && Boolean(health.data?.hostedCodexAiLoginSupported)));
   // Keep the loopback redirect paste option available whenever relay sign-in is
   // supported, including private/trusted-host servers where `localAiLoginSupported`
   // is true but the user's browser may be on another machine.

@@ -74,6 +74,39 @@ describe("Windows browser subscription login", () => {
   });
 });
 
+describe.runIf(process.platform === "linux")("hosted Codex device sign-in", () => {
+  it("uses only the bundled entry on a PTY with a private cwd, HOME and allowlisted environment", async () => {
+    const home = await fakeCli("codex", "exit 19");
+    const entry = path.join(root!, "bin", "codex.js");
+    await writeFile(entry, [
+      'if (!process.stdout.isTTY || process.argv.slice(2).join(" ") !== "login --device-auth") process.exit(10);',
+      'const env = process.env;',
+      'if (process.cwd() !== env.HOME || env.HOME !== env.CODEX_HOME || env.TMPDIR !== env.HOME) process.exit(11);',
+      'if (env.PATH !== "/usr/bin:/bin" || env.OPENAI_API_KEY || env.DATABASE_URL || env.PYTHONPATH || env.NODE_OPTIONS) process.exit(12);',
+      'console.log("https://auth.openai.com/codex/device\\n2. Enter this one-time code (expires in 15 minutes)\\nABCD-EFGHJ");',
+    ].join("\n"));
+    for (const key of ["DATABASE_URL", "OPENAI_API_KEY", "PYTHONPATH", "NODE_OPTIONS"]) vi.stubEnv(key, "should-not-propagate");
+    vi.mocked(resolveCodexCommand).mockReturnValue(entry);
+    process.env.PATH = path.join(root!, "bin");
+    const login = startLocalBrowserLogin("openai", home, { hostedCodex: true });
+    await vi.waitFor(() => expect(login.outcome).toBeDefined(), { timeout: 5000 });
+    expect(resolveCodexCommand).toHaveBeenCalledWith(undefined, {});
+    expect(login.outcome).toBe("success");
+    expect(login.code).toBe("ABCD-EFGHJ");
+    expect(login.authorizationUrl).toBe("https://auth.openai.com/codex/device");
+  });
+
+  it("fails closed when the package is missing even if PATH offers codex", async () => {
+    const home = await fakeCli("codex", 'touch "$CODEX_HOME/unreviewed-cli"');
+    vi.mocked(resolveCodexCommand).mockImplementationOnce(() => { throw new Error("private-location"); });
+    const login = startLocalBrowserLogin("openai", home, { hostedCodex: true });
+    await vi.waitFor(() => expect(login.outcome).toBe("failure"));
+    expect(login.error).toContain("bundled Codex package");
+    expect(login.error).not.toContain("private-location");
+    await expect(stat(path.join(home, "unreviewed-cli"))).rejects.toMatchObject({ code: "ENOENT" });
+  });
+});
+
 describe.skipIf(process.platform === "win32")("local browser subscription login", () => {
   it.each(["native", "arm32", "musl", "glibc-2.38", "glibc-3.0", "unknown"])("uses the selected Codex command with its credential home and ambient HOME/cwd (%s)", async platform => {
     const legacy = platform === "arm32";

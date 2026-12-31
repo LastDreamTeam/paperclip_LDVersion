@@ -13,6 +13,14 @@ export function supportsLocalAiLogin(options: LocalAiLoginPolicyOptions) {
   );
 }
 
+/** LD opt-in for one fixed device-auth command, independent of stdio MCP. */
+export function supportsHostedCodexAiLogin(options: LocalAiLoginPolicyOptions) {
+  return !supportsLocalAiLogin(options)
+    && process.env.PAPERCLIP_HOSTED_CODEX_LOGIN === "true"
+    && process.platform === "linux"
+    && (process.arch === "x64" || process.arch === "arm64");
+}
+
 /**
  * Antigravity Google sign-in launches Paperclip's pinned, isolated
  * `agy_acp_server.par` closure with a private per-attempt home rather than
