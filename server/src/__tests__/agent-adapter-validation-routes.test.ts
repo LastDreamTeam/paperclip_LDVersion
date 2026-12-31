@@ -237,6 +237,27 @@ describe("agent routes adapter validation", () => {
     expect(mockLogActivity).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ action: "agent.updated" }));
   });
 
+  it("preserves the supplied redacted env bindings but drops omitted keys when setting CODEX_PATH", async () => {
+    const existing = {
+      ...(await mockAgentService.getById()),
+      adapterType: "codex_local",
+      adapterConfig: { model: "gpt-5.4", env: { KEEP: "private-fixture", REMOVE: "omitted-fixture" } },
+    };
+    mockAgentService.getById.mockResolvedValue(existing);
+    const app = await createApp();
+    const loaded = await requestApp(app, base => request(base).get(`/api/agents/${existing.id}/configuration`));
+    expect(loaded.status).toBe(200);
+    expect(loaded.body.adapterConfig.env.KEEP).toEqual({ type: "plain", value: "***REDACTED***" });
+    const saved = await requestApp(app, base => request(base).patch(`/api/agents/${existing.id}`).send({
+      expectedConfigurationRevision: loaded.body.configurationRevision,
+      adapterConfig: { env: { KEEP: loaded.body.adapterConfig.env.KEEP, CODEX_PATH: "/opt/bin/codex" } },
+    }));
+    expect(saved.status, JSON.stringify(saved.body)).toBe(200);
+    const config = mockAgentService.update.mock.calls[0][1].adapterConfig;
+    expect(config.model).toBe("gpt-5.4");
+    expect(config.env).toEqual({ KEEP: "private-fixture", CODEX_PATH: "/opt/bin/codex" });
+  });
+
   it("rejects stale and unauthorized YAML saves before calling the update service", async () => {
     const existing = await mockAgentService.getById();
     const app = await createApp();

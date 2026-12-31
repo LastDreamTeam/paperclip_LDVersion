@@ -44,6 +44,12 @@ Paperclip 是面向 AI 智能体团队的开源管理平台，由 Node.js 服务
 
 本仓的 [main](https://github.com/LastDreamTeam/paperclip_LDVersion/tree/main) 只跟踪 [Paperclip 上游](https://github.com/paperclipai/paperclip/tree/master) 的源代码。生产使用 [main_ld](https://github.com/LastDreamTeam/paperclip_LDVersion/tree/main_ld)，保留中文界面、摘要写回、Debian 12 本地执行和 Grok 聊天修复。原有 `master` 和 [LD7 发行版](https://github.com/LastDreamTeam/paperclip_LDVersion/releases/tag/ld-2026.1202.0-zh.7) 保留历史记录。
 
+## Codex 接入与排查
+
+- [公开反代下的订阅登录、无 tmux 设备码登录和首次启动](doc/ld-codex-login.zh-CN.md)
+- [服务账号首次授权并用 CLI 更新智能体](doc/ld-cli-access.zh-CN.md)
+- [配置 CODEX_PATH 和排查 MCP、超时、监控响应](doc/ld-mcp-checklist.zh-CN.md)
+
 ## 检查 LD 更新
 
 当前源码版基于官方 `v2026.1221.0`，已修复同级纯中文文件夹创建和重命名。参阅[本版变更、冲突清单与升级说明](releases/ld-2026.1221.0-zh.1.md)。

@@ -843,6 +843,14 @@ describeEmbeddedPostgres("issue scheduled retry routes", () => {
     expect(run!.status).toBe("scheduled_retry");
   });
 
+  it("returns a conflict on Check now when neither a monitor nor a scheduled retry is waiting", async () => {
+    const f = await seedIssueWithRetry({ retryStatus: "queued" });
+    const app = createApp(boardActor(f.companyId));
+    const checkNow = await request(app).post(`/api/issues/${f.issueId}/monitor/check-now`).send({});
+    expect(checkNow.status, JSON.stringify(checkNow.body)).toBe(409);
+    expect(checkNow.body.error).toBe("Issue has no scheduled monitor");
+  });
+
   it("starts the waiting retry from Check now for a member who can see the task", async () => {
     const f = await seedIssueWithRetry();
     const app = createApp(boardActor(f.companyId));

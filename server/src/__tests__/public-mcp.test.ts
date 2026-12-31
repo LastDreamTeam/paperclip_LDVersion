@@ -862,7 +862,7 @@ describe.skipIf(!support.supported)("public MCP OAuth and tool boundary", () => 
       expect(stored.budgetMonthlyCents).toBe(1200);
       const read = await f.call("paperclip_get_agent", { agentId: agent!.id });
       expect(JSON.stringify(read)).not.toContain("SAFE_EXISTING");
-      for (const changes of [{ permissions: {} }, { adapterConfig: { command: "evil" } }, { runtimeConfig: { debug: { providerTrace: "raw" } } }]) {
+      for (const changes of [{ permissions: {} }, { adapterConfig: { command: "evil" } }, { adapterConfig: { env: { CODEX_PATH: "/opt/bin/codex" } } }, { runtimeConfig: { debug: { providerTrace: "raw" } } }]) {
         await expect(f.call("paperclip_update_agent", { agentId: agent!.id, requestId: randomUUID(), changes })).rejects.toThrow();
       }
     } finally { await f.cleanup(); }

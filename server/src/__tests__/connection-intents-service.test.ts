@@ -36,6 +36,10 @@ import {
   userSecretDefinitions,
 } from "@paperclipai/db";
 import { createRuntimeToolsToken, type RuntimeToolsTokenClaims } from "../runtime-tools-token.js";
+import { createLocalAgentJwt } from "../agent-auth-jwt.js";
+import { actorMiddleware } from "../middleware/auth.js";
+import { errorHandler } from "../middleware/error-handler.js";
+import { projectToolRoutes } from "../routes/project-tools.js";
 import { runtimeConnectionIntentRoutes, wakeConnectionIntentAfterResolution } from "../routes/connection-intents.js";
 import { connectionIntentDeliveryService } from "../services/connection-intent-delivery.js";
 import { issueThreadInteractionService } from "../services/issue-thread-interactions.js";
@@ -197,6 +201,61 @@ describeEmbeddedPostgres("connectionIntentService", () => {
     }
     return false;
   }
+
+  it.each(["/mcp/runtime-tools", "/api/mcp/project-tools"])("checks run authority before validating JSON-RPC on %s", async path => {
+    vi.stubEnv("PAPERCLIP_AGENT_JWT_SECRET", randomUUID());
+    try {
+      const http = express();
+      http.use(express.json());
+      http.use(runtimeConnectionIntentRoutes(db));
+      http.use(actorMiddleware(db, { deploymentMode: "authenticated", resolveSession: async () => null }));
+      http.use("/api", projectToolRoutes(db));
+      http.use(errorHandler);
+      const runtime = path === "/mcp/runtime-tools";
+      const token = runtime
+        ? createRuntimeToolsToken({ companyId: claims.company_id, agentId: claims.sub, runId, responsibleUserId: claims.responsible_user_id })!.token
+        : createLocalAgentJwt(claims.sub, claims.company_id, "codex_local", runId, claims.responsible_user_id)!;
+      await request(http).post(path).expect(runtime ? 401 : 403);
+      const post = () => request(http).post(path).set("Authorization", `Bearer ${token}`);
+      const init = await post().send({ jsonrpc: "2.0", id: 1, method: "initialize" }).expect(200);
+      expect(init.body).toMatchObject({ id: 1, result: { serverInfo: { name: runtime ? "paperclip-runtime-tools" : "paperclip-project-tools" } } });
+      await post().send({ jsonrpc: "2.0", method: "notifications/initialized" }).expect(202);
+      const list = await post().send({ jsonrpc: "2.0", id: 2, method: "tools/list" }).expect(200);
+      expect(list.body.result.tools.length).toBeGreaterThan(0);
+      await post().expect(400);
+      await post().type("text/plain").send('{"method":"initialize"}').expect(400);
+      await post().send([]).expect(400);
+      await post().send({ jsonrpc: "2.0", id: 3 }).expect(400);
+      const unknown = await post().send({ jsonrpc: "2.0", id: 4, method: "unknown" }).expect(runtime ? 404 : 200);
+      expect(unknown.body.error.code).toBe(-32601);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("returns 422 when runtime tools initialize without a task-bound heartbeat", async () => {
+    const unboundId = randomUUID();
+    vi.stubEnv("PAPERCLIP_AGENT_JWT_SECRET", randomUUID());
+    try {
+      await db.insert(heartbeatRuns).values({
+        id: unboundId, companyId: claims.company_id, agentId: claims.sub,
+        status: "running", responsibleUserId: claims.responsible_user_id, contextSnapshot: {},
+      });
+      const { token } = createRuntimeToolsToken({
+        companyId: claims.company_id, agentId: claims.sub, runId: unboundId, responsibleUserId: claims.responsible_user_id,
+      })!;
+      const http = express();
+      http.use(express.json());
+      http.use(runtimeConnectionIntentRoutes(db));
+      http.use(errorHandler);
+      const response = await request(http).post("/mcp/runtime-tools").set("Authorization", `Bearer ${token}`)
+        .send({ jsonrpc: "2.0", id: 1, method: "initialize" }).expect(422);
+      expect(response.body.error).toBe("Connection requests require a task-bound heartbeat run");
+    } finally {
+      vi.unstubAllEnvs();
+      await db.delete(heartbeatRuns).where(eq(heartbeatRuns.id, unboundId));
+    }
+  });
 
   it("searches first-party definitions without leaking run identity", async () => {
     const result = await connectionIntentService(db).search(claims, "notion");

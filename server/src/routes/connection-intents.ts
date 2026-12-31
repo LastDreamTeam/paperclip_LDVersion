@@ -10,7 +10,7 @@ import {
   connectionsSearchInputSchema,
   declineConnectionIntentSchema,
 } from "@paperclipai/shared";
-import { forbidden, unauthorized } from "../errors.js";
+import { badRequest, forbidden, unauthorized } from "../errors.js";
 import { verifyRuntimeToolsToken } from "../runtime-tools-token.js";
 import { connectionIntentService } from "../services/connection-intents.js";
 import { logActivity } from "../services/activity-log.js";
@@ -69,6 +69,9 @@ export function runtimeConnectionIntentRoutes(db: Db) {
     // run before initialize/list as well as before an actual tool call so an
     // ended heartbeat cannot keep probing the endpoint with a once-valid token.
     await service.validate(claims);
+    if (typeof req.body?.method !== "string") {
+      throw badRequest("Expected an application/json object with a JSON-RPC method");
+    }
     const request = req.body as { jsonrpc?: string; id?: unknown; method?: string; params?: unknown };
     const id = request.id ?? null;
     if (request.method === "initialize") {

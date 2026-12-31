@@ -4,7 +4,7 @@ import { companies, type Db } from "@paperclipai/db";
 import { projectToolContext } from "../services/project-tool-context.js";
 import { callProjectTool, projectToolDefinitions } from "../services/project-tools.js";
 import { assertCompanyAccess } from "./authz.js";
-import { forbidden } from "../errors.js";
+import { badRequest, forbidden } from "../errors.js";
 
 /** Mounted after actor middleware; connection-scoped tokens cannot authenticate here. */
 export function projectToolRoutes(db: Db) {
@@ -12,6 +12,9 @@ export function projectToolRoutes(db: Db) {
   router.post("/mcp/project-tools", async (req, res) => {
     const context = await projectToolContext(db, req.actor);
     assertCompanyAccess(req, context.run.companyId);
+    if (typeof req.body?.method !== "string") {
+      throw badRequest("Expected an application/json object with a JSON-RPC method");
+    }
     const { id = null, method, params } = req.body;
     const send = (result: unknown) => res.json({ jsonrpc: "2.0", id, result });
     if (method === "initialize") return send({ protocolVersion: "2025-03-26", capabilities: { tools: { listChanged: false } }, serverInfo: { name: "paperclip-project-tools", version: "1" } });
