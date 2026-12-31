@@ -114,6 +114,67 @@ describeEmbeddedPostgres("folder service", () => {
     ]);
   });
 
+  it("creates Chinese routine folders concurrently alongside a legacy folder without changing its links", async () => {
+    const companyId = await seedCompany();
+    const svc = folderService(db);
+    const legacy = await svc.create(companyId, { kind: "routine", name: "工作日任务", slug: "folder" });
+    const routine = await seedRoutine(companyId, "每日提醒", legacy.id);
+
+    const [ops, reports] = await Promise.all([
+      svc.create(companyId, { kind: "routine", name: "运维任务" }),
+      svc.create(companyId, { kind: "routine", name: "周报归档" }),
+    ]);
+    expect(new Set([legacy.slug, ops.slug, reports.slug]).size).toBe(3);
+    for (const folder of [ops, reports]) expect(folderSlugSchema.parse(folder.slug)).toBe(folder.slug);
+
+    // Saving a color in the dialog also sends the unchanged display name.
+    await svc.update(companyId, legacy.id, { name: legacy.name, color: "blue" });
+    const listed = await folderService(db).list(companyId, "routine");
+    expect(listed.folders).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: legacy.id, name: "工作日任务", path: "folder", parentId: null, itemCount: 1 }),
+      expect.objectContaining({ id: ops.id, name: "运维任务", path: ops.slug }),
+      expect.objectContaining({ id: reports.id, name: "周报归档", path: reports.slug }),
+    ]));
+    const [saved] = await db.select().from(routines).where(eq(routines.id, routine.id));
+    expect(saved?.folderId).toBe(legacy.id);
+  });
+
+  it("uses the same default slugs on creation and rename within a skill folder", async () => {
+    const companyId = await seedCompany();
+    const svc = folderService(db);
+    const parent = await svc.create(companyId, { kind: "skill", name: "Code Review" });
+    expect(parent.slug).toBe("code-review");
+    const first = await svc.create(companyId, { kind: "skill", parentId: parent.id, name: "运维任务" });
+    const other = await svc.create(companyId, { kind: "skill", parentId: parent.id, name: "Weekly" });
+    const renamed = await svc.update(companyId, other.id, { name: "周报归档" });
+    expect(renamed).toMatchObject({ id: other.id, parentId: parent.id, name: "周报归档" });
+    expect(renamed!.slug).not.toBe(first.slug);
+    expect(renamed!.path).toBe(`code-review/${renamed!.slug}`);
+    await expect(svc.update(companyId, other.id, { name: "运维任务" })).rejects.toMatchObject({ status: 409 });
+    await expect(svc.create(companyId, { kind: "skill", parentId: parent.id, name: "周报归档" }))
+      .rejects.toMatchObject({ status: 409 });
+    await expect(svc.create(companyId, { kind: "skill", name: "周报归档" }))
+      .resolves.toMatchObject({ slug: renamed!.slug });
+  });
+
+  it("honors explicit ASCII slugs and rejects real sibling collisions under concurrent creation", async () => {
+    const companyId = await seedCompany();
+    const svc = folderService(db);
+    const results = await Promise.allSettled([
+      svc.create(companyId, { kind: "routine", name: "运维任务", slug: "ops-2" }),
+      svc.create(companyId, { kind: "routine", name: "归档任务", slug: "ops-2" }),
+    ]);
+    expect(results).toEqual(expect.arrayContaining([
+      expect.objectContaining({ status: "fulfilled", value: expect.objectContaining({ slug: "ops-2" }) }),
+      expect.objectContaining({ status: "rejected", reason: expect.objectContaining({ status: 409 }) }),
+    ]));
+    await expect(svc.create(companyId, { kind: "routine", name: "Ops 2" })).rejects.toMatchObject({ status: 409 });
+    const other = await svc.create(companyId, { kind: "routine", name: "Reports" });
+    await expect(svc.update(companyId, other.id, { name: "周报", slug: "weekly-2" }))
+      .resolves.toMatchObject({ slug: "weekly-2", name: "周报" });
+    await expect(svc.update(companyId, other.id, { slug: "ops-2" })).rejects.toMatchObject({ status: 409 });
+  });
+
   it("moves routines and skills to folders and back to virtual Unfiled", async () => {
     const companyId = await seedCompany();
     const svc = folderService(db);

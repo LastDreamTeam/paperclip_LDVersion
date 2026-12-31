@@ -17,6 +17,19 @@ import {
 afterEach(async () => setLocale("en"));
 
 describe("static UI literal localization", () => {
+  it("translates only the known sibling folder conflict and preserves the API response", async () => {
+    const message = "Folder slug already exists under this parent";
+    const conflict = { status: 409, body: { error: message } };
+    const options = { translate: translateUiLiteral };
+    await setLocale("zh-CN");
+    expect(describeError(conflict, options).body).toBe("同级文件夹已使用这个标识，请换一个名称。");
+    expect(describeError({ status: 409, body: { message } }, options).body).toBe(message);
+    expect(describeError({ ...conflict, status: 400 }, options).body).toBe(message);
+    expect(conflict.body.error).toBe(message);
+    await setLocale("en");
+    expect(describeError(conflict, options).body).toBe(message);
+  });
+
   it("translates built-in request failures without changing a server's diagnostic text", async () => {
     await setLocale("zh-CN");
     const settings = { action: translateUiLiteral("load your settings"), translate: translateUiLiteral };

@@ -4754,7 +4754,7 @@ export function CompanySkills({ collectionView }: { collectionView?: "authored" 
       pushToast({
         tone: "error",
         title: "Folder save failed",
-        body: describeError(error).body,
+        body: describeError(error, { translate: translateUiLiteral }).body,
       });
     },
   });
@@ -4770,7 +4770,7 @@ export function CompanySkills({ collectionView }: { collectionView?: "authored" 
       pushToast({
         tone: "error",
         title: "Folder save failed",
-        body: describeError(error).body,
+        body: describeError(error, { translate: translateUiLiteral }).body,
       });
     },
   });
@@ -4790,7 +4790,7 @@ export function CompanySkills({ collectionView }: { collectionView?: "authored" 
       pushToast({
         tone: "error",
         title: "Folder move failed",
-        body: describeError(error).body,
+        body: describeError(error, { translate: translateUiLiteral }).body,
       });
     },
   });
@@ -4922,7 +4922,7 @@ export function CompanySkills({ collectionView }: { collectionView?: "authored" 
       pushToast({
         tone: "error",
         title: "Folder create failed",
-        body: describeError(error).body,
+        body: describeError(error, { translate: translateUiLiteral }).body,
       });
       return null;
     }

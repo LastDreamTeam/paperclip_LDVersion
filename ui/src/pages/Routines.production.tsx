@@ -1,3 +1,4 @@
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
 import { useRoutineListView } from "../hooks/useRoutineListView";
 import { routineFilterKeys } from "../lib/routine-list-view";
 import { buildRoutineFilterOptions, selectRoutineRows } from "../lib/routine-list-data";
@@ -326,7 +327,7 @@ export function Routines() {
     onError: (mutationError) => {
       pushToast({
         title: "Failed to save folder",
-        body: describeError(mutationError, { action: "save the folder" }).body,
+        body: describeError(mutationError, { action: "save the folder", translate: translateUiLiteral }).body,
         tone: "error",
       });
     },
@@ -342,7 +343,7 @@ export function Routines() {
     onError: (mutationError) => {
       pushToast({
         title: "Folder save failed",
-        body: describeError(mutationError, { action: "update the folder" }).body,
+        body: describeError(mutationError, { action: "update the folder", translate: translateUiLiteral }).body,
         tone: "error",
       });
     },

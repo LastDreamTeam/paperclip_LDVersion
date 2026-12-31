@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { and, asc, eq, max, sql } from "drizzle-orm";
 import type { Db } from "@paperclipai/db";
 import { companySkills, folders, routines } from "@paperclipai/db";
@@ -32,15 +33,27 @@ function normalizeColor(color: string | null | undefined) {
   return trimmed.length > 0 ? trimmed : null;
 }
 
-export function normalizeFolderSlug(value: string) {
-  const slug = value
+function asciiFolderSlug(value: string) {
+  return value
     .normalize("NFKD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
     .replace(/-+/g, "-");
-  return slug || "folder";
+}
+
+export function normalizeFolderSlug(value: string) {
+  const slug = asciiFolderSlug(value);
+  if (slug) return slug;
+  // Keep the path ASCII and deterministic so duplicate names still conflict.
+  const suffix = createHash("sha256").update(value.normalize("NFC")).digest("hex").slice(0, 16);
+  return `folder-${suffix}`;
+}
+
+function systemFolderSlug(value: string) {
+  // Bundled categories use these slugs in persisted system keys.
+  return asciiFolderSlug(value) || "folder";
 }
 
 function buildFolderViews(rows: FolderRow[]) {
@@ -250,7 +263,7 @@ export function folderService(db: Db, mutationLockHeld = false) {
     if (!existing) return null;
     await assertMutableFolder(companyId, existing);
     const name = patch.name === undefined ? existing.name : normalizeName(patch.name);
-    const slug = patch.slug ?? (patch.name === undefined ? existing.slug : normalizeFolderSlug(name));
+    const slug = patch.slug ?? (name === existing.name ? existing.slug : normalizeFolderSlug(name));
     if (isReservedRootSlug(existing.kind, existing.parentId, slug)) {
       throw forbidden("Reserved skill folders are system-managed");
     }
@@ -409,7 +422,7 @@ export function folderService(db: Db, mutationLockHeld = false) {
       ))
       .then((rows) => rows.map((row) => row.slug)));
     if (!siblingSlugs.has(baseSlug)) return baseSlug;
-    const suffix = normalizeFolderSlug(stableSuffix).slice(0, 24);
+    const suffix = systemFolderSlug(stableSuffix).slice(0, 24);
     let candidate = `${baseSlug}-${suffix}`;
     let duplicateNumber = 2;
     while (siblingSlugs.has(candidate)) {
@@ -509,7 +522,7 @@ export function folderService(db: Db, mutationLockHeld = false) {
     const parent = await ensureContainer(companyId, "my", "My Skills");
     const systemKey = `my:${userId}`;
     for (let attempt = 0; attempt < 3; attempt += 1) {
-      const resolved = await uniqueSystemSlug(companyId, parent.id, requestedSlug ?? normalizeFolderSlug(userName ?? userId), systemKey);
+      const resolved = await uniqueSystemSlug(companyId, parent.id, requestedSlug ?? systemFolderSlug(userName ?? userId), systemKey);
       if (resolved.id) return (await getFolder(companyId, resolved.id))!;
       const created = await insertSystemFolder({
         companyId,
@@ -530,7 +543,7 @@ export function folderService(db: Db, mutationLockHeld = false) {
     const parent = await ensureContainer(companyId, "projects", "Projects");
     const systemKey = `project:${projectId}`;
     for (let attempt = 0; attempt < 3; attempt += 1) {
-      const resolved = await uniqueSystemSlug(companyId, parent.id, normalizeFolderSlug(projectName), systemKey);
+      const resolved = await uniqueSystemSlug(companyId, parent.id, systemFolderSlug(projectName), systemKey);
       if (resolved.id) return (await getFolder(companyId, resolved.id))!;
       const created = await insertSystemFolder({
         companyId,
@@ -553,7 +566,7 @@ export function folderService(db: Db, mutationLockHeld = false) {
 
   async function ensureBundledCategory(companyId: string, category: string): Promise<Folder> {
     const name = normalizeName(category);
-    const slug = normalizeFolderSlug(category);
+    const slug = systemFolderSlug(category);
     const systemKey = `bundled:${slug}`;
     if (!mutationLockHeld) {
       const current = await findCurrentBundledCategory(companyId, systemKey, name);
@@ -589,7 +602,7 @@ export function folderService(db: Db, mutationLockHeld = false) {
     const root = rows.find((row) => row.kind === "skill" && row.systemKey === "bundled");
     if (!root) return [];
     const retainedSystemKeys = new Set(
-      retainedCategories.map((category) => `bundled:${normalizeFolderSlug(category)}`),
+      retainedCategories.map((category) => `bundled:${systemFolderSlug(category)}`),
     );
     const candidates = rows.filter((row) => row.parentId === root.id && row.systemKey?.startsWith("bundled:")
       && !retainedSystemKeys.has(row.systemKey));

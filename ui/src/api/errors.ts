@@ -346,8 +346,11 @@ export function describeError(err: unknown, options: DescribeErrorOptions = {}):
 
   const translate = options.translate ?? ((text: string) => text);
   const serverMessage = coded || kind === "transient" || kind === "aborted" ? null : readableServerMessage(err);
-  const routeMissing = errorStatus(err) === 404 && record(record(err)?.body)?.error === "API route not found";
-  const body = routeMissing && serverMessage === "API route not found"
+  const fixedResponse = serverMessage === record(record(err)?.body)?.error && (
+    (errorStatus(err) === 404 && serverMessage === "API route not found") ||
+    (errorStatus(err) === 409 && serverMessage === "Folder slug already exists under this parent")
+  );
+  const body = fixedResponse
     ? translate(serverMessage)
     : serverMessage ?? translate((coded ?? fallback).body);
 
