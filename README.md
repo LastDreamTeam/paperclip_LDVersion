@@ -46,6 +46,8 @@ Paperclip 是面向 AI 智能体团队的开源管理平台，由 Node.js 服务
 
 ## 检查 LD 更新
 
+当前源码版基于官方 `v2026.1221.0`，已修复同级纯中文文件夹创建和重命名。参阅[本版变更、冲突清单与升级说明](releases/ld-2026.1221.0-zh.1.md)。
+
 在部署机运行 `paperclipai update --check --json`，或用已登录的看板账号访问 `/api/health/update-check`。检查会比较当前构建的完整提交号和远端 `main_ld`，仅远端领先且包含当前提交时提示有更新。网络失败、缺少构建信息、两个分支已经分叉时，不自动替换服务。
 
 部署时保持服务端、前端和 Runner 来源一致，设置 `PAPERCLIP_UPDATE_CHANNEL=main_ld` 及 `PAPERCLIP_BUILD_COMMIT`（实际构建的完整提交号）。先从数据库备份试迁移，再在空闲时切换服务。原 npm 中文覆盖包只适用于对应历史版本，不能覆盖当前源码部署。

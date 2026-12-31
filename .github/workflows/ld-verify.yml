@@ -10,6 +10,34 @@ permissions:
   actions: read
 
 jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      NODE_OPTIONS: --max-old-space-size=8192
+      CARGO_PROFILE_RELEASE_STRIP: symbols
+      CARGO_PROFILE_RELEASE_OPT_LEVEL: "1"
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86
+        with:
+          version: 9.15.4
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build the workspace and production runtime
+        run: |
+          pnpm --filter @paperclipai/paperclip-runner build:issue-thread
+          pnpm build
+          pnpm --filter @paperclipai/server build:runtime
+      - name: Check the production server with a disposable database
+        run: scripts/server-boot-smoke.sh node server/dist-runtime/index.mjs
+
   linux:
     runs-on: ubuntu-24.04
     timeout-minutes: 35
@@ -60,7 +88,26 @@ jobs:
           pnpm exec vitest run --maxWorkers 2 --testTimeout 120000 \
             cli/src/__tests__/{channels,install-command,update-command,update-notice}.test.ts \
             packages/adapters/codex-local/src/server/acp.cli-{selection,version}.test.ts \
+            server/src/services/native-runtime/{native-provider-failure,paperclip-runner-tool-authority}.test.ts \
             server/src/__tests__/{folders-service,folders-routes,health,local-bookworm-runner,summary-slots,summary-slot-routes,status-card-compile-prompt}.test.ts
+      - name: Fetch the Bookworm build for this branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run=$(gh run list --branch "$GITHUB_REF_NAME" --status success --limit 50 --json workflowName,databaseId \
+            --jq '[.[] | select(.workflowName == "LD Bookworm Runner")][0].databaseId')
+          test -n "$run"
+          gh run download "$run" --name ld-bookworm-x64 --dir "$RUNNER_TEMP/bookworm"
+      - name: Verify and exercise the release binary with Dot and Grok
+        env:
+          PAPERCLIP_DOT_RUNNER_TEST_USE_INSTALLED: "1"
+        run: |
+          export PAPERCLIP_RUNNER_BINARY="$RUNNER_TEMP/bookworm/paperclip-runnerd"
+          pin=$(sed -n 's/^export const BOOKWORM_RUNNER_SHA256 = "\([0-9a-f]*\)";$/\1/p' server/src/lib/local-bookworm-runner.ts)
+          echo "$pin  $PAPERCLIP_RUNNER_BINARY" | sha256sum -c -
+          chmod 755 "$PAPERCLIP_RUNNER_BINARY"
+          "$PAPERCLIP_RUNNER_BINARY" --build-metadata
+          pnpm exec vitest run server/src/__tests__/dot-runner.test.ts --testTimeout 120000
       - name: Check server types
         if: ${{ !cancelled() }}
         run: node scripts/typecheck-layers.mjs
