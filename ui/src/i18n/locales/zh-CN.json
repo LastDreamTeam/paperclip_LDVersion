@@ -794,7 +794,7 @@
       "pausedProjectsSubtitle": "因预算限制而无法执行的项目",
       "activeIncidentsDescription": "提高预算或明确保持相应范围暂停，即可处理强制停止事件。",
       "scopeBudgets": "{{scopeType}}预算",
-      "companyPolicy": "全公司每月预算策略。",
+      "companyPolicy": "组织级支出预算与运行尝试次数上限。系统会在分配执行租约前检查次数。",
       "agentPolicy": "各智能体的周期性每月支出策略。",
       "projectPolicy": "执行项目的全周期支出策略。",
       "noBudgetPolicies": "暂无预算策略。可在智能体和项目详情页设置预算，或使用现有的组织每月预算控制。",

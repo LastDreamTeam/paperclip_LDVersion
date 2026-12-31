@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { translateUiLiteral } from "@/i18n/LegacyLiteralLocalizer";
 
 function centsInputValue(value: number) {
   return (value / 100).toFixed(2);
@@ -26,7 +27,8 @@ function parseRunCapInput(value: string) {
 }
 
 function formatRunCount(value: number) {
-  return `${Math.round(value)} ${Math.round(value) === 1 ? "run" : "runs"}`;
+  const count = Math.round(value);
+  return translateUiLiteral(count === 1 ? "{{value1}} run" : "{{value1}} runs", [String(count)]);
 }
 
 function incidentStateLabel(incident: BudgetIncident) {

@@ -123,7 +123,7 @@ export function CompanyEmergencyStopCard({
                   ? "Company stopped — verified zero active runs, leases, and sandboxes"
                   : isDraining
                     ? "Emergency STOP in progress — cancelling runs and terminating sandboxes..."
-                    : `Company stopped — ${status.unconfirmedLeases.length} provider sandbox termination ${status.unconfirmedLeases.length === 1 ? "receipt" : "receipts"} still unconfirmed`}
+                    : `Company stopped — ${status.unconfirmedLeases.length} provider sandbox termination receipt${status.unconfirmedLeases.length === 1 ? "" : "s"} still unconfirmed`}
               </div>
               <div className="mt-0.5 text-xs text-muted-foreground">
                 Persisted across restarts{stoppedAtFormatted ? ` since ${stoppedAtFormatted}` : ""}

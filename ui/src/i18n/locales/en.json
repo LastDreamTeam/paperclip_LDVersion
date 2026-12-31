@@ -794,7 +794,7 @@
       "pausedProjectsSubtitle": "Project execution blocked by budget",
       "activeIncidentsDescription": "Resolve hard stops here by raising the budget or explicitly keeping the scope paused.",
       "scopeBudgets": "{{scopeType}} budgets",
-      "companyPolicy": "Company-wide monthly policy.",
+      "companyPolicy": "Organization-wide spend and pre-lease attempted-run cap policies.",
       "agentPolicy": "Recurring monthly spend policies for individual agents.",
       "projectPolicy": "Lifetime spend policies for execution-bound projects.",
       "noBudgetPolicies": "No budget policies yet. Set agent and project budgets from their detail pages, or use the existing organization monthly budget control.",

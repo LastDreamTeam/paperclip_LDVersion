@@ -53,8 +53,10 @@ const RUN_CAP_WINDOW_OPTIONS: BudgetWindowKind[] = [
 ];
 
 function windowLabel(windowKind: BudgetPolicySummary["windowKind"], metric: BudgetPolicySummary["metric"]) {
-  const prefix = WINDOW_LABELS[windowKind] ?? "Monthly UTC";
-  return translateUiLiteral(metric === "attempted_runs" ? `${prefix} attempted-run cap` : `${prefix} budget`);
+  const prefix = translateUiLiteral(WINDOW_LABELS[windowKind] ?? "Monthly UTC");
+  return metric === "attempted_runs"
+    ? translateUiLiteral("{{value1}} attempted-run cap", [prefix])
+    : translateUiLiteral("{{value1}} budget", [prefix]);
 }
 
 function formatRunCount(value: number) {

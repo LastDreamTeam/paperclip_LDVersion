@@ -171,11 +171,11 @@ export function buildMonitorSurfaceCopy(
   }
   if (derived.source === "scheduled-retry" && scheduledRetryReason === "provider_limit_wait") {
     return {
-      bannerTitle: "Provider usage limit",
-      stripTitle: "Provider usage limit",
-      bannerMeta: [`Usage recheck ${eta} · ${absolute} (your time)`, "Work resumes when provider usage resets or the agent uses a different account."],
-      stripMeta: [`Usage recheck ${eta} · ${absolute}`],
-      stripHint: "Sending a reply checks usage again now. The agent starts as soon as usage is available.",
+      bannerTitle: translateUiLiteral("Provider usage limit"),
+      stripTitle: translateUiLiteral("Provider usage limit"),
+      bannerMeta: [translateUiLiteral("Usage recheck {{value1}} · {{value2}} (your time)", [eta, absolute]), translateUiLiteral("Work resumes when provider usage resets or the agent uses a different account.")],
+      stripMeta: [translateUiLiteral("Usage recheck {{value1}} · {{value2}}", [eta, absolute])],
+      stripHint: translateUiLiteral("Sending a reply checks usage again now. The agent starts as soon as usage is available."),
       tone: "info",
     };
   }
