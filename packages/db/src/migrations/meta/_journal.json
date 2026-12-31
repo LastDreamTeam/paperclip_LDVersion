@@ -3683,6 +3683,41 @@
       "when": 1797035744927,
       "tag": "0527_mature_zaran",
       "breakpoints": true
+    },
+    {
+      "idx": 528,
+      "version": "7",
+      "when": 1797086372033,
+      "tag": "0528_sturdy_mandroid",
+      "breakpoints": true
+    },
+    {
+      "idx": 529,
+      "version": "7",
+      "when": 1797091796993,
+      "tag": "0529_far_apocalypse",
+      "breakpoints": true
+    },
+    {
+      "idx": 530,
+      "version": "7",
+      "when": 1797192296608,
+      "tag": "0530_stormy_titania",
+      "breakpoints": true
+    },
+    {
+      "idx": 531,
+      "version": "7",
+      "when": 1797193540630,
+      "tag": "0531_mean_skreet",
+      "breakpoints": true
+    },
+    {
+      "idx": 532,
+      "version": "7",
+      "when": 1797206316678,
+      "tag": "0532_freezing_gertrude_yorkes",
+      "breakpoints": true
     }
   ]
 }

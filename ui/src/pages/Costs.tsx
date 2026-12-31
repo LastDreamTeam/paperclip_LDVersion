@@ -200,7 +200,7 @@ export function Costs({
   lockTab = false,
   hideBudgetsTab = false,
 }: CostsProps = {}) {
-  const { selectedCompanyId } = useCompany();
+  const { selectedCompanyId, selectedCompany } = useCompany();
   const { setBreadcrumbs } = useBreadcrumbs();
   const { t } = useTranslation();
   const queryClient = useQueryClient();
@@ -320,7 +320,7 @@ export function Costs({
   const policyMutation = useMutation({
     mutationFn: ({ summary, changes }: {
       summary: BudgetPolicySummary;
-      changes: Partial<Pick<BudgetPolicySummary, "amount" | "reservationCents" | "unpricedUsagePolicy">>;
+      changes: Partial<Pick<BudgetPolicySummary, "amount" | "windowKind" | "reservationCents" | "unpricedUsagePolicy">>;
     }) => budgetsApi.upsertPolicy(companyId, {
       scopeType: summary.scopeType,
       scopeId: summary.scopeId,
@@ -1064,7 +1064,41 @@ export function Costs({
 
               <div className="space-y-5">
                 {(["company", "agent", "project"] as const).map((scopeType) => {
-                  const rows = budgetPoliciesByScope[scopeType];
+                  const savedRows = budgetPoliciesByScope[scopeType];
+                  const hasCompanyRunCap =
+                    scopeType === "company" && savedRows.some((p) => p.metric === "attempted_runs");
+                  const unsavedCompanyRunCap: BudgetPolicySummary[] =
+                    scopeType === "company" && !hasCompanyRunCap && companyId
+                      ? [
+                          {
+                            policyId: `unsaved-attempted-runs-${companyId}`,
+                            companyId,
+                            scopeType: "company",
+                            scopeId: companyId,
+                            scopeName: selectedCompany?.name ?? "Organization",
+                            metric: "attempted_runs",
+                            windowKind: "rolling_72h",
+                            amount: 0,
+                            observedAmount: 0,
+                            observedAmountExact: "0.0000000",
+                            unpricedEventCount: 0,
+                            pendingRunCount: 0,
+                            remainingAmount: 0,
+                            utilizationPercent: 0,
+                            warnPercent: 80,
+                            hardStopEnabled: true,
+                            unpricedUsagePolicy: "block",
+                            notifyEnabled: true,
+                            isActive: false,
+                            status: "ok",
+                            paused: selectedCompany?.status === "paused",
+                            pauseReason: selectedCompany?.pauseReason ?? null,
+                            windowStart: new Date(Date.now() - 72 * 60 * 60 * 1000),
+                            windowEnd: new Date(),
+                          },
+                        ]
+                      : [];
+                  const rows = [...savedRows, ...unsavedCompanyRunCap];
                   if (rows.length === 0) return null;
                   return (
                     <section key={scopeType} className="space-y-3">
@@ -1072,7 +1106,7 @@ export function Costs({
                         <h2 className="text-lg font-semibold capitalize">{scopeType === "company" ? "organization" : scopeType} budgets</h2>
                         <p className="text-sm text-muted-foreground">
                           {scopeType === "company"
-                            ? t("pages.costs.companyPolicy", { defaultValue: "Company-wide monthly policy." })
+                            ? t("pages.costs.companyPolicy", { defaultValue: "Organization-wide spend and pre-lease attempted-run cap policies." })
                             : scopeType === "agent"
                               ? t("pages.costs.agentPolicy", { defaultValue: "Recurring monthly spend policies for individual agents." })
                               : t("pages.costs.projectPolicy", { defaultValue: "Lifetime spend policies for execution-bound projects." })}
@@ -1083,6 +1117,11 @@ export function Costs({
                           <BudgetPolicyCard
                             key={summary.policyId}
                             summary={summary}
+                            onWindowKindChange={
+                              summary.metric === "attempted_runs"
+                                ? (windowKind) => policyMutation.mutate({ summary, changes: { amount: summary.amount, windowKind } })
+                                : undefined
+                            }
                             onReservationChange={(reservationCents) => policyMutation.mutate({ summary, changes: { reservationCents } })}
                             onUnpricedUsagePolicyChange={(unpricedUsagePolicy) => policyMutation.mutate({ summary, changes: { unpricedUsagePolicy } })}
                             isSaving={policyMutation.isPending}
