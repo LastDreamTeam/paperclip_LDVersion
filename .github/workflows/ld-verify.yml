@@ -2,7 +2,7 @@ name: LD release checks
 
 on:
   push:
-    branches: ["codex/ld-sync-*"]
+    branches: ["codex/ld-sync-*", "codex/ld-codex-*"]
   workflow_dispatch:
 
 permissions:
@@ -59,6 +59,35 @@ jobs:
           pnpm install --frozen-lockfile
           node scripts/ensure-plugin-build-deps.mjs
           pnpm --filter @paperclipai/paperclip-runner run build:typescript
+      - name: Check the bundled device login command without starting a sign-in
+        run: |
+          node --input-type=module <<'JS'
+          import { execFileSync } from "node:child_process";
+          import { resolveCodexCommand } from "./packages/paperclip-runner/src/drivers/codex/codex-command.ts";
+          const entry = resolveCodexCommand(new URL("./server/dist-runtime/index.mjs", import.meta.url), {});
+          const help = execFileSync(process.execPath, ["--no-global-search-paths", entry, "login", "--help"], {
+            env: { PATH: "/usr/bin:/bin", HOME: process.env.RUNNER_TEMP }, encoding: "utf8",
+          });
+          if (!entry.endsWith("/bin/codex.js") || !help.includes("--device-auth")) throw new Error("Missing bundled Codex device login");
+          JS
+      - name: Test authenticated subscription sign-in and CLI approval
+        run: |
+          pnpm exec vitest run --maxWorkers 2 --testTimeout 120000 \
+            server/src/services/local-ai-browser-login.test.ts server/src/__tests__/local-ai-login-policy.test.ts \
+            ui/src/components/new-agent/AgentProviderConnection.test.tsx ui/src/components/OnboardingWizard.model-sources.test.tsx \
+            cli/src/__tests__/{agent-update-auth,board-auth,headless-board-cli}.test.ts packages/adapter-utils/src/agent-observability.test.ts
+          pnpm exec vitest run server/src/__tests__/ai-connections.test.ts --testTimeout 120000 \
+            -t 'on a public deployment|on a public host|hosted Google Antigravity|only their own isolated'
+          PAPERCLIP_HOSTED_CODEX_LOGIN=true pnpm exec vitest run server/src/__tests__/tool-gateway.test.ts \
+            -t 'fails closed for hosted public local stdio' --testTimeout 120000
+      - name: Test runtime setup, MCP authorization and error handling
+        if: '!cancelled()'
+        run: |
+          pnpm exec vitest run packages/adapter-utils/src/acpx-engine/execute.test.ts \
+            -t 'SQLite|sqlite|child stderr' --testTimeout 120000
+          pnpm exec vitest run --maxWorkers 2 --testTimeout 120000 \
+            server/src/__tests__/{agent-adapter-validation-routes,connection-intents-service,issue-scheduled-retry-routes,public-mcp}.test.ts \
+            -t 'CODEX_PATH|before validating JSON-RPC|task-bound heartbeat|Check now|rejecting privileged configuration fields'
       - name: Check LD copy and build the board
         run: |
           node scripts/audit-ui-i18n.mjs --check
@@ -91,6 +120,7 @@ jobs:
             server/src/services/native-runtime/{native-provider-failure,paperclip-runner-tool-authority}.test.ts \
             server/src/__tests__/{folders-service,folders-routes,health,local-bookworm-runner,summary-slots,summary-slot-routes,status-card-compile-prompt}.test.ts
       - name: Fetch the Bookworm build for this branch
+        if: ${{ !startsWith(github.ref_name, 'codex/ld-codex-') }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -99,6 +129,7 @@ jobs:
           test -n "$run"
           gh run download "$run" --name ld-bookworm-x64 --dir "$RUNNER_TEMP/bookworm"
       - name: Verify and exercise the release binary with Dot and Grok
+        if: ${{ !startsWith(github.ref_name, 'codex/ld-codex-') }}
         env:
           PAPERCLIP_DOT_RUNNER_TEST_USE_INSTALLED: "1"
         run: |
