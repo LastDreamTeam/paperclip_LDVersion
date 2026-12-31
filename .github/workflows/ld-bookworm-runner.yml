@@ -1,0 +1,47 @@
+name: LD Bookworm Runner
+
+on:
+  push:
+    branches: ["codex/ld-sync-*"]
+    paths:
+      - ".github/workflows/ld-bookworm-runner.yml"
+      - "packages/paperclip-runner/runner/**"
+      - "packages/paperclip-runner/rust-toolchain.toml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    container: rust:1.97.1-bookworm
+    env:
+      CARGO_PROFILE_RELEASE_STRIP: symbols
+      CARGO_PROFILE_RELEASE_OPT_LEVEL: "1"
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Build and inspect the locked Debian 12 x86-64 daemon
+        working-directory: packages/paperclip-runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = x86_64
+          grep -qx 'VERSION_ID="12"' /etc/os-release
+          rustc --version
+          cargo build --release --locked --manifest-path runner/Cargo.toml -p paperclip-runner-core --bin paperclip-runnerd
+          cd runner/target/release
+          ./paperclip-runnerd --build-metadata | tee build-metadata.json
+          sha256sum paperclip-runnerd | tee SHA256SUMS
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: ld-bookworm-x64
+          if-no-files-found: error
+          path: |
+            packages/paperclip-runner/runner/target/release/paperclip-runnerd
+            packages/paperclip-runner/runner/target/release/build-metadata.json
+            packages/paperclip-runner/runner/target/release/SHA256SUMS
