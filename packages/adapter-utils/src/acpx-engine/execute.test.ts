@@ -2696,6 +2696,69 @@ describe("shared ACPX engine runtime behavior", () => {
     expect(plain.errorMeta?.rpcCode).toBeUndefined();
   });
 
+  it.each(["rpc", "cause", "stderr", "detail"])("reports the full launch home and recovery steps on Codex SQLite startup failure via %s", async source => {
+    const root = await makeTempRoot();
+    const home = path.join(root, "provider", "paperclip-observability", "agent-1", "b".repeat(64));
+    const stateDir = path.join(root, "state");
+    const marker = source === "detail"
+      ? "Error: failed to initialize sqlite state runtime under /var/lib/paperclip/provider: (code: 5) database is locked"
+      : "Error: failed to initialize sqlite state runtime under truncated… (code: 14) unable to open database file";
+    const secret = "sensitive-fixture-value";
+    const detail = marker + "\n" + secret;
+    const failure = Object.assign(new Error(source === "rpc" ? "Codex process has exited with code 1:\n" + detail : "initialize failed"), {
+      code: 1001, cause: source === "cause" ? new Error(detail) : undefined,
+      data: source === "detail" ? { details: detail } : undefined,
+    });
+    if (source === "stderr") {
+      await fs.mkdir(path.join(stateDir, "run-stderr"), { recursive: true });
+      await fs.writeFile(path.join(stateDir, "run-stderr", "run-1.log"), detail);
+    }
+    const ensureSession = vi.fn(async () => { throw failure; });
+    const startTurn = vi.fn();
+    const execute = createAcpxEngineExecutor({
+      createRuntime: () => ({ ...buildRuntime(), ensureSession, startTurn }) as never,
+    });
+    const logs: string[] = [];
+    const result = await execute({
+      runId: "run-1", agent: { id: "agent-1", companyId: "company-1" }, runtime: {}, context: {},
+      config: {
+        agent: "codex", agentCommand: "node ./fake-acp.js", stateDir, cwd: root,
+        env: { CODEX_HOME: home, OPENAI_API_KEY: secret },
+        managedAiConnection: { provider: "openai", method: "api_key", identity: "server-projection" },
+        paperclipRuntimeSkills: [], paperclipSkillSync: { desiredSkills: [] },
+      },
+      onLog: async (_stream: string, text: string) => { logs.push(text); },
+    } as never);
+    expect(result.errorCode).toBe("acpx_session_init_failed");
+    expect(result.errorMeta).toMatchObject({ phase: "ensure_session", reason: "codex_sqlite_initialization_failed", rpcCode: 1001 });
+    expect(result.errorMessage).toContain(home);
+    expect(result.errorMessage).toContain("codex doctor");
+    expect(result.errorMessage).toContain("SQLite");
+    expect(result.errorMessage).toContain(source === "detail" ? "占用" : "路径长度");
+    expect(logs.some(line => line.includes("acpx.error") && JSON.parse(line).message === result.errorMessage)).toBe(true);
+    expect(JSON.stringify({ logs, result })).not.toContain(secret);
+    expect(ensureSession).toHaveBeenCalledOnce();
+    expect(startTurn).not.toHaveBeenCalled();
+  });
+
+  it("does not treat rollout parity or other SQLite warnings as a Codex startup failure", async () => {
+    const root = await makeTempRoot();
+    const warning = "state.rollout_db_parity: sqlite state backfill pending";
+    const execute = createAcpxEngineExecutor({
+      createRuntime: () => ({ ...buildRuntime(), ensureSession: async () => { throw new Error(warning); } }) as never,
+    });
+    const result = await execute({
+      runId: "run-1", agent: { id: "agent-1", companyId: "company-1" }, runtime: {}, context: {},
+      config: {
+        agent: "codex", agentCommand: "node ./fake-acp.js", stateDir: path.join(root, "state"), cwd: root,
+        env: { CODEX_HOME: path.join(root, "home") }, paperclipRuntimeSkills: [], paperclipSkillSync: { desiredSkills: [] },
+      },
+      onLog: async () => {},
+    } as never);
+    expect(result.errorMessage).toBe(warning);
+    expect(result.errorMeta?.reason).toBeUndefined();
+  });
+
   it("enriches acpx.error diagnostics and child stderr when ensureSession rejects", async () => {
     const root = await makeTempRoot();
     const stateDir = path.join(root, "state");

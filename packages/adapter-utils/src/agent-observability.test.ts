@@ -1,5 +1,5 @@
 import { afterEach, expect, it } from "vitest";
-import { lstat, mkdtemp, readFile, readlink, rm, stat, writeFile } from "node:fs/promises";
+import { lstat, mkdir, mkdtemp, readFile, readlink, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parse } from "smol-toml";
@@ -7,7 +7,7 @@ import { DEFAULT_AGENT_OBSERVABILITY_CAPTURE } from "@paperclipai/shared";
 import { buildProviderObservabilityLaunch, applyObservabilityEnvironment, observabilitySecretValues } from "./agent-observability.js";
 import { prepareCodexObservabilityProfile, replaceCodexProfileArgs, selectedCodexProfile, disableCodexObservabilityArgs } from "./codex-observability-profile.js";
 import { buildInvocationEnvForLogs } from "./server-utils.js";
-import { prepareAcpxCodexObservabilityHome } from "./codex-observability-home.js";
+import { prepareAcpxCodexObservabilityHome, resolveAcpxCodexObservabilityHome } from "./codex-observability-home.js";
 const roots: string[] = [];
 afterEach(async () => { await Promise.all(roots.splice(0).map(root => rm(root, { recursive: true, force: true }))); });
 const input = { companyId: "company", agentId: "agent", revision: "revision", compatibilityKey: "version", enabled: true,
@@ -74,6 +74,29 @@ it("creates invocation-owned profiles, preserves selected profile settings, and 
   expect(await readFile(join(root, b.filename), "utf8")).toContain("otel");
   expect(await readFile(join(root, "review.config.toml"), "utf8")).toContain('exporter = "none"');
 });
+it("shortens only new long Windows Codex homes and keeps existing agent and export state", async () => {
+  const root = await mkdtemp(join(tmpdir(), "pc-otel-")); roots.push(root);
+  const home = join(root, "paperclip-ai-" + "a".repeat(73), "provider");
+  const agent = "b".repeat(36);
+  const key = "c".repeat(64);
+  const legacy = join(home, "paperclip-observability", agent, key);
+  const resolveHome = (id = agent, revision = key) => resolveAcpxCodexObservabilityHome(home, id, revision, "win32");
+  const first = await resolveHome();
+  expect(first).not.toBe(legacy);
+  expect(first.startsWith(home)).toBe(true);
+  expect(first.length - home.length).toBeLessThan(45);
+  await mkdir(first, { recursive: true });
+  expect(await resolveHome()).toBe(first);
+  expect(await resolveHome("d".repeat(36))).not.toBe(first);
+  expect(await resolveHome(agent, "e".repeat(64))).not.toBe(first);
+  expect(await resolveAcpxCodexObservabilityHome(home, agent, key, "linux")).toBe(legacy);
+  expect(await resolveAcpxCodexObservabilityHome(root, "a", "b", "win32")).toBe(join(root, "paperclip-observability", "a", "b"));
+  const saved = join(home, "paperclip-observability", "d".repeat(36), key);
+  await mkdir(saved, { recursive: true });
+  await writeFile(join(saved, "config.toml"), 'model = "retained-model"\n');
+  expect(await resolveHome("d".repeat(36))).toBe(saved);
+});
+
 it("isolates overlapping ACPX export settings while sharing the saved provider conversation", async () => {
   const home = await mkdtemp(join(tmpdir(), "paperclip-acpx-otel-")); roots.push(home);
   await writeFile(join(home, "config.toml"), 'model = "retained-model"\n');

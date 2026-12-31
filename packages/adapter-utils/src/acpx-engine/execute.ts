@@ -1,7 +1,7 @@
 import { managedAiSessionFingerprintConfig } from "../managed-ai-runtime-env.js";
 import { createWorkspaceRestoreTeardown } from "../workspace-restore-teardown.js";
 import { isOpenRouterUrl, openRouterClaudeHeaders } from "@paperclipai/shared/openrouter-attribution";
-import { prepareAcpxCodexObservabilityHome } from "../codex-observability-home.js";
+import { codexSqliteStartupDiagnostic, prepareAcpxCodexObservabilityHome } from "../codex-observability-home.js";
 import { codexShellEnvironmentKeys } from "../codex-shell-environment.js";
 import { applyObservabilityEnvironment } from "../agent-observability.js";
 import { cancellableSandboxStartup } from "./startup-cancellation.js";
@@ -3804,19 +3804,32 @@ async function emitAcpxFailure(input: {
     ? requestError.data
     : asString(data.details, asString(data.message, ""));
   const rawMessage = err instanceof Error ? err.message : String(err);
-  const message = messageOverride ?? (detail
+  const tail = suppressChildStderrTail ? null : await readChildStderrTail({ logPath: prepared.childStderrLogPath });
+  const classified = classifyError(err, phase);
+  const configuredEnv = parseObject(ctx.config.env);
+  // Caller-supplied env values can be secret bindings. Only name the managed
+  // launch directory. Handshake guards must never consult child diagnostics.
+  const startupDiagnostic = prepared.acpxAgent === "codex" && phase === "ensure_session" && !suppressChildStderrTail
+    ? codexSqliteStartupDiagnostic(
+        !configuredEnv.CODEX_HOME || ctx.config.managedAiConnection ? prepared.env.CODEX_HOME : undefined,
+        [rawMessage, detail, classified.errorMeta?.causeMessage, tail],
+      )
+    : null;
+  const message = messageOverride ?? startupDiagnostic ?? (detail
     ? sanitizeTerminalSessionFailure({
       category: "unknown",
       title: rawMessage.includes(detail) ? rawMessage : `${rawMessage}\n${detail}`,
-    }, prepared.env, ctx.authToken, parseObject(ctx.config.env)).title ?? "ACP request failed."
+    }, prepared.env, ctx.authToken, configuredEnv).title ?? "ACP request failed."
     : rawMessage);
-  const classified = classifyError(err, phase);
+  if (startupDiagnostic) {
+    // The stack and cause repeat the raw provider message and may contain secrets.
+    classified.errorCode = "acpx_session_init_failed";
+    classified.errorMeta = { category: "runtime", phase, reason: "codex_sqlite_initialization_failed" };
+  }
   if (typeof requestError.code === "number" && Number.isSafeInteger(requestError.code)) {
     classified.errorMeta = { ...classified.errorMeta, rpcCode: requestError.code };
   }
-  const childStderrTail = suppressChildStderrTail
-    ? null
-    : await readChildStderrTail({ logPath: prepared.childStderrLogPath });
+  const childStderrTail = startupDiagnostic ? null : tail;
   if (childStderrTail) {
     await ctx.onLog(
       "stderr",
