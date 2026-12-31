@@ -26,6 +26,8 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { registerBoardAgentAuthCommands } from "../board/agent-auth.js";
+import { ApiRequestError } from "../../client/http.js";
+import { resolveAgentUpdateContext } from "./agent-update-auth.js";
 import {
   addCommonClientOptions,
   apiPath,
@@ -34,6 +36,7 @@ import {
   printOutput,
   resolveCommandContext,
   type BaseClientOptions,
+  type ResolvedClientContext,
 } from "./common.js";
 
 interface AgentListOptions extends BaseClientOptions {
@@ -397,16 +400,25 @@ export function registerAgentCommands(program: Command): void {
       .description("Update an agent from a JSON payload")
       .argument("<agentId>", "Agent ID")
       .requiredOption("--payload-json <json>", "UpdateAgent JSON payload")
-      .action(async (agentId: string, opts: AgentJsonPayloadOptions) => {
+      .option("--board-login", "If no user key is stored, print an approval link and wait for browser approval before updating")
+      .action(async (agentId: string, opts: AgentJsonPayloadOptions & { boardLogin?: boolean }) => {
+        let ctx: ResolvedClientContext | undefined;
         try {
-          const ctx = resolveCommandContext(opts);
           const payload = updateAgentSchema.parse(parseJson(opts.payloadJson));
+          ctx = await resolveAgentUpdateContext(opts);
           const updated = await ctx.api.patch<Agent>(apiPath`/api/agents/${agentId}`, payload);
           printOutput(updated, { json: ctx.json });
         } catch (err) {
+          if (ctx && !ctx.api.apiKey && err instanceof ApiRequestError && [401, 403, 404].includes(err.status)) {
+            console.error(
+              "Check the agent ID and --api-base (instance URL without the API suffix). " +
+              "For user access, retry with --board-login or run paperclipai auth login --no-browser for this instance.",
+            );
+          }
           handleCommandError(err);
         }
       }),
+    { includeCompany: true },
   );
 
   addCommonClientOptions(

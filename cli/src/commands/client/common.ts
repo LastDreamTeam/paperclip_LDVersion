@@ -47,7 +47,7 @@ export function addCommonClientOptions(command: Command, opts?: { includeCompany
 
 export function resolveCommandContext(
   options: BaseClientOptions,
-  opts?: { requireCompany?: boolean },
+  opts?: { requireCompany?: boolean; interactiveAuthCommand?: string | false },
 ): ResolvedClientContext {
   const context = readContext(options.context);
   const { name: profileName, profile } = resolveProfile(context, options.profile);
@@ -80,7 +80,7 @@ export function resolveCommandContext(
     apiBase,
     apiKey,
     runId,
-    recoverAuth: explicitApiKey || !canAttemptInteractiveBoardAuth()
+    recoverAuth: explicitApiKey || opts?.interactiveAuthCommand === false || !canAttemptInteractiveBoardAuth()
       ? undefined
       : async ({ error }) => {
           const requestedAccess = error.message.includes("Instance admin required")
@@ -93,7 +93,7 @@ export function resolveCommandContext(
             apiBase,
             requestedAccess,
             requestedCompanyId: companyId ?? null,
-            command: buildCliCommandLabel(),
+            command: opts?.interactiveAuthCommand || buildCliCommandLabel(),
           });
           return login.token;
         },

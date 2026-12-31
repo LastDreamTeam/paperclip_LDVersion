@@ -232,6 +232,13 @@ export async function loginBoardCli(params: {
       }),
     });
   } catch (error) {
+    if (error instanceof BoardAuthRequestError && error.status === 404 && apiBase.endsWith("/api")) {
+      throw new BoardAuthRequestError(
+        "CLI authentication returned 404. Check --api-base: use the instance URL without the API suffix.",
+        error.status,
+        error.retryAfterMs,
+      );
+    }
     if (
       error instanceof BoardAuthRequestError &&
       error.status === 401 &&
@@ -289,6 +296,7 @@ export async function loginBoardCli(params: {
     }
 
     if (status.status === "approved") {
+      if (!challenge.boardApiToken?.trim()) throw new Error("CLI authentication returned no key.");
       const me = await requestJson<{ userId: string; user?: { id: string } | null }>(
         `${apiBase}/api/cli-auth/me`,
         {
@@ -297,16 +305,18 @@ export async function loginBoardCli(params: {
           },
         },
       );
+      const userId = me?.userId?.trim() || me?.user?.id?.trim();
+      if (!userId) throw new Error("CLI authentication did not return a verified user identity.");
       setStoredBoardCredential({
         apiBase,
         token: challenge.boardApiToken,
-        userId: me.userId ?? me.user?.id ?? null,
+        userId,
         storePath: params.storePath,
       });
       return {
         token: challenge.boardApiToken,
         approvalUrl,
-        userId: me.userId ?? me.user?.id ?? null,
+        userId,
       };
     }
 
